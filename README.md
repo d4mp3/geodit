@@ -1,0 +1,61 @@
+# Geolint CLI & Core Engine
+
+![Status](https://img.shields.io/badge/Status-Active-green.svg)
+![Python](https://img.shields.io/badge/Python-3.14-blue.svg)
+![Typer](https://img.shields.io/badge/Typer-0.20.0-lightgrey.svg)
+
+**Geolint** is a Python package for automated quality control of spatial data. This repository contains the core validation engine (`geolint_core`) and the offline Command Line Interface (`geolint_cli`).
+
+## Architecture Overview
+
+* **`geolint_core`**: The validation engine. It contains rules, schemas, geometries, and algorithms. It has no user interface and is meant to be imported programmatically (e.g., inside other systems or a web backend).
+* **`geolint_cli`**: The CLI wrapper. It uses the `typer` library to expose a typed Python command surface, parse command-line arguments, read file inputs, and output reports and logs.
+
+## Tech Stack
+
+* **Language:** Python 3.14
+* **CLI Framework:** Typer 0.22.0
+* **GIS Core:** GDAL/OGR 3.13.1 (`pyogrio`), GEOS 3.14.1 (`Shapely`)
+* **Package Manager & Build:** `uv` 0.11.23
+* **Linting & Type Checking:** Ruff 0.15.18, Mypy 2.1.0 (Strict mode)
+* **Testing:** Pytest 9.1.1
+
+## Getting Started
+
+### Prerequisites
+
+For most standard platforms (Linux, macOS, Windows), dependencies like `pyogrio`, `shapely`, and `pyproj` are installed automatically using pre-compiled **binary wheels** that bundle their own compiled C libraries (GDAL, GEOS, PROJ). 
+
+System-level GIS libraries are only strictly required as a **fallback** if your platform/architecture does not support binary wheels and you need to compile the packages from source.
+
+### Installation
+
+Use `uv` to quickly initialize your environment and install dependencies:
+
+```bash
+# Sync dependencies and create a virtual environment
+uv sync --group dev
+```
+
+### CLI Validation
+
+The core engine is invoked via the `run` command. It requires an input GeoPackage, a YAML contract, and an output directory for reports.
+
+```bash
+uv run geolint run <path_to_geopackage> --contract <path_to_yaml> --output <output_directory>
+```
+
+#### Exit Codes:
+* `0` - **PASS**: No errors or critical violations detected.
+* `1` - **FAIL**: At least one error-severity contract violation detected.
+* `2` - **Technical Error**: Critical application failure (e.g., missing permissions).
+* `3` - **Contract Error**: YAML contract file missing or syntax error.
+* `4` - **Format Error**: Input file is corrupted or not a valid GeoPackage.
+
+## Running Tests
+
+You can run the test suite using `pytest`:
+
+```bash
+uv run pytest
+```
