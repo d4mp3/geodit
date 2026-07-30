@@ -45,11 +45,11 @@ The immutable outcome of a successfully completed validation of one Delivery Pac
 _Avoid_: Technical Failure
 
 **Finding**:
-A single observation emitted by one validation rule about a specific feature, layer, field, or the Delivery Package as a whole. A Finding has a severity and actionable diagnostic information, but is not necessarily a failure.
+One atomic observation emitted by one validation rule about exactly one feature, layer, field, or Delivery Package as a whole. Its severity is either non-blocking (`info`, `warning`) or blocking (`error`, `critical`), and it carries actionable diagnostic information; aggregates belong to the Validation Result summary.
 _Avoid_: Error, Technical Failure
 
 **Verdict**:
-The binary compliance conclusion in a Validation Result: PASS or FAIL. It is derived deterministically from the Findings according to the Validation Contract and does not describe execution status.
+The binary compliance conclusion in a Validation Result: PASS when there are no blocking Findings, otherwise FAIL. It does not describe execution status.
 _Avoid_: Status, Technical Failure
 
 **Technical Failure**:
