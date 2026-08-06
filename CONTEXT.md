@@ -20,6 +20,10 @@ _Avoid_: Validation Contract, Contract Publication
 An immutable, versioned definition of the data-quality rules and parameters used to validate a Delivery Package.
 _Avoid_: Published contract, contract record
 
+**Contract Validation Failure**:
+An inability to load one complete Validation Contract because its source document is structurally or semantically invalid. Validation does not start, and no Validation Result or Verdict is produced.
+_Avoid_: Finding, Technical Failure
+
 **Boundary**:
 The spatial extent defined by a Validation Contract as the permitted area for a Delivery Package. It applies to the package as a whole; individual rules determine which features must lie within it.
 _Avoid_: Project boundary, Validation Boundary
@@ -27,6 +31,10 @@ _Avoid_: Project boundary, Validation Boundary
 **Rule**:
 A configured check in a Validation Contract, identified by a unique rule identifier and backed by one built-in rule type. Multiple Rules may share a type while using different configurations.
 _Avoid_: Check, Validator, Finding
+
+**Rule Outcome**:
+The account within a Validation Result of whether one Rule completed or was not evaluated because a discovered contract violation made its prerequisite data unavailable. It never represents a Technical Failure.
+_Avoid_: Rule Result, Rule Status
 
 **Contract Publication**:
 A controlled authorization of exactly one Validation Contract version for use in Formal Validation. It is either published or archived, and projects are assigned to the publication rather than directly to the Validation Contract.
@@ -41,7 +49,7 @@ A validation of a Delivery performed within the delivery-acceptance workflow usi
 _Avoid_: Local validation
 
 **Validation Result**:
-The immutable outcome of a successfully completed validation of one Delivery Package against one Validation Contract. It includes a Verdict and the Findings produced by the rules.
+The immutable outcome of a successfully completed validation of one Delivery Package against one Validation Contract. It includes a Verdict, one Rule Outcome for every declared Rule, and the Findings produced by completed Rules.
 _Avoid_: Technical Failure
 
 **Finding**:
@@ -53,5 +61,5 @@ The binary compliance conclusion in a Validation Result: PASS when there are no 
 _Avoid_: Status, Technical Failure
 
 **Technical Failure**:
-An inability to complete validation because the Delivery Package cannot be processed or the validation mechanism fails. It produces neither a Validation Result nor a Verdict and does not mean that the package failed its Validation Contract.
+An inability to complete validation because the Delivery Package is rejected before Rules can run, the validation mechanism fails, or validation is interrupted. It produces neither a Validation Result nor a Verdict and does not mean that the package failed its Validation Contract.
 _Avoid_: FAIL, Finding, Validation Result
