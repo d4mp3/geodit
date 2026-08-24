@@ -52,6 +52,10 @@ _Avoid_: Local validation
 The immutable outcome of a successfully completed validation of one Delivery Package against one Validation Contract. It includes a Verdict, one Rule Outcome for every declared Rule, and the Findings produced by completed Rules.
 _Avoid_: Technical Failure
 
+**Result Provenance**:
+The deterministic evidence carried by a Validation Result that identifies the exact Delivery Package bytes, Validation Contract bytes and identity, and compatible engine build that produced it. It excludes run-specific audit context such as the Delivery, project, actor, time, host, paths, and resource budgets, and it does not attest that an input is authentic.
+_Avoid_: Run metadata, Audit record
+
 **Finding**:
 One atomic observation emitted by one validation rule about exactly one feature, layer, field, or Delivery Package as a whole. Its severity is either non-blocking (`info`, `warning`) or blocking (`error`, `critical`), and it carries actionable diagnostic information; aggregates belong to the Validation Result summary.
 _Avoid_: Error, Technical Failure
