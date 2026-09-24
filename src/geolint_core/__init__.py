@@ -315,8 +315,10 @@ def validate_delivery_package(
         )
 
     from geolint_core._contracts import load_validation_contract
+    from geolint_core._ingestion import ingest_delivery_package
 
     load_validation_contract(validation_contract_bytes)
+    ingest_delivery_package(delivery_package_bytes)
 
     raise TechnicalFailure(
         "validation_engine_unimplemented",

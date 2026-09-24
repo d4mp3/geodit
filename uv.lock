@@ -91,6 +91,7 @@ name = "geolint"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "numpy" },
     { name = "pyogrio" },
     { name = "pyproj" },
     { name = "pyyaml" },
@@ -107,6 +108,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "numpy", specifier = ">=2,<3" },
     { name = "pyogrio", specifier = ">=0.11,<1" },
     { name = "pyproj", specifier = ">=3.7,<4" },
     { name = "pyyaml", specifier = ">=6,<7" },

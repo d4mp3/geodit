@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import sqlite3
 from collections.abc import Mapping, MutableMapping
 from dataclasses import FrozenInstanceError
+from pathlib import Path
 from typing import cast
 
 import pytest
@@ -170,26 +172,49 @@ def test_public_values_are_immutable_through_supported_interfaces() -> None:
     assert result.findings == (finding,)
 
 
-def test_valid_request_reaches_public_typed_failure_family() -> None:
+def test_unsupported_delivery_package_content_is_rejected(
+    valid_contract_bytes: bytes,
+) -> None:
     with pytest.raises(TechnicalFailure) as error:
         validate_delivery_package(
             b"not a supported package yet",
-            b"""
-schema_version: 1
-contract_id: phase01-reference
-contract_version: 1.0.0
-expected_crs: EPSG:2180
-rules:
-  - rule_id: required_layers
-    type: required_layers
-    severity: error
-    suggested_action: Add the missing layer.
-    config:
-      layers:
-        - lines
-""",
+            valid_contract_bytes,
             resource_budget=ResourceBudget.phase01_local_v1(),
             execution_control=ExecutionControl(max_elapsed_seconds=1.0),
         )
 
-    assert error.value.code == "validation_engine_unimplemented"
+    assert error.value.code == "unsupported_delivery_package"
+
+
+def test_malformed_geopackage_content_is_rejected_atomically(
+    valid_contract_bytes: bytes,
+) -> None:
+    with pytest.raises(TechnicalFailure) as error:
+        validate_delivery_package(
+            b"SQLite format 3\x00not a database",
+            valid_contract_bytes,
+            resource_budget=ResourceBudget.phase01_local_v1(),
+            execution_control=ExecutionControl(max_elapsed_seconds=1.0),
+        )
+
+    assert error.value.code == "delivery_package_unreadable"
+
+
+def test_plain_sqlite_content_is_not_detected_as_geopackage(
+    tmp_path: Path,
+    valid_contract_bytes: bytes,
+) -> None:
+    database_path = tmp_path / "plain.sqlite"
+    with sqlite3.connect(database_path) as connection:
+        connection.execute("CREATE TABLE records (value TEXT)")
+    package_bytes = database_path.read_bytes()
+
+    with pytest.raises(TechnicalFailure) as error:
+        validate_delivery_package(
+            package_bytes,
+            valid_contract_bytes,
+            resource_budget=ResourceBudget.phase01_local_v1(),
+            execution_control=ExecutionControl(max_elapsed_seconds=1.0),
+        )
+
+    assert error.value.code == "unsupported_delivery_package"

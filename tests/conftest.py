@@ -1,0 +1,21 @@
+from __future__ import annotations
+
+import pytest
+
+
+@pytest.fixture
+def valid_contract_bytes() -> bytes:
+    return b"""
+schema_version: 1
+contract_id: phase01-reference
+contract_version: 1.0.0
+expected_crs: EPSG:2180
+rules:
+  - rule_id: required_layers
+    type: required_layers
+    severity: error
+    suggested_action: Add the missing layer.
+    config:
+      layers:
+        - lines
+"""
