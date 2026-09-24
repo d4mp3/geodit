@@ -174,7 +174,20 @@ def test_valid_request_reaches_public_typed_failure_family() -> None:
     with pytest.raises(TechnicalFailure) as error:
         validate_delivery_package(
             b"not a supported package yet",
-            b"schema_version: 1\n",
+            b"""
+schema_version: 1
+contract_id: phase01-reference
+contract_version: 1.0.0
+expected_crs: EPSG:2180
+rules:
+  - rule_id: required_layers
+    type: required_layers
+    severity: error
+    suggested_action: Add the missing layer.
+    config:
+      layers:
+        - lines
+""",
             resource_budget=ResourceBudget.phase01_local_v1(),
             execution_control=ExecutionControl(max_elapsed_seconds=1.0),
         )

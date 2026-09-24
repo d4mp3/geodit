@@ -314,6 +314,10 @@ def validate_delivery_package(
             details={"field": "execution_control"},
         )
 
+    from geolint_core._contracts import load_validation_contract
+
+    load_validation_contract(validation_contract_bytes)
+
     raise TechnicalFailure(
         "validation_engine_unimplemented",
         "The validation engine is not implemented for this request yet.",
