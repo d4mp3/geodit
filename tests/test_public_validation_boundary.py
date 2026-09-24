@@ -159,6 +159,8 @@ def test_public_values_are_immutable_through_supported_interfaces() -> None:
         summary={"error": 1},
     )
 
+    # Dynamic attribute lookup and type casting verify runtime immutability invariants
+    # without triggering strict static type-checker (mypy) errors.
     verdict_attribute = "verdict"
     with pytest.raises(FrozenInstanceError):
         setattr(result, verdict_attribute, Verdict.PASS)
@@ -177,6 +179,7 @@ def test_unsupported_delivery_package_content_is_rejected(
 ) -> None:
     with pytest.raises(TechnicalFailure) as error:
         validate_delivery_package(
+            # Fails magic header check before any filesystem extraction.
             b"not a supported package yet",
             valid_contract_bytes,
             resource_budget=ResourceBudget.phase01_local_v1(),
@@ -191,6 +194,7 @@ def test_malformed_geopackage_content_is_rejected_atomically(
 ) -> None:
     with pytest.raises(TechnicalFailure) as error:
         validate_delivery_package(
+            # Valid SQLite header, but corrupt payload fails full package ingestion.
             b"SQLite format 3\x00not a database",
             valid_contract_bytes,
             resource_budget=ResourceBudget.phase01_local_v1(),

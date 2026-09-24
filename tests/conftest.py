@@ -5,6 +5,7 @@ import pytest
 
 @pytest.fixture
 def valid_contract_bytes() -> bytes:
+    # Baseline valid contract used as canonical fixture across determinism and negative tests.
     return b"""
 schema_version: 1
 contract_id: phase01-reference

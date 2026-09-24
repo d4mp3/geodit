@@ -19,6 +19,8 @@ from shapely.geometry.base import BaseGeometry
 
 from geolint_core import TechnicalFailure
 
+# SQLite 3 magic header and offset 68 (Application ID per OGC 12-128r14).
+# Fast byte checks reject invalid files before disk I/O or GDAL initialization.
 _SQLITE_HEADER = b"SQLite format 3\x00"
 _SQLITE_APPLICATION_ID_OFFSET = 68
 _GEOPACKAGE_APPLICATION_IDS = frozenset({b"GP10", b"GP11", b"GPKG"})
@@ -86,10 +88,7 @@ def ingest_delivery_package(source: bytes) -> _DeliverySnapshot:
             "delivery_package_unreadable",
             "GeoPackage Delivery Package could not be read completely.",
         )
-    if (
-        source[_SQLITE_APPLICATION_ID_OFFSET:application_id_end]
-        not in _GEOPACKAGE_APPLICATION_IDS
-    ):
+    if source[_SQLITE_APPLICATION_ID_OFFSET:application_id_end] not in _GEOPACKAGE_APPLICATION_IDS:
         raise TechnicalFailure(
             "unsupported_delivery_package",
             "Delivery Package content is not a supported format.",
@@ -142,6 +141,7 @@ def _read_layer(package_path: Path, layer_name: str) -> _LayerSnapshot:
         field_data,
         strict=True,
     ):
+        # Mark NumPy buffer read-only to preserve immutable snapshot semantics.
         values.setflags(write=False)
         fields.append(
             _FieldSnapshot(
@@ -189,8 +189,7 @@ def _read_geopackage_geometry_values(
     )
     with closing(sqlite3.connect(package_path)) as connection:
         registered_srs_rows = connection.execute(
-            "SELECT srs_id FROM gpkg_geometry_columns "
-            "WHERE table_name = ? AND column_name = ?",
+            "SELECT srs_id FROM gpkg_geometry_columns WHERE table_name = ? AND column_name = ?",
             (layer_name, geometry_column),
         ).fetchall()
         if len(registered_srs_rows) != 1:
@@ -223,6 +222,9 @@ def _quote_identifier(identifier: str) -> str:
 def _extract_geopackage_geometry(
     value: object,
 ) -> tuple[bytes | None, int | None]:
+    # OGC GeoPackage Standard (clause 2.1.3): Binary geometry header parsing.
+    # [0..1] 'GP', [2] version 0, [3] flags (bit 0: endianness, bits 1..3: envelope size).
+    # [4..7] 32-bit SRS ID, followed by optional envelope coords (8 bytes each), then WKB.
     if value is None:
         return None, None
     if not isinstance(value, bytes):

@@ -53,6 +53,7 @@ class _StructuredPublicError(Exception):
         super().__init__(message)
         self._code = code
         self._message = message
+        # Defensive copy + MappingProxyType guarantees deep immutability across public boundaries.
         self._details = MappingProxyType(dict(details or {}))
 
     @property
@@ -89,6 +90,7 @@ class TechnicalFailureDiagnostic:
     details: Mapping[str, object]
 
     def __post_init__(self) -> None:
+        # object.__setattr__ bypasses FrozenInstanceError to freeze mappings in frozen dataclasses.
         object.__setattr__(self, "details", MappingProxyType(dict(self.details)))
 
 
@@ -314,6 +316,7 @@ def validate_delivery_package(
             details={"field": "execution_control"},
         )
 
+    # Lazy internal imports keep the public entrypoint lightweight and isolate C-extension modules.
     from geolint_core._contracts import load_validation_contract
     from geolint_core._ingestion import ingest_delivery_package
 

@@ -261,11 +261,11 @@ def test_public_validation_rejects_a_conflicting_geometry_srs_id(
     _geometry_state_geopackage_bytes(package_path)
     with sqlite3.connect(package_path) as connection:
         geometry_value = connection.execute(
-            "SELECT geom FROM \"Geometry States\" WHERE fid = 4"
+            'SELECT geom FROM "Geometry States" WHERE fid = 4'
         ).fetchone()[0]
         conflicting_value = geometry_value[:4] + struct.pack("<i", 4326) + geometry_value[8:]
         connection.execute(
-            "UPDATE \"Geometry States\" SET geom = ? WHERE fid = 4",
+            'UPDATE "Geometry States" SET geom = ? WHERE fid = 4',
             (conflicting_value,),
         )
 
@@ -288,15 +288,13 @@ def test_public_validation_rejects_reserved_geometry_header_flags(
     _geometry_state_geopackage_bytes(package_path)
     with sqlite3.connect(package_path) as connection:
         geometry_value = connection.execute(
-            "SELECT geom FROM \"Geometry States\" WHERE fid = 4"
+            'SELECT geom FROM "Geometry States" WHERE fid = 4'
         ).fetchone()[0]
         malformed_value = (
-            geometry_value[:3]
-            + bytes([geometry_value[3] | 0b10000000])
-            + geometry_value[4:]
+            geometry_value[:3] + bytes([geometry_value[3] | 0b10000000]) + geometry_value[4:]
         )
         connection.execute(
-            "UPDATE \"Geometry States\" SET geom = ? WHERE fid = 4",
+            'UPDATE "Geometry States" SET geom = ? WHERE fid = 4',
             (malformed_value,),
         )
 

@@ -267,7 +267,9 @@ def test_document_safeguards_accept_boundary_and_reject_excess() -> None:
             execution_control=_control(),
         )
 
-    too_many_rules = exactly_256_rules + """
+    too_many_rules = (
+        exactly_256_rules
+        + """
   - rule_id: required_layers_extra
     type: required_layers
     severity: error
@@ -276,6 +278,7 @@ def test_document_safeguards_accept_boundary_and_reject_excess() -> None:
       layers:
         - extra
 """
+    )
     _assert_contract_error(
         _contract_bytes(rules=too_many_rules),
         expected_codes={"too_many_rules"},

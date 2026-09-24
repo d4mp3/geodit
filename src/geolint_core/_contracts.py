@@ -17,6 +17,7 @@ from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 
 from geolint_core import ContractValidationError
 
+# Explicit defensive limits guarding against memory exhaustion and ReDoS from untrusted contracts.
 SOURCE_BYTE_LIMIT = 1_048_576
 NODE_LIMIT = 20_000
 DEPTH_LIMIT = 32
@@ -148,6 +149,8 @@ def _scan_yaml_events(text: str) -> list[_Diagnostic]:
                 _safe_yaml_error_message(error),
             )
         ]
+    # Streaming event scan rejects anchors/aliases before full DOM construction
+    # to prevent YAML quadratic expansion (billion laughs) vulnerabilities.
     for event in events:
         if isinstance(event, AliasEvent):
             diagnostics.append(
