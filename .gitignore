@@ -218,6 +218,8 @@ __marimo__/
 .streamlit/secrets.toml
 
 .agents/
+.claude/
+.codex/
 skills-lock.json
 
 geolint-web

@@ -1,0 +1,182 @@
+from __future__ import annotations
+
+from collections.abc import Mapping, MutableMapping
+from dataclasses import FrozenInstanceError
+from typing import cast
+
+import pytest
+
+from geolint_core import (
+    ArtifactGenerationError,
+    ExecutionControl,
+    Finding,
+    InvalidValidationRequestError,
+    ResourceBudget,
+    ResultProvenance,
+    RuleOutcome,
+    RuleOutcomeStatus,
+    Severity,
+    TechnicalFailure,
+    ValidationResult,
+    Verdict,
+    validate_delivery_package,
+)
+
+
+def test_package_root_exports_public_validation_boundary() -> None:
+    budget = ResourceBudget.phase01_local_v1()
+    control = ExecutionControl(max_elapsed_seconds=1.0)
+
+    artifact_error = ArtifactGenerationError(
+        "artifact_writer_failed",
+        "Artifact generation failed.",
+        details={"artifact": "findings.gpkg"},
+    )
+
+    assert isinstance(budget, ResourceBudget)
+    assert isinstance(control, ExecutionControl)
+    assert artifact_error.code == "artifact_writer_failed"
+    assert validate_delivery_package.__name__ == "validate_delivery_package"
+    with pytest.raises(TypeError):
+        cast(MutableMapping[str, object], artifact_error.details)["artifact"] = "result.json"
+
+
+def test_invalid_delivery_package_bytes_are_rejected_as_invalid_request() -> None:
+    with pytest.raises(InvalidValidationRequestError) as error:
+        validate_delivery_package(
+            b"",
+            b"schema_version: 1\n",
+            resource_budget=ResourceBudget.phase01_local_v1(),
+            execution_control=ExecutionControl(max_elapsed_seconds=1.0),
+        )
+
+    assert error.value.code == "invalid_delivery_package_bytes"
+
+
+def test_invalid_validation_contract_bytes_are_rejected_as_invalid_request() -> None:
+    with pytest.raises(InvalidValidationRequestError) as error:
+        validate_delivery_package(
+            b"PK\x03\x04",
+            b"",
+            resource_budget=ResourceBudget.phase01_local_v1(),
+            execution_control=ExecutionControl(max_elapsed_seconds=1.0),
+        )
+
+    assert error.value.code == "invalid_validation_contract_bytes"
+
+
+def test_non_bytes_inputs_are_rejected_as_invalid_request() -> None:
+    with pytest.raises(InvalidValidationRequestError) as error:
+        validate_delivery_package(
+            bytearray(b"PK\x03\x04"),  # type: ignore[arg-type]
+            b"schema_version: 1\n",
+            resource_budget=ResourceBudget.phase01_local_v1(),
+            execution_control=ExecutionControl(max_elapsed_seconds=1.0),
+        )
+
+    assert error.value.code == "invalid_delivery_package_bytes"
+
+
+def test_invalid_request_control_objects_are_rejected_at_boundary() -> None:
+    with pytest.raises(InvalidValidationRequestError) as budget_error:
+        validate_delivery_package(
+            b"PK\x03\x04",
+            b"schema_version: 1\n",
+            resource_budget="not a resource budget",  # type: ignore[arg-type]
+            execution_control=ExecutionControl(max_elapsed_seconds=1.0),
+        )
+    with pytest.raises(InvalidValidationRequestError) as control_error:
+        validate_delivery_package(
+            b"PK\x03\x04",
+            b"schema_version: 1\n",
+            resource_budget=ResourceBudget.phase01_local_v1(),
+            execution_control="not execution control",  # type: ignore[arg-type]
+        )
+
+    assert budget_error.value.code == "invalid_resource_budget"
+    assert control_error.value.code == "invalid_execution_control"
+
+
+def test_invalid_resource_budget_values_are_rejected_as_invalid_request() -> None:
+    with pytest.raises(InvalidValidationRequestError) as error:
+        ResourceBudget(
+            max_source_bytes=0,
+            max_archive_entries=1,
+            max_expanded_archive_bytes=1,
+            max_layers=1,
+            max_fields_per_layer=1,
+            max_features_per_layer=1,
+            max_total_features=1,
+            max_coordinates_per_feature=1,
+            max_total_coordinates=1,
+            max_variable_width_value_bytes=1,
+            max_total_variable_width_bytes=1,
+            max_findings=1,
+            max_spatial_candidate_pairs_per_rule=1,
+            max_total_spatial_candidate_pairs=1,
+        )
+
+    assert error.value.code == "invalid_resource_budget"
+
+
+def test_invalid_execution_control_values_are_rejected_as_invalid_request() -> None:
+    with pytest.raises(InvalidValidationRequestError) as error:
+        ExecutionControl(max_elapsed_seconds=0.0)
+
+    assert error.value.code == "invalid_execution_control"
+
+
+def test_public_values_are_immutable_through_supported_interfaces() -> None:
+    provenance = ResultProvenance(
+        delivery_package_sha256="0" * 64,
+        validation_contract_sha256="1" * 64,
+        engine_version="0.1.0",
+        compatibility_fingerprint="2" * 64,
+        details={"contract_id": "reference"},
+    )
+    finding = Finding(
+        finding_id="F000001",
+        rule_id="required_layers",
+        severity=Severity.ERROR,
+        message="Layer 'lines' is missing.",
+        suggested_action="Add the missing layer.",
+        target={"kind": "layer", "name": "lines"},
+        details={"layer": "lines"},
+    )
+    outcome = RuleOutcome(
+        rule_id="required_layers",
+        status=RuleOutcomeStatus.COMPLETED,
+        finding_count=1,
+    )
+    result = ValidationResult(
+        result_schema_version=1,
+        verdict=Verdict.FAIL,
+        provenance=provenance,
+        rule_outcomes=(outcome,),
+        findings=(finding,),
+        summary={"error": 1},
+    )
+
+    verdict_attribute = "verdict"
+    with pytest.raises(FrozenInstanceError):
+        setattr(result, verdict_attribute, Verdict.PASS)
+    with pytest.raises(TypeError):
+        cast(MutableMapping[str, int], result.summary)["error"] = 2
+    with pytest.raises(TypeError):
+        cast(MutableMapping[str, object], finding.details)["layer"] = "points"
+
+    assert isinstance(result.summary, Mapping)
+    assert result.rule_outcomes == (outcome,)
+    assert result.findings == (finding,)
+
+
+def test_valid_request_reaches_public_typed_failure_family() -> None:
+    with pytest.raises(TechnicalFailure) as error:
+        validate_delivery_package(
+            b"not a supported package yet",
+            b"schema_version: 1\n",
+            resource_budget=ResourceBudget.phase01_local_v1(),
+            execution_control=ExecutionControl(max_elapsed_seconds=1.0),
+        )
+
+    assert error.value.code == "validation_engine_unimplemented"
