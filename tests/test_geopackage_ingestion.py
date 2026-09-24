@@ -14,6 +14,7 @@ from geolint_core import (
     ExecutionControl,
     ResourceBudget,
     TechnicalFailure,
+    Verdict,
     validate_delivery_package,
 )
 from geolint_core._ingestion import ingest_delivery_package
@@ -100,15 +101,16 @@ def test_public_validation_accepts_geopackage_content_without_a_filename(
 ) -> None:
     package_bytes = _geopackage_bytes(tmp_path / "source.gpkg")
 
-    with pytest.raises(TechnicalFailure) as error:
-        validate_delivery_package(
-            package_bytes,
-            valid_contract_bytes,
-            resource_budget=ResourceBudget.phase01_local_v1(),
-            execution_control=ExecutionControl(max_elapsed_seconds=1.0),
-        )
+    result = validate_delivery_package(
+        package_bytes,
+        valid_contract_bytes,
+        resource_budget=ResourceBudget.phase01_local_v1(),
+        execution_control=ExecutionControl(max_elapsed_seconds=1.0),
+    )
 
-    assert error.value.code == "validation_engine_unimplemented"
+    assert result.verdict is Verdict.FAIL
+    assert len(result.findings) == 1
+    assert result.findings[0].target == {"kind": "layer", "layer": "lines"}
 
 
 @pytest.mark.parametrize("application_id", [b"GP10", b"GP11"])
@@ -120,15 +122,16 @@ def test_public_validation_accepts_legacy_geopackage_application_ids(
     package_bytes = _geopackage_bytes(tmp_path / "source.gpkg")
     legacy_package_bytes = package_bytes[:68] + application_id + package_bytes[72:]
 
-    with pytest.raises(TechnicalFailure) as error:
-        validate_delivery_package(
-            legacy_package_bytes,
-            valid_contract_bytes,
-            resource_budget=ResourceBudget.phase01_local_v1(),
-            execution_control=ExecutionControl(max_elapsed_seconds=1.0),
-        )
+    result = validate_delivery_package(
+        legacy_package_bytes,
+        valid_contract_bytes,
+        resource_budget=ResourceBudget.phase01_local_v1(),
+        execution_control=ExecutionControl(max_elapsed_seconds=1.0),
+    )
 
-    assert error.value.code == "validation_engine_unimplemented"
+    assert result.verdict is Verdict.FAIL
+    assert len(result.findings) == 1
+    assert result.findings[0].target == {"kind": "layer", "layer": "lines"}
 
 
 def test_ingestion_preserves_all_layer_names_in_discovery_order(tmp_path: Path) -> None:

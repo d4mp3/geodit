@@ -85,7 +85,25 @@ class _Diagnostic:
         )
 
 
-def load_validation_contract(source: bytes) -> None:
+@dataclass(frozen=True)
+class _RuleDeclaration:
+    rule_id: str
+    type: str
+    severity: str
+    suggested_action: str
+    config: Mapping[str, object]
+
+
+@dataclass(frozen=True)
+class _ValidationContract:
+    schema_version: int
+    contract_id: str
+    contract_version: str
+    expected_crs: str
+    rules: tuple[_RuleDeclaration, ...]
+
+
+def load_validation_contract(source: bytes) -> _ValidationContract:
     diagnostics: list[_Diagnostic] = []
     if len(source) > SOURCE_BYTE_LIMIT:
         diagnostics.append(
@@ -135,6 +153,45 @@ def load_validation_contract(source: bytes) -> None:
 
     if diagnostics:
         _raise_contract_error(diagnostics)
+    return _build_validation_contract(document_mapping)
+
+
+def _build_validation_contract(document: dict[object, object]) -> _ValidationContract:
+    rule_mappings = cast(list[object], document["rules"])
+    rules: list[_RuleDeclaration] = []
+    for rule in rule_mappings:
+        rule_mapping = cast(dict[object, object], rule)
+        config = cast(dict[object, object], rule_mapping["config"])
+        rules.append(
+            _RuleDeclaration(
+                rule_id=cast(str, rule_mapping["rule_id"]),
+                type=cast(str, rule_mapping["type"]),
+                severity=cast(str, rule_mapping["severity"]),
+                suggested_action=cast(str, rule_mapping["suggested_action"]),
+                config=cast(Mapping[str, object], _freeze_contract_value(config)),
+            )
+        )
+    return _ValidationContract(
+        schema_version=cast(int, document["schema_version"]),
+        contract_id=cast(str, document["contract_id"]),
+        contract_version=cast(str, document["contract_version"]),
+        expected_crs=cast(str, document["expected_crs"]),
+        rules=tuple(rules),
+    )
+
+
+def _freeze_contract_value(value: object) -> object:
+    if isinstance(value, dict):
+        return MappingProxyType(
+            {
+                cast(str, key): _freeze_contract_value(child)
+                for key, child in cast(dict[object, object], value).items()
+            }
+        )
+    if isinstance(value, list):
+        return tuple(_freeze_contract_value(child) for child in value)
+    return value
+
 
 
 def _scan_yaml_events(text: str) -> list[_Diagnostic]:

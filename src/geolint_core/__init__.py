@@ -319,13 +319,16 @@ def validate_delivery_package(
     # Lazy internal imports keep the public entrypoint lightweight and isolate C-extension modules.
     from geolint_core._contracts import load_validation_contract
     from geolint_core._ingestion import ingest_delivery_package
+    from geolint_core._validation import evaluate_required_layers
 
-    load_validation_contract(validation_contract_bytes)
-    ingest_delivery_package(delivery_package_bytes)
+    contract = load_validation_contract(validation_contract_bytes)
+    delivery = ingest_delivery_package(delivery_package_bytes)
 
-    raise TechnicalFailure(
-        "validation_engine_unimplemented",
-        "The validation engine is not implemented for this request yet.",
+    return evaluate_required_layers(
+        contract,
+        delivery,
+        delivery_package_bytes=delivery_package_bytes,
+        validation_contract_bytes=validation_contract_bytes,
     )
 
 
