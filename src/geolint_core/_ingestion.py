@@ -240,6 +240,8 @@ def _extract_geopackage_geometry(
         byteorder="little" if flags & 1 else "big",
         signed=True,
     )
+    # Bits 1..3 encode the envelope indicator per OGC Table 6 (0=none, 1=2D [4 coords],
+    # 2/3=3D [6 coords], 4=4D [8 coords]). Indicators 5..7 are undefined/invalid.
     envelope_indicator = (flags >> 1) & 0b111
     envelope_coordinate_count = {0: 0, 1: 4, 2: 6, 3: 6, 4: 8}.get(envelope_indicator)
     if envelope_coordinate_count is None:

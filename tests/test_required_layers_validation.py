@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
+from hashlib import sha256
 from pathlib import Path
 
 import numpy as np
 import pyogrio.raw
+import pytest
 
 from geolint_core import (
+    ContractValidationError,
     ExecutionControl,
     ResourceBudget,
     RuleOutcomeStatus,
@@ -109,6 +113,19 @@ def test_missing_required_layers_produce_a_complete_deterministic_result(
         "findings_error": 1,
         "findings_critical": 0,
     }
+    assert first.provenance.delivery_package_sha256 == (
+        f"sha256:{sha256(package_bytes).hexdigest()}"
+    )
+    assert first.provenance.validation_contract_sha256 == (
+        f"sha256:{sha256(contract_bytes).hexdigest()}"
+    )
+    assert first.provenance.details == {
+        "delivery_package_format": "geopackage",
+        "validation_contract_schema_version": 1,
+        "validation_contract_id": "phase01-reference",
+        "validation_contract_version": "1.0.0",
+        "geometry_crs": "EPSG:2180",
+    }
 
 
 def test_non_blocking_missing_layer_produces_pass_with_a_finding(
@@ -142,4 +159,52 @@ def test_non_blocking_missing_layer_produces_pass_with_a_finding(
         "findings_warning": 1,
         "findings_error": 0,
         "findings_critical": 0,
+    }
+
+
+@pytest.mark.parametrize(
+    ("config", "expected_code"),
+    [
+        ("      {}", "missing_required_field"),
+        ("      layers: []", "invalid_rule_config"),
+        ("      layers: lines", "invalid_rule_config"),
+        ("      layers: [lines, 1]", "invalid_layer_name"),
+        ("      layers: [lines, lines]", "duplicate_layer_name"),
+        (
+            """\
+      layers: [lines]
+      unexpected: value""",
+            "unknown_field",
+        ),
+    ],
+)
+def test_invalid_required_layers_config_is_a_contract_validation_failure(
+    config: str,
+    expected_code: str,
+) -> None:
+    contract_bytes = _contract_bytes(
+        f"""\
+  - rule_id: lines_required
+    type: required_layers
+    severity: error
+    suggested_action: Add the missing lines layer.
+    config:
+{config}
+"""
+    )
+
+    with pytest.raises(ContractValidationError) as error:
+        validate_delivery_package(
+            b"unsupported delivery package",
+            contract_bytes,
+            resource_budget=ResourceBudget.phase01_local_v1(),
+            execution_control=ExecutionControl(max_elapsed_seconds=1.0),
+        )
+
+    diagnostics = error.value.details["diagnostics"]
+    assert isinstance(diagnostics, tuple)
+    assert expected_code in {
+        diagnostic["code"]
+        for diagnostic in diagnostics
+        if isinstance(diagnostic, Mapping)
     }

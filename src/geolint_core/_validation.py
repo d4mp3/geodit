@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from hashlib import sha256
-from typing import cast
 
 from geolint_core import (
     Finding,
@@ -14,7 +14,10 @@ from geolint_core import (
     Verdict,
     __version__,
 )
-from geolint_core._contracts import _ValidationContract
+from geolint_core._contracts import (
+    _RequiredLayersRule,
+    _ValidationContract,
+)
 from geolint_core._ingestion import _DeliverySnapshot
 
 _BLOCKING_SEVERITIES = frozenset({Severity.ERROR, Severity.CRITICAL})
@@ -23,62 +26,57 @@ _ENGINE_COMPATIBILITY_FINGERPRINT = sha256(
 ).hexdigest()
 
 
+@dataclass(frozen=True)
+class _FindingDraft:
+    rule_id: str
+    severity: Severity
+    suggested_action: str
+    layer: str
+
+
 def evaluate_required_layers(
     contract: _ValidationContract,
-    delivery: _DeliverySnapshot,
+    package_snapshot: _DeliverySnapshot,
     *,
     delivery_package_bytes: bytes,
     validation_contract_bytes: bytes,
 ) -> ValidationResult:
-    """Evaluate the walking-skeleton Rule catalog and finalize one complete result."""
-
-    available_layers = {layer.name for layer in delivery.layers}
-    finding_drafts: list[tuple[str, Severity, str, str]] = []
+    available_layers = {layer.name for layer in package_snapshot.layers}
+    finding_drafts: list[_FindingDraft] = []
     finding_counts: list[int] = []
 
     for rule in contract.rules:
-        if rule.type != "required_layers":
+        if not isinstance(rule, _RequiredLayersRule):
             raise TechnicalFailure(
                 "validation_engine_unimplemented",
-                f"Rule type '{rule.type}' is not implemented yet.",
-            )
-        configured_layers = rule.config.get("layers")
-        if not isinstance(configured_layers, tuple) or not all(
-            isinstance(layer, str) for layer in configured_layers
-        ):
-            raise TechnicalFailure(
-                "validation_engine_internal_error",
-                "The required_layers Rule configuration was not compiled correctly.",
+                f"Rule type '{rule.rule_type}' is not implemented yet.",
             )
         missing_layers = sorted(
-            (
-                layer
-                for layer in cast(tuple[str, ...], configured_layers)
-                if layer not in available_layers
-            ),
+            (layer for layer in rule.layers if layer not in available_layers),
             key=lambda layer: layer.encode("utf-8"),
         )
-        severity = Severity(rule.severity)
         finding_counts.append(len(missing_layers))
         finding_drafts.extend(
-            (rule.rule_id, severity, rule.suggested_action, layer)
+            _FindingDraft(
+                rule_id=rule.rule_id,
+                severity=rule.severity,
+                suggested_action=rule.suggested_action,
+                layer=layer,
+            )
             for layer in missing_layers
         )
 
     findings = tuple(
         Finding(
             finding_id=f"F{index:06d}",
-            rule_id=rule_id,
-            severity=severity,
-            message=f"Required layer '{layer}' is missing.",
-            suggested_action=suggested_action,
-            target={"kind": "layer", "layer": layer},
-            details={"layer": layer},
+            rule_id=draft.rule_id,
+            severity=draft.severity,
+            message=f"Required layer '{draft.layer}' is missing.",
+            suggested_action=draft.suggested_action,
+            target={"kind": "layer", "layer": draft.layer},
+            details={"layer": draft.layer},
         )
-        for index, (rule_id, severity, suggested_action, layer) in enumerate(
-            finding_drafts,
-            start=1,
-        )
+        for index, draft in enumerate(finding_drafts, start=1)
     )
     rule_outcomes = tuple(
         RuleOutcome(
@@ -98,12 +96,12 @@ def evaluate_required_layers(
         result_schema_version=1,
         verdict=Verdict.PASS if blocking_count == 0 else Verdict.FAIL,
         provenance=ResultProvenance(
-            delivery_package_sha256=sha256(delivery_package_bytes).hexdigest(),
-            validation_contract_sha256=sha256(validation_contract_bytes).hexdigest(),
+            delivery_package_sha256=f"sha256:{sha256(delivery_package_bytes).hexdigest()}",
+            validation_contract_sha256=f"sha256:{sha256(validation_contract_bytes).hexdigest()}",
             engine_version=__version__,
             compatibility_fingerprint=_ENGINE_COMPATIBILITY_FINGERPRINT,
             details={
-                "delivery_package_format": delivery.format,
+                "delivery_package_format": package_snapshot.format,
                 "validation_contract_schema_version": contract.schema_version,
                 "validation_contract_id": contract.contract_id,
                 "validation_contract_version": contract.contract_version,

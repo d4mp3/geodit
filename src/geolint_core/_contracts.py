@@ -15,7 +15,7 @@ from shapely.geometry.base import BaseGeometry
 from yaml.events import AliasEvent, CollectionEndEvent, CollectionStartEvent, NodeEvent
 from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 
-from geolint_core import ContractValidationError
+from geolint_core import ContractValidationError, Severity
 
 # Explicit defensive limits guarding against memory exhaustion and ReDoS from untrusted contracts.
 SOURCE_BYTE_LIMIT = 1_048_576
@@ -86,12 +86,22 @@ class _Diagnostic:
 
 
 @dataclass(frozen=True)
-class _RuleDeclaration:
+class _RequiredLayersRule:
     rule_id: str
-    type: str
-    severity: str
+    severity: Severity
     suggested_action: str
-    config: Mapping[str, object]
+    layers: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class _DeferredRule:
+    rule_id: str
+    rule_type: str
+    severity: Severity
+    suggested_action: str
+
+
+_RuleDeclaration = _RequiredLayersRule | _DeferredRule
 
 
 @dataclass(frozen=True)
@@ -162,15 +172,29 @@ def _build_validation_contract(document: dict[object, object]) -> _ValidationCon
     for rule in rule_mappings:
         rule_mapping = cast(dict[object, object], rule)
         config = cast(dict[object, object], rule_mapping["config"])
-        rules.append(
-            _RuleDeclaration(
-                rule_id=cast(str, rule_mapping["rule_id"]),
-                type=cast(str, rule_mapping["type"]),
-                severity=cast(str, rule_mapping["severity"]),
-                suggested_action=cast(str, rule_mapping["suggested_action"]),
-                config=cast(Mapping[str, object], _freeze_contract_value(config)),
+        rule_type = cast(str, rule_mapping["type"])
+        rule_id = cast(str, rule_mapping["rule_id"])
+        severity = Severity(cast(str, rule_mapping["severity"]))
+        suggested_action = cast(str, rule_mapping["suggested_action"])
+        if rule_type == "required_layers":
+            layers = cast(list[str], config["layers"])
+            rules.append(
+                _RequiredLayersRule(
+                    rule_id=rule_id,
+                    severity=severity,
+                    suggested_action=suggested_action,
+                    layers=tuple(layers),
+                )
             )
-        )
+        else:
+            rules.append(
+                _DeferredRule(
+                    rule_id=rule_id,
+                    rule_type=rule_type,
+                    severity=severity,
+                    suggested_action=suggested_action,
+                )
+            )
     return _ValidationContract(
         schema_version=cast(int, document["schema_version"]),
         contract_id=cast(str, document["contract_id"]),
@@ -179,18 +203,6 @@ def _build_validation_contract(document: dict[object, object]) -> _ValidationCon
         rules=tuple(rules),
     )
 
-
-def _freeze_contract_value(value: object) -> object:
-    if isinstance(value, dict):
-        return MappingProxyType(
-            {
-                cast(str, key): _freeze_contract_value(child)
-                for key, child in cast(dict[object, object], value).items()
-            }
-        )
-    if isinstance(value, list):
-        return tuple(_freeze_contract_value(child) for child in value)
-    return value
 
 
 
@@ -548,6 +560,70 @@ def _validate_rules(
                     "Rule config must be a mapping.",
                 )
             )
+        elif rule_type == "required_layers":
+            diagnostics.extend(_validate_required_layers_config(config, path, text_values))
+    return diagnostics
+
+
+def _validate_required_layers_config(
+    config: dict[object, object],
+    rule_path: str,
+    text_values: list[tuple[str, object]],
+) -> list[_Diagnostic]:
+    config_path = f"{rule_path}.config"
+    diagnostics: list[_Diagnostic] = []
+    for key in sorted(config, key=lambda item: str(item)):
+        if isinstance(key, str) and key != "layers":
+            diagnostics.append(
+                _Diagnostic(
+                    "unknown_field",
+                    f"{config_path}.{key}",
+                    "required_layers config contains an unknown field.",
+                )
+            )
+    if "layers" not in config:
+        diagnostics.append(
+            _Diagnostic(
+                "missing_required_field",
+                f"{config_path}.layers",
+                "required_layers config is missing layers.",
+            )
+        )
+        return diagnostics
+
+    layers = config["layers"]
+    if not isinstance(layers, list) or not layers:
+        diagnostics.append(
+            _Diagnostic(
+                "invalid_rule_config",
+                f"{config_path}.layers",
+                "required_layers layers must be a non-empty sequence.",
+            )
+        )
+        return diagnostics
+
+    seen_layers: set[str] = set()
+    for index, layer in enumerate(layers):
+        layer_path = f"{config_path}.layers[{index}]"
+        text_values.append((layer_path, layer))
+        if not isinstance(layer, str) or layer == "":
+            diagnostics.append(
+                _Diagnostic(
+                    "invalid_layer_name",
+                    layer_path,
+                    "required_layers layer names must be non-empty text.",
+                )
+            )
+        elif layer in seen_layers:
+            diagnostics.append(
+                _Diagnostic(
+                    "duplicate_layer_name",
+                    layer_path,
+                    "required_layers layer names must be unique.",
+                )
+            )
+        else:
+            seen_layers.add(layer)
     return diagnostics
 
 

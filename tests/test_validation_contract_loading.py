@@ -339,7 +339,7 @@ def test_fixed_document_safeguards_accept_exact_boundaries() -> None:
         _contract_bytes(
             rules=f"""
   - rule_id: required_layers
-    type: required_layers
+    type: required_columns
     severity: error
     suggested_action: Add the missing layer.
     config:
@@ -353,7 +353,7 @@ def test_fixed_document_safeguards_accept_exact_boundaries() -> None:
         _contract_bytes(
             rules=f"""
   - rule_id: required_layers
-    type: required_layers
+    type: required_columns
     severity: error
     suggested_action: Add the missing layer.
     config:
@@ -503,7 +503,7 @@ def test_container_depth_safeguard_accepts_exact_boundary_and_rejects_excess() -
         _contract_bytes(
             rules=f"""
   - rule_id: required_layers
-    type: required_layers
+    type: required_columns
     severity: error
     suggested_action: Add the missing layer.
     config:
