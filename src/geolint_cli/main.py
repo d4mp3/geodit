@@ -1,11 +1,47 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
+import click
 import typer
+from typer.core import TyperCommand, TyperGroup
 
-app = typer.Typer(help="GeoLint spatial data validation tools.")
+from geolint_cli._validation import (
+    ContractAccessFailure,
+    DeliveryPackageAccessFailure,
+    run_local_validation,
+)
+from geolint_core import ContractValidationError, TechnicalFailure, Verdict
+
+
+class _UsageErrorExitCodeMixin(click.Command):
+    def make_context(
+        self,
+        info_name: str | None,
+        args: list[str],
+        parent: click.Context | None = None,
+        **extra: Any,
+    ) -> click.Context:
+        try:
+            return super().make_context(info_name, args, parent=parent, **extra)
+        except click.UsageError as error:
+            error.exit_code = 64
+            raise
+
+
+class _UsageErrorCommand(_UsageErrorExitCodeMixin, TyperCommand):
+    pass
+
+
+class _UsageErrorGroup(_UsageErrorExitCodeMixin, TyperGroup):
+    pass
+
+
+app = typer.Typer(
+    cls=_UsageErrorGroup,
+    help="GeoLint spatial data validation tools.",
+)
 
 
 @app.callback()
@@ -13,44 +49,43 @@ def main() -> None:
     """GeoLint spatial data validation tools."""
 
 
-@app.command()
-def run(
-    input_path: Annotated[
+@app.command("v", cls=_UsageErrorCommand)
+@app.command("validate", cls=_UsageErrorCommand)
+def validate(
+    delivery_package: Annotated[
         Path,
         typer.Argument(
-            exists=True,
-            help="Path to the local delivery package to validate.",
+            help="Path to the local Delivery Package to validate.",
         ),
     ],
     contract_path: Annotated[
         Path,
         typer.Option(
             "--contract",
-            exists=True,
-            dir_okay=False,
-            help="Path to the validation contract YAML.",
-        ),
-    ],
-    output_dir: Annotated[
-        Path,
-        typer.Option(
-            "--output",
-            file_okay=False,
-            help="Directory where validation reports will be written.",
+            "-c",
+            help="Path to the Validation Contract YAML.",
         ),
     ],
 ) -> None:
-    """Validate a local delivery package.
+    """Validate a local Delivery Package."""
 
-    The validation engine will be implemented behind this command. Keeping the
-    command contract stable now lets containers, CI, and documentation converge.
-    """
-    output_dir.mkdir(parents=True, exist_ok=True)
-    typer.echo(
-        "Validation engine is not implemented yet. "
-        f"input={input_path} contract={contract_path} output={output_dir}"
-    )
-    raise typer.Exit(2)
+    try:
+        result, canonical_json = run_local_validation(delivery_package, contract_path)
+    except ContractAccessFailure as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(3) from error
+    except DeliveryPackageAccessFailure as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(2) from error
+    except ContractValidationError as error:
+        typer.echo(error.message, err=True)
+        raise typer.Exit(3) from error
+    except TechnicalFailure as error:
+        typer.echo(error.message, err=True)
+        raise typer.Exit(2) from error
+    click.get_binary_stream("stdout").write(canonical_json)
+    if result.verdict is Verdict.FAIL:
+        raise typer.Exit(1)
 
 
 cli = app

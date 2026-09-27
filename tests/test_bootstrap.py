@@ -10,17 +10,20 @@ def test_core_package_exposes_version() -> None:
     assert geolint_core.__version__ == "0.1.0"
 
 
-def test_cli_help_lists_run_command() -> None:
+def test_cli_help_lists_validate_command_and_short_alias() -> None:
     result = CliRunner().invoke(cli, ["--help"])
 
     assert result.exit_code == 0
-    assert "run" in result.output
+    assert "validate" in result.output
+    assert "v" in result.output
 
 
-def test_cli_run_help_uses_subcommand_contract() -> None:
-    result = CliRunner().invoke(cli, ["run", "--help"])
+def test_cli_validate_help_uses_subcommand_contract() -> None:
+    result = CliRunner().invoke(cli, ["validate", "--help"])
 
     assert result.exit_code == 0
     assert "Usage:" in result.output
-    assert "run" in result.output
-    assert "INPUT_PATH" in result.output
+    assert "validate" in result.output
+    assert "DELIVERY_PACKAGE" in result.output
+    assert "-c" in result.output
+    assert "--contract" in result.output

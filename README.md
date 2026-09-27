@@ -39,18 +39,21 @@ uv sync --group dev
 
 ### CLI Validation
 
-The core engine is invoked via the `run` command. It requires an input GeoPackage, a YAML contract, and an output directory for reports.
+Validate a local GeoPackage against an explicitly supplied YAML Validation Contract. A completed validation writes canonical JSON to standard output without prose or a trailing newline.
 
 ```bash
-uv run geolint run <path_to_geopackage> --contract <path_to_yaml> --output <output_directory>
+uv run geolint validate <path_to_geopackage> --contract <path_to_yaml>
+
+# Short form for interactive use
+uv run geolint v <path_to_geopackage> -c <path_to_yaml>
 ```
 
 #### Exit Codes:
-* `0` - **PASS**: No errors or critical violations detected.
-* `1` - **FAIL**: At least one error-severity contract violation detected.
-* `2` - **Technical Error**: Critical application failure (e.g., missing permissions).
-* `3` - **Contract Error**: YAML contract file missing or syntax error.
-* `4` - **Format Error**: Input file is corrupted or not a valid GeoPackage.
+* `0` - **PASS**: The completed Validation Result has no blocking Findings.
+* `1` - **FAIL**: The completed Validation Result has at least one blocking Finding.
+* `2` - **Technical Failure**: The Delivery Package could not be read or validation could not complete.
+* `3` - **Contract Validation Failure**: The Validation Contract could not be read or is invalid.
+* `64` - **Usage Error**: Command-line arguments are missing or invalid.
 
 ## Running Tests
 
