@@ -204,8 +204,6 @@ def _build_validation_contract(document: dict[object, object]) -> _ValidationCon
     )
 
 
-
-
 def _scan_yaml_events(text: str) -> list[_Diagnostic]:
     diagnostics: list[_Diagnostic] = []
     try:

@@ -24,7 +24,7 @@
 
 ### Prerequisites
 
-For most standard platforms (Linux, macOS, Windows), dependencies like `pyogrio`, `shapely`, and `pyproj` are installed automatically using pre-compiled **binary wheels** that bundle their own compiled C libraries (GDAL, GEOS, PROJ). 
+For most standard platforms (Linux, macOS, Windows), dependencies like `pyogrio`, `shapely`, and `pyproj` are installed automatically using pre-compiled **binary wheels** that bundle their own compiled C libraries (GDAL, GEOS, PROJ).
 
 System-level GIS libraries are only strictly required as a **fallback** if your platform/architecture does not support binary wheels and you need to compile the packages from source.
 

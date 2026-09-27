@@ -21,9 +21,7 @@ from geolint_core._contracts import (
 from geolint_core._ingestion import _DeliverySnapshot
 
 _BLOCKING_SEVERITIES = frozenset({Severity.ERROR, Severity.CRITICAL})
-_ENGINE_COMPATIBILITY_FINGERPRINT = sha256(
-    f"geolint_core:{__version__}".encode()
-).hexdigest()
+_ENGINE_COMPATIBILITY_FINGERPRINT = sha256(f"geolint_core:{__version__}".encode()).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -87,8 +85,7 @@ def evaluate_required_layers(
         for rule, finding_count in zip(contract.rules, finding_counts, strict=True)
     )
     severity_counts = {
-        severity: sum(finding.severity is severity for finding in findings)
-        for severity in Severity
+        severity: sum(finding.severity is severity for finding in findings) for severity in Severity
     }
     blocking_count = sum(severity_counts[severity] for severity in _BLOCKING_SEVERITIES)
 

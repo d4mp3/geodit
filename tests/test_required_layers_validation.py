@@ -204,7 +204,5 @@ def test_invalid_required_layers_config_is_a_contract_validation_failure(
     diagnostics = error.value.details["diagnostics"]
     assert isinstance(diagnostics, tuple)
     assert expected_code in {
-        diagnostic["code"]
-        for diagnostic in diagnostics
-        if isinstance(diagnostic, Mapping)
+        diagnostic["code"] for diagnostic in diagnostics if isinstance(diagnostic, Mapping)
     }
