@@ -15,3 +15,9 @@ This is a single-context repo: read root `CONTEXT.md` and relevant ADRs under `d
 ### Code comments
 
 Comment strictly on *why*, not *what*. Explain non-obvious invariants, workarounds, format/binary quirks, or boundary guarantees. Never narrate standard control flow or restate types. If the code is clear on its own, leave it uncommented.
+
+### Quality checks
+
+Use the configured pre-commit hook as the full quality gate when committing. It already runs Ruff, Mypy, and Pytest, so treat a successful hook run as verification and do not repeat the same full checks separately before or after the commit.
+
+Keep the implementation feedback loop targeted: run a specific test, test file, or focused tool check whenever it helps implement or diagnose a change faster. Run standalone full-suite checks only when diagnosing a relevant failure, when the task will not produce a commit, or when the pre-commit hook is unavailable.
