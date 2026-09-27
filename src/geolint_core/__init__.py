@@ -322,7 +322,7 @@ def validate_delivery_package(
     from geolint_core._validation import evaluate_required_layers
 
     contract = load_validation_contract(validation_contract_bytes)
-    package_snapshot = ingest_delivery_package(delivery_package_bytes)
+    package_snapshot = ingest_delivery_package(delivery_package_bytes, resource_budget)
 
     return evaluate_required_layers(
         contract,

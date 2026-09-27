@@ -1,12 +1,17 @@
 from __future__ import annotations
 
 import sqlite3
+import stat
+import zlib
 from collections.abc import Mapping, Sequence
 from contextlib import closing
 from dataclasses import dataclass
-from pathlib import Path
+from io import BytesIO
+from pathlib import Path, PurePosixPath
+from shutil import copyfileobj
 from tempfile import TemporaryDirectory
 from typing import cast
+from zipfile import BadZipFile, LargeZipFile, ZipFile, ZipInfo
 
 import numpy as np
 import pyogrio
@@ -17,7 +22,7 @@ from shapely import from_wkb
 from shapely.errors import ShapelyError
 from shapely.geometry.base import BaseGeometry
 
-from geolint_core import TechnicalFailure
+from geolint_core import ResourceBudget, TechnicalFailure
 
 # SQLite 3 magic header and offset 68 (Application ID per OGC 12-128r14).
 # Fast byte checks reject invalid files before disk I/O or GDAL initialization.
@@ -25,6 +30,9 @@ _SQLITE_HEADER = b"SQLite format 3\x00"
 _SQLITE_APPLICATION_ID_OFFSET = 68
 _GEOPACKAGE_APPLICATION_IDS = frozenset({b"GP10", b"GP11", b"GPKG"})
 _RESERVED_GEOPACKAGE_BINARY_FLAGS = 0b11000000
+_ZIP_SIGNATURES = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")
+_SHAPEFILE_EXTENSIONS = frozenset({".shp", ".shx", ".dbf", ".prj", ".cpg"})
+_REQUIRED_SHAPEFILE_EXTENSIONS = frozenset({".shp", ".shx", ".dbf"})
 
 
 @dataclass(frozen=True)
@@ -74,14 +82,29 @@ class _DeliverySnapshot:
     layers: tuple[_LayerSnapshot, ...]
 
 
-def ingest_delivery_package(source: bytes) -> _DeliverySnapshot:
+def ingest_delivery_package(
+    source: bytes,
+    resource_budget: ResourceBudget | None = None,
+) -> _DeliverySnapshot:
     """Load one complete Delivery Package snapshot or raise a Technical Failure."""
 
-    if not source.startswith(_SQLITE_HEADER):
+    budget = resource_budget or ResourceBudget.phase01_local_v1()
+    if len(source) > budget.max_source_bytes:
         raise TechnicalFailure(
-            "unsupported_delivery_package",
-            "Delivery Package content is not a supported format.",
+            "delivery_package_unreadable",
+            "Delivery Package exceeds the configured source byte limit.",
         )
+    if source.startswith(_SQLITE_HEADER):
+        return _ingest_geopackage(source)
+    if source.startswith(_ZIP_SIGNATURES):
+        return _ingest_shapefile_zip(source, budget)
+    raise TechnicalFailure(
+        "unsupported_delivery_package",
+        "Delivery Package content is not a supported format.",
+    )
+
+
+def _ingest_geopackage(source: bytes) -> _DeliverySnapshot:
     application_id_end = _SQLITE_APPLICATION_ID_OFFSET + 4
     if len(source) < application_id_end:
         raise TechnicalFailure(
@@ -100,7 +123,7 @@ def ingest_delivery_package(source: bytes) -> _DeliverySnapshot:
             package_path.write_bytes(source)
             discovered_layers = pyogrio.list_layers(package_path)
             layers = tuple(
-                _read_layer(package_path, str(layer_metadata[0]))
+                _read_layer(package_path, str(layer_metadata[0]), package_format="geopackage")
                 for layer_metadata in discovered_layers
             )
     except (
@@ -118,7 +141,180 @@ def ingest_delivery_package(source: bytes) -> _DeliverySnapshot:
     return _DeliverySnapshot(format="geopackage", layers=layers)
 
 
-def _read_layer(package_path: Path, layer_name: str) -> _LayerSnapshot:
+def _ingest_shapefile_zip(
+    source: bytes,
+    resource_budget: ResourceBudget,
+) -> _DeliverySnapshot:
+    try:
+        with ZipFile(BytesIO(source)) as archive:
+            layer_members = _validate_shapefile_archive(archive, resource_budget)
+            if archive.testzip() is not None:
+                raise BadZipFile("Archive member CRC is invalid.")
+            with TemporaryDirectory(prefix="geolint-") as temporary_directory:
+                extraction_root = Path(temporary_directory)
+                _extract_archive(archive, extraction_root)
+                layers = tuple(
+                    _read_layer(
+                        extraction_root / member,
+                        member.stem,
+                        package_format="shapefile_zip",
+                    )
+                    for member in layer_members
+                )
+    except TechnicalFailure:
+        raise
+    except (
+        BadZipFile,
+        DataLayerError,
+        DataSourceError,
+        EOFError,
+        LargeZipFile,
+        NotImplementedError,
+        OSError,
+        RuntimeError,
+        ShapelyError,
+        zlib.error,
+    ) as error:
+        raise TechnicalFailure(
+            "delivery_package_unreadable",
+            "Shapefile ZIP Delivery Package could not be read completely.",
+        ) from error
+
+    return _DeliverySnapshot(format="shapefile_zip", layers=layers)
+
+
+def _validate_shapefile_archive(
+    archive: ZipFile,
+    resource_budget: ResourceBudget,
+) -> tuple[PurePosixPath, ...]:
+    members = archive.infolist()
+    if not members or len(members) > resource_budget.max_archive_entries:
+        raise TechnicalFailure(
+            "delivery_package_unreadable",
+            "Shapefile ZIP has an invalid number of archive entries.",
+        )
+    if sum(member.file_size for member in members) > resource_budget.max_expanded_archive_bytes:
+        raise TechnicalFailure(
+            "delivery_package_unreadable",
+            "Shapefile ZIP exceeds the configured expanded byte limit.",
+        )
+
+    seen_paths: set[str] = set()
+    seen_casefolded_paths: set[str] = set()
+    component_sets: dict[PurePosixPath, set[str]] = {}
+    shapefile_paths: dict[PurePosixPath, PurePosixPath] = {}
+    for member in members:
+        path = _validated_member_path(member)
+        path_text = path.as_posix()
+        casefolded_path = path_text.casefold()
+        if path_text in seen_paths or casefolded_path in seen_casefolded_paths:
+            raise TechnicalFailure(
+                "delivery_package_unreadable",
+                "Shapefile ZIP contains duplicate or case-colliding member paths.",
+            )
+        seen_paths.add(path_text)
+        seen_casefolded_paths.add(casefolded_path)
+        if member.is_dir():
+            continue
+        extension = path.suffix.lower()
+        if extension not in _SHAPEFILE_EXTENSIONS:
+            raise TechnicalFailure(
+                "delivery_package_unreadable",
+                "Shapefile ZIP contains unsupported archive content.",
+            )
+        component_sets.setdefault(path.with_suffix(""), set()).add(extension)
+        if extension == ".shp":
+            shapefile_paths[path.with_suffix("")] = path
+        if extension == ".dbf":
+            _validate_dbf_field_names(archive.read(member))
+
+    layer_members: list[PurePosixPath] = []
+    seen_layer_names: set[str] = set()
+    for stem, extensions in component_sets.items():
+        if not _REQUIRED_SHAPEFILE_EXTENSIONS.issubset(extensions):
+            raise TechnicalFailure(
+                "delivery_package_unreadable",
+                "Shapefile ZIP contains incomplete or orphaned Shapefile components.",
+            )
+        layer_name = stem.name
+        if not layer_name or layer_name.casefold() in seen_layer_names:
+            raise TechnicalFailure(
+                "delivery_package_unreadable",
+                "Shapefile ZIP contains ambiguous layer names.",
+            )
+        seen_layer_names.add(layer_name.casefold())
+        layer_members.append(shapefile_paths[stem])
+
+    if not layer_members:
+        raise TechnicalFailure(
+            "delivery_package_unreadable",
+            "Shapefile ZIP does not contain a complete Shapefile.",
+        )
+    return tuple(sorted(layer_members, key=lambda path: path.as_posix().encode("utf-8")))
+
+
+def _validate_dbf_field_names(source: bytes) -> None:
+    if len(source) < 33:
+        raise BadZipFile("Shapefile DBF header is incomplete.")
+    header_length = int.from_bytes(source[8:10], "little")
+    if (
+        header_length > len(source)
+        or header_length < 33
+        or (header_length - 33) % 32 != 0
+        or source[header_length - 1] != 0x0D
+    ):
+        raise BadZipFile("Shapefile DBF header is invalid.")
+    names = [
+        source[offset : offset + 11].split(b"\x00", 1)[0]
+        for offset in range(32, header_length - 1, 32)
+    ]
+    normalized_names = [name.lower() for name in names]
+    if any(not name for name in names) or len(normalized_names) != len(set(normalized_names)):
+        raise TechnicalFailure(
+            "delivery_package_unreadable",
+            "Shapefile ZIP contains ambiguous field names.",
+        )
+
+
+def _validated_member_path(member: ZipInfo) -> PurePosixPath:
+    name = member.filename
+    path = PurePosixPath(name)
+    mode = member.external_attr >> 16
+    file_type = stat.S_IFMT(mode)
+    if (
+        not name
+        or "\\" in name
+        or path.is_absolute()
+        or any(part in {"", ".", ".."} for part in path.parts)
+        or (path.parts and ":" in path.parts[0])
+        or member.flag_bits & 0x1
+        or (member.create_system == 3 and file_type not in {0, stat.S_IFREG, stat.S_IFDIR})
+    ):
+        raise TechnicalFailure(
+            "delivery_package_unreadable",
+            "Shapefile ZIP contains an unsafe archive member.",
+        )
+    return path
+
+
+def _extract_archive(archive: ZipFile, extraction_root: Path) -> None:
+    for member in archive.infolist():
+        relative_path = PurePosixPath(member.filename)
+        target = extraction_root.joinpath(*relative_path.parts)
+        if member.is_dir():
+            target.mkdir(parents=True, exist_ok=True)
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with archive.open(member) as source_file, target.open("wb") as target_file:
+            copyfileobj(source_file, target_file)
+
+
+def _read_layer(
+    package_path: Path,
+    layer_name: str,
+    *,
+    package_format: str,
+) -> _LayerSnapshot:
     metadata_value, fids_value, geometry_value, field_data_value = pyogrio.raw.read(
         package_path,
         layer=layer_name,
@@ -133,6 +329,9 @@ def _read_layer(package_path: Path, layer_name: str) -> _LayerSnapshot:
     field_types = cast(Sequence[object], metadata["ogr_types"])
     field_subtypes = cast(Sequence[object], metadata["ogr_subtypes"])
     field_data = cast(Sequence[NDArray[np.generic]], field_data_value)
+    normalized_field_names = [str(field_name).casefold() for field_name in field_names]
+    if len(normalized_field_names) != len(set(normalized_field_names)):
+        raise DataLayerError("Layer field names are ambiguous.")
     fields: list[_FieldSnapshot] = []
     for field_name, field_type, field_subtype, values in zip(
         field_names,
@@ -153,18 +352,31 @@ def _read_layer(package_path: Path, layer_name: str) -> _LayerSnapshot:
         )
 
     fids = cast(NDArray[np.generic], fids_value)
-    geometry_values = _read_geopackage_geometry_values(
-        package_path,
-        layer_name,
-        layer_info,
-        fids,
-        geometry_value,
-    )
+    if package_format == "geopackage":
+        geometry_values = _read_geopackage_geometry_values(
+            package_path,
+            layer_name,
+            layer_info,
+            fids,
+            geometry_value,
+        )
+    else:
+        geometry_values = _read_shapefile_geometry_values(geometry_value)
     return _LayerSnapshot(
         name=layer_name,
         fields=tuple(fields),
         feature_count=len(fids),
         geometry=_geometry_snapshot(metadata, geometry_values),
+    )
+
+
+def _read_shapefile_geometry_values(geometry_value: object) -> _GeometryValues | None:
+    if geometry_value is None:
+        return None
+    values = cast(NDArray[np.object_], geometry_value)
+    return _GeometryValues(
+        values=values,
+        srs_ids=tuple(None for _ in values),
     )
 
 
