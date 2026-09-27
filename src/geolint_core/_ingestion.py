@@ -3,6 +3,7 @@ from __future__ import annotations
 import sqlite3
 import stat
 import zlib
+from codecs import lookup
 from collections.abc import Mapping, Sequence
 from contextlib import closing
 from dataclasses import dataclass
@@ -10,7 +11,7 @@ from io import BytesIO
 from pathlib import Path, PurePosixPath
 from shutil import copyfileobj
 from tempfile import TemporaryDirectory
-from typing import cast
+from typing import Literal, cast
 from zipfile import BadZipFile, LargeZipFile, ZipFile, ZipInfo
 
 import numpy as np
@@ -18,6 +19,8 @@ import pyogrio
 import pyogrio.raw
 from numpy.typing import NDArray
 from pyogrio.errors import DataLayerError, DataSourceError
+from pyproj import CRS
+from pyproj.exceptions import CRSError
 from shapely import from_wkb
 from shapely.errors import ShapelyError
 from shapely.geometry.base import BaseGeometry
@@ -33,6 +36,7 @@ _RESERVED_GEOPACKAGE_BINARY_FLAGS = 0b11000000
 _ZIP_SIGNATURES = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")
 _SHAPEFILE_EXTENSIONS = frozenset({".shp", ".shx", ".dbf", ".prj", ".cpg"})
 _REQUIRED_SHAPEFILE_EXTENSIONS = frozenset({".shp", ".shx", ".dbf"})
+_PackageFormat = Literal["geopackage", "shapefile_zip"]
 
 
 @dataclass(frozen=True)
@@ -78,7 +82,7 @@ class _LayerSnapshot:
 
 @dataclass(frozen=True)
 class _DeliverySnapshot:
-    format: str
+    format: _PackageFormat
     layers: tuple[_LayerSnapshot, ...]
 
 
@@ -227,6 +231,10 @@ def _validate_shapefile_archive(
             shapefile_paths[path.with_suffix("")] = path
         if extension == ".dbf":
             _validate_dbf_field_names(archive.read(member))
+        elif extension == ".prj":
+            _validate_prj(archive.read(member))
+        elif extension == ".cpg":
+            _validate_cpg(archive.read(member))
 
     layer_members: list[PurePosixPath] = []
     seen_layer_names: set[str] = set()
@@ -276,6 +284,26 @@ def _validate_dbf_field_names(source: bytes) -> None:
         )
 
 
+def _validate_prj(source: bytes) -> None:
+    try:
+        crs_wkt = source.decode("utf-8-sig").strip()
+        if not crs_wkt:
+            raise CRSError("Empty CRS definition.")
+        CRS.from_wkt(crs_wkt)
+    except (CRSError, UnicodeDecodeError) as error:
+        raise BadZipFile("Shapefile PRJ content is invalid.") from error
+
+
+def _validate_cpg(source: bytes) -> None:
+    try:
+        encoding = source.decode("ascii").strip()
+        if not encoding or any(character.isspace() for character in encoding):
+            raise LookupError("Invalid encoding name.")
+        lookup(f"cp{encoding}" if encoding.isdecimal() else encoding)
+    except (LookupError, UnicodeDecodeError) as error:
+        raise BadZipFile("Shapefile CPG content is invalid.") from error
+
+
 def _validated_member_path(member: ZipInfo) -> PurePosixPath:
     name = member.filename
     path = PurePosixPath(name)
@@ -313,7 +341,7 @@ def _read_layer(
     package_path: Path,
     layer_name: str,
     *,
-    package_format: str,
+    package_format: _PackageFormat,
 ) -> _LayerSnapshot:
     metadata_value, fids_value, geometry_value, field_data_value = pyogrio.raw.read(
         package_path,

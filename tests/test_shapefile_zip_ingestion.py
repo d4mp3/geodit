@@ -42,7 +42,7 @@ def _write_layer(path: Path, *, driver: str, layer: str | None = None) -> None:
     )
 
 
-def _shapefile_members(tmp_path: Path, *, stem: str = "lines") -> dict[str, bytes]:
+def _create_shapefile_members(tmp_path: Path, *, stem: str = "lines") -> dict[str, bytes]:
     source_directory = tmp_path / f"shapefile-{stem}"
     source_directory.mkdir()
     _write_layer(source_directory / f"{stem}.shp", driver="ESRI Shapefile")
@@ -51,6 +51,11 @@ def _shapefile_members(tmp_path: Path, *, stem: str = "lines") -> dict[str, byte
         for path in source_directory.iterdir()
         if path.suffix.lower() in {".shp", ".shx", ".dbf", ".prj", ".cpg"}
     }
+
+
+@pytest.fixture
+def shapefile_members(tmp_path: Path) -> dict[str, bytes]:
+    return _create_shapefile_members(tmp_path)
 
 
 def _zip_bytes(
@@ -91,25 +96,24 @@ def _validate(package_bytes: bytes, contract_bytes: bytes) -> ValidationResult:
 
 
 def test_public_validation_accepts_a_complete_shapefile_zip_without_crs(
-    tmp_path: Path,
+    shapefile_members: dict[str, bytes],
     valid_contract_bytes: bytes,
 ) -> None:
-    members = _shapefile_members(tmp_path)
-    members.pop("lines.prj")
+    shapefile_members.pop("lines.prj")
 
-    result = _validate(_zip_bytes(members), valid_contract_bytes)
+    result = _validate(_zip_bytes(shapefile_members), valid_contract_bytes)
 
     assert result.verdict is Verdict.PASS
     assert result.provenance.details["delivery_package_format"] == "shapefile_zip"
 
 
 def test_public_validation_accepts_uppercase_shapefile_extensions(
-    tmp_path: Path,
+    shapefile_members: dict[str, bytes],
     valid_contract_bytes: bytes,
 ) -> None:
     members = {
         f"{Path(name).stem}{Path(name).suffix.upper()}": content
-        for name, content in _shapefile_members(tmp_path).items()
+        for name, content in shapefile_members.items()
     }
 
     result = _validate(_zip_bytes(members), valid_contract_bytes)
@@ -128,15 +132,14 @@ def test_public_validation_accepts_uppercase_shapefile_extensions(
     ],
 )
 def test_public_validation_rejects_unsafe_archive_paths_atomically(
-    tmp_path: Path,
+    shapefile_members: dict[str, bytes],
     valid_contract_bytes: bytes,
     unsafe_name: str,
 ) -> None:
-    members = _shapefile_members(tmp_path)
-    members[unsafe_name] = members.pop("lines.shp")
+    shapefile_members[unsafe_name] = shapefile_members.pop("lines.shp")
 
     with pytest.raises(TechnicalFailure) as error:
-        _validate(_zip_bytes(members), valid_contract_bytes)
+        _validate(_zip_bytes(shapefile_members), valid_contract_bytes)
 
     assert error.value.code == "delivery_package_unreadable"
 
@@ -149,13 +152,12 @@ def test_public_validation_rejects_unsafe_archive_paths_atomically(
     ],
 )
 def test_public_validation_rejects_duplicate_or_case_colliding_members(
-    tmp_path: Path,
+    shapefile_members: dict[str, bytes],
     valid_contract_bytes: bytes,
     colliding_names: tuple[str, str],
 ) -> None:
-    members = _shapefile_members(tmp_path)
-    shp = members.pop("lines.shp")
-    entries: list[tuple[ZipInfo | str, bytes]] = list(members.items())
+    shp = shapefile_members.pop("lines.shp")
+    entries: list[tuple[ZipInfo | str, bytes]] = list(shapefile_members.items())
     entries.extend((name, shp) for name in colliding_names)
 
     with pytest.raises(TechnicalFailure) as error:
@@ -165,10 +167,10 @@ def test_public_validation_rejects_duplicate_or_case_colliding_members(
 
 
 def test_public_validation_rejects_encrypted_members(
-    tmp_path: Path,
+    shapefile_members: dict[str, bytes],
     valid_contract_bytes: bytes,
 ) -> None:
-    package = _mark_zip_encrypted(_zip_bytes(_shapefile_members(tmp_path)))
+    package = _mark_zip_encrypted(_zip_bytes(shapefile_members))
 
     with pytest.raises(TechnicalFailure) as error:
         _validate(package, valid_contract_bytes)
@@ -178,16 +180,15 @@ def test_public_validation_rejects_encrypted_members(
 
 @pytest.mark.parametrize("mode", [stat.S_IFLNK | 0o777, stat.S_IFIFO | 0o600])
 def test_public_validation_rejects_linked_or_special_members(
-    tmp_path: Path,
+    shapefile_members: dict[str, bytes],
     valid_contract_bytes: bytes,
     mode: int,
 ) -> None:
-    members = _shapefile_members(tmp_path)
-    shp = members.pop("lines.shp")
+    shp = shapefile_members.pop("lines.shp")
     special = ZipInfo("lines.shp")
     special.create_system = 3
     special.external_attr = mode << 16
-    entries: list[tuple[ZipInfo | str, bytes]] = list(members.items())
+    entries: list[tuple[ZipInfo | str, bytes]] = list(shapefile_members.items())
     entries.append((special, shp))
 
     with pytest.raises(TechnicalFailure) as error:
@@ -198,26 +199,25 @@ def test_public_validation_rejects_linked_or_special_members(
 
 @pytest.mark.parametrize("removed_member", ["lines.shp", "lines.shx", "lines.dbf"])
 def test_public_validation_rejects_incomplete_or_orphaned_shapefiles(
-    tmp_path: Path,
+    shapefile_members: dict[str, bytes],
     valid_contract_bytes: bytes,
     removed_member: str,
 ) -> None:
-    members = _shapefile_members(tmp_path)
-    members.pop(removed_member)
+    shapefile_members.pop(removed_member)
 
     with pytest.raises(TechnicalFailure) as error:
-        _validate(_zip_bytes(members), valid_contract_bytes)
+        _validate(_zip_bytes(shapefile_members), valid_contract_bytes)
 
     assert error.value.code == "delivery_package_unreadable"
 
 
 def test_public_validation_rejects_ambiguous_layer_names(
     tmp_path: Path,
+    shapefile_members: dict[str, bytes],
     valid_contract_bytes: bytes,
 ) -> None:
-    members = _shapefile_members(tmp_path)
-    duplicate_layer = _shapefile_members(tmp_path, stem="other")
-    entries = list(members.items()) + [
+    duplicate_layer = _create_shapefile_members(tmp_path, stem="other")
+    entries = list(shapefile_members.items()) + [
         (f"nested/lines{Path(name).suffix}", content) for name, content in duplicate_layer.items()
     ]
 
@@ -228,44 +228,62 @@ def test_public_validation_rejects_ambiguous_layer_names(
 
 
 def test_public_validation_rejects_ambiguous_field_names(
-    tmp_path: Path,
+    shapefile_members: dict[str, bytes],
     valid_contract_bytes: bytes,
 ) -> None:
-    members = _shapefile_members(tmp_path)
-    dbf = bytearray(members["lines.dbf"])
+    dbf = bytearray(shapefile_members["lines.dbf"])
     dbf[64:75] = dbf[32:43]
-    members["lines.dbf"] = bytes(dbf)
+    shapefile_members["lines.dbf"] = bytes(dbf)
 
     with pytest.raises(TechnicalFailure) as error:
-        _validate(_zip_bytes(members), valid_contract_bytes)
+        _validate(_zip_bytes(shapefile_members), valid_contract_bytes)
 
     assert error.value.code == "delivery_package_unreadable"
 
 
 def test_public_validation_rejects_unsupported_archive_content(
-    tmp_path: Path,
+    shapefile_members: dict[str, bytes],
     valid_contract_bytes: bytes,
 ) -> None:
-    members = _shapefile_members(tmp_path)
-    members["notes.txt"] = b"not part of a Shapefile"
+    shapefile_members["notes.txt"] = b"not part of a Shapefile"
 
     with pytest.raises(TechnicalFailure) as error:
-        _validate(_zip_bytes(members), valid_contract_bytes)
+        _validate(_zip_bytes(shapefile_members), valid_contract_bytes)
+
+    assert error.value.code == "delivery_package_unreadable"
+
+
+@pytest.mark.parametrize(
+    ("member_name", "corrupt_content"),
+    [
+        ("lines.prj", b"not a coordinate reference system"),
+        ("lines.cpg", b"not-an-encoding"),
+    ],
+)
+def test_public_validation_rejects_corrupt_optional_sidecars(
+    shapefile_members: dict[str, bytes],
+    valid_contract_bytes: bytes,
+    member_name: str,
+    corrupt_content: bytes,
+) -> None:
+    shapefile_members[member_name] = corrupt_content
+
+    with pytest.raises(TechnicalFailure) as error:
+        _validate(_zip_bytes(shapefile_members), valid_contract_bytes)
 
     assert error.value.code == "delivery_package_unreadable"
 
 
 def test_public_validation_accepts_archive_limits_at_equality(
-    tmp_path: Path,
+    shapefile_members: dict[str, bytes],
     valid_contract_bytes: bytes,
 ) -> None:
-    members = _shapefile_members(tmp_path)
-    package = _zip_bytes(members)
+    package = _zip_bytes(shapefile_members)
     budget = replace(
         ResourceBudget.phase01_local_v1(),
         max_source_bytes=len(package),
-        max_archive_entries=len(members),
-        max_expanded_archive_bytes=sum(map(len, members.values())),
+        max_archive_entries=len(shapefile_members),
+        max_expanded_archive_bytes=sum(map(len, shapefile_members.values())),
     )
 
     result = validate_delivery_package(
@@ -283,16 +301,15 @@ def test_public_validation_accepts_archive_limits_at_equality(
     ["max_source_bytes", "max_archive_entries", "max_expanded_archive_bytes"],
 )
 def test_public_validation_rejects_archives_over_resource_limits(
-    tmp_path: Path,
+    shapefile_members: dict[str, bytes],
     valid_contract_bytes: bytes,
     limited_field: str,
 ) -> None:
-    members = _shapefile_members(tmp_path)
-    package = _zip_bytes(members)
+    package = _zip_bytes(shapefile_members)
     limits = {
         "max_source_bytes": len(package),
-        "max_archive_entries": len(members),
-        "max_expanded_archive_bytes": sum(map(len, members.values())),
+        "max_archive_entries": len(shapefile_members),
+        "max_expanded_archive_bytes": sum(map(len, shapefile_members.values())),
     }
     budget = replace(
         ResourceBudget.phase01_local_v1(),
@@ -311,10 +328,10 @@ def test_public_validation_rejects_archives_over_resource_limits(
 
 
 def test_public_validation_rejects_corrupt_zip_content(
-    tmp_path: Path,
+    shapefile_members: dict[str, bytes],
     valid_contract_bytes: bytes,
 ) -> None:
-    package = bytearray(_zip_bytes(_shapefile_members(tmp_path)))
+    package = bytearray(_zip_bytes(shapefile_members))
     package[len(package) // 2] ^= 0xFF
 
     with pytest.raises(TechnicalFailure) as error:
@@ -325,6 +342,7 @@ def test_public_validation_rejects_corrupt_zip_content(
 
 def test_geopackage_and_shapefile_zip_have_equivalent_validation_semantics(
     tmp_path: Path,
+    shapefile_members: dict[str, bytes],
     valid_contract_bytes: bytes,
 ) -> None:
     geopackage_path = tmp_path / "baseline.gpkg"
@@ -332,7 +350,7 @@ def test_geopackage_and_shapefile_zip_have_equivalent_validation_semantics(
 
     geopackage_result = _validate(geopackage_path.read_bytes(), valid_contract_bytes)
     shapefile_result = _validate(
-        _zip_bytes(_shapefile_members(tmp_path)),
+        _zip_bytes(shapefile_members),
         valid_contract_bytes,
     )
 
@@ -344,11 +362,12 @@ def test_geopackage_and_shapefile_zip_have_equivalent_validation_semantics(
 
 def test_cli_detects_shapefile_zip_content_after_renaming(
     tmp_path: Path,
+    shapefile_members: dict[str, bytes],
     valid_contract_bytes: bytes,
 ) -> None:
     delivery_path = tmp_path / "renamed.gpkg"
     contract_path = tmp_path / "contract.yml"
-    delivery_path.write_bytes(_zip_bytes(_shapefile_members(tmp_path)))
+    delivery_path.write_bytes(_zip_bytes(shapefile_members))
     contract_path.write_bytes(valid_contract_bytes)
 
     result = CliRunner().invoke(
