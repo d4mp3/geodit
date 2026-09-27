@@ -299,8 +299,11 @@ def _validate_cpg(source: bytes) -> None:
         encoding = source.decode("ascii").strip()
         if not encoding or any(character.isspace() for character in encoding):
             raise LookupError("Invalid encoding name.")
-        lookup(f"cp{encoding}" if encoding.isdecimal() else encoding)
-    except (LookupError, UnicodeDecodeError) as error:
+        codec = lookup(f"cp{encoding}" if encoding.isdecimal() else encoding)
+        decoded_value, _ = codec.decode(b"", "strict")
+        if not isinstance(decoded_value, str):
+            raise LookupError("Codec does not decode bytes to text.")
+    except (LookupError, TypeError, UnicodeDecodeError) as error:
         raise BadZipFile("Shapefile CPG content is invalid.") from error
 
 
