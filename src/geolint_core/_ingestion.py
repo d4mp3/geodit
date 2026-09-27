@@ -9,6 +9,7 @@ from contextlib import closing
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path, PurePosixPath
+from re import fullmatch
 from shutil import copyfileobj
 from tempfile import TemporaryDirectory
 from typing import Literal, cast
@@ -36,6 +37,28 @@ _RESERVED_GEOPACKAGE_BINARY_FLAGS = 0b11000000
 _ZIP_SIGNATURES = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")
 _SHAPEFILE_EXTENSIONS = frozenset({".shp", ".shx", ".dbf", ".prj", ".cpg"})
 _REQUIRED_SHAPEFILE_EXTENSIONS = frozenset({".shp", ".shx", ".dbf"})
+_NAMED_DBF_ENCODINGS = frozenset(
+    {
+        "ascii",
+        "big5",
+        "big5hkscs",
+        "gb18030",
+        "gb2312",
+        "gbk",
+        "hz",
+        "johab",
+        "koi8-r",
+        "koi8-u",
+        "latin-1",
+        "latin1",
+        "shift-jis",
+        "sjis",
+        "tis-620",
+        "us-ascii",
+        "utf-8",
+        "utf8",
+    }
+)
 _PackageFormat = Literal["geopackage", "shapefile_zip"]
 
 
@@ -299,7 +322,18 @@ def _validate_cpg(source: bytes) -> None:
         encoding = source.decode("ascii").strip()
         if not encoding or any(character.isspace() for character in encoding):
             raise LookupError("Invalid encoding name.")
-        codec = lookup(f"cp{encoding}" if encoding.isdecimal() else encoding)
+        normalized_encoding = encoding.lower().replace("_", "-")
+        if encoding.isdecimal():
+            lookup_name = f"cp{encoding}"
+        elif normalized_encoding in _NAMED_DBF_ENCODINGS or fullmatch(
+            r"(?:cp|ibm)\d+|windows-\d+|iso-?8859-?\d+|"
+            r"(?:euc|iso2022|mac)-[a-z0-9-]+|shift-jis-[a-z0-9-]+",
+            normalized_encoding,
+        ):
+            lookup_name = normalized_encoding
+        else:
+            raise LookupError("Encoding is not a DBF character set.")
+        codec = lookup(lookup_name)
         decoded_value, _ = codec.decode(b"", "strict")
         if not isinstance(decoded_value, str):
             raise LookupError("Codec does not decode bytes to text.")
