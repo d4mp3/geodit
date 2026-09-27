@@ -329,6 +329,7 @@ def validate_delivery_package(
         package_snapshot,
         delivery_package_bytes=delivery_package_bytes,
         validation_contract_bytes=validation_contract_bytes,
+        resource_budget=resource_budget,
     )
 
 

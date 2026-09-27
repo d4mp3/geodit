@@ -5,6 +5,7 @@ from hashlib import sha256
 
 from geolint_core import (
     Finding,
+    ResourceBudget,
     ResultProvenance,
     RuleOutcome,
     RuleOutcomeStatus,
@@ -38,6 +39,7 @@ def evaluate_required_layers(
     *,
     delivery_package_bytes: bytes,
     validation_contract_bytes: bytes,
+    resource_budget: ResourceBudget,
 ) -> ValidationResult:
     available_layers = {layer.name for layer in package_snapshot.layers}
     finding_drafts: list[_FindingDraft] = []
@@ -54,15 +56,20 @@ def evaluate_required_layers(
             key=lambda layer: layer.encode("utf-8"),
         )
         finding_counts.append(len(missing_layers))
-        finding_drafts.extend(
-            _FindingDraft(
-                rule_id=rule.rule_id,
-                severity=rule.severity,
-                suggested_action=rule.suggested_action,
-                layer=layer,
+        for layer in missing_layers:
+            if len(finding_drafts) >= resource_budget.max_findings:
+                raise TechnicalFailure(
+                    "validation_work_limit_exceeded",
+                    "Validation exceeds the configured Finding limit.",
+                )
+            finding_drafts.append(
+                _FindingDraft(
+                    rule_id=rule.rule_id,
+                    severity=rule.severity,
+                    suggested_action=rule.suggested_action,
+                    layer=layer,
+                )
             )
-            for layer in missing_layers
-        )
 
     findings = tuple(
         Finding(

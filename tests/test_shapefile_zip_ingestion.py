@@ -328,7 +328,7 @@ def test_public_validation_rejects_archives_over_resource_limits(
             execution_control=ExecutionControl(max_elapsed_seconds=5.0),
         )
 
-    assert error.value.code == "delivery_package_unreadable"
+    assert error.value.code == "validation_work_limit_exceeded"
 
 
 def test_public_validation_rejects_corrupt_zip_content(

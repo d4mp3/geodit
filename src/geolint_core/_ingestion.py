@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path, PurePosixPath
 from re import fullmatch
-from shutil import copyfileobj
 from tempfile import TemporaryDirectory
 from typing import Literal, cast
 from zipfile import BadZipFile, LargeZipFile, ZipFile, ZipInfo
@@ -22,7 +21,7 @@ from numpy.typing import NDArray
 from pyogrio.errors import DataLayerError, DataSourceError
 from pyproj import CRS
 from pyproj.exceptions import CRSError
-from shapely import from_wkb
+from shapely import from_wkb, get_num_coordinates
 from shapely.errors import ShapelyError
 from shapely.geometry.base import BaseGeometry
 
@@ -109,6 +108,57 @@ class _DeliverySnapshot:
     layers: tuple[_LayerSnapshot, ...]
 
 
+@dataclass
+class _WorkloadConsumption:
+    budget: ResourceBudget
+    total_layers: int = 0
+    total_features: int = 0
+    total_coordinates: int = 0
+    total_variable_width_bytes: int = 0
+
+    def consume_layer(self, *, field_count: int, feature_count: int) -> None:
+        self.total_layers += 1
+        _enforce_limit(self.total_layers, self.budget.max_layers, "layer")
+        _enforce_limit(field_count, self.budget.max_fields_per_layer, "fields per layer")
+        _enforce_limit(feature_count, self.budget.max_features_per_layer, "features per layer")
+        self.total_features += feature_count
+        _enforce_limit(self.total_features, self.budget.max_total_features, "total features")
+
+    def consume_coordinates(self, coordinate_count: int) -> None:
+        _enforce_limit(
+            coordinate_count,
+            self.budget.max_coordinates_per_feature,
+            "coordinates per feature",
+        )
+        self.total_coordinates += coordinate_count
+        _enforce_limit(
+            self.total_coordinates,
+            self.budget.max_total_coordinates,
+            "total coordinates",
+        )
+
+    def consume_variable_width_value(self, value_bytes: int) -> None:
+        _enforce_limit(
+            value_bytes,
+            self.budget.max_variable_width_value_bytes,
+            "bytes per variable-width value",
+        )
+        self.total_variable_width_bytes += value_bytes
+        _enforce_limit(
+            self.total_variable_width_bytes,
+            self.budget.max_total_variable_width_bytes,
+            "total variable-width bytes",
+        )
+
+
+def _enforce_limit(actual: int, limit: int, workload: str) -> None:
+    if actual > limit:
+        raise TechnicalFailure(
+            "validation_work_limit_exceeded",
+            f"Delivery Package exceeds the configured {workload} limit.",
+        )
+
+
 def ingest_delivery_package(
     source: bytes,
     resource_budget: ResourceBudget | None = None,
@@ -116,13 +166,9 @@ def ingest_delivery_package(
     """Load one complete Delivery Package snapshot or raise a Technical Failure."""
 
     budget = resource_budget or ResourceBudget.phase01_local_v1()
-    if len(source) > budget.max_source_bytes:
-        raise TechnicalFailure(
-            "delivery_package_unreadable",
-            "Delivery Package exceeds the configured source byte limit.",
-        )
+    _enforce_limit(len(source), budget.max_source_bytes, "source byte")
     if source.startswith(_SQLITE_HEADER):
-        return _ingest_geopackage(source)
+        return _ingest_geopackage(source, budget)
     if source.startswith(_ZIP_SIGNATURES):
         return _ingest_shapefile_zip(source, budget)
     raise TechnicalFailure(
@@ -131,7 +177,10 @@ def ingest_delivery_package(
     )
 
 
-def _ingest_geopackage(source: bytes) -> _DeliverySnapshot:
+def _ingest_geopackage(
+    source: bytes,
+    resource_budget: ResourceBudget,
+) -> _DeliverySnapshot:
     application_id_end = _SQLITE_APPLICATION_ID_OFFSET + 4
     if len(source) < application_id_end:
         raise TechnicalFailure(
@@ -149,9 +198,26 @@ def _ingest_geopackage(source: bytes) -> _DeliverySnapshot:
             package_path = Path(temporary_directory, "delivery-package.gpkg")
             package_path.write_bytes(source)
             discovered_layers = pyogrio.list_layers(package_path)
+            _enforce_limit(
+                len(discovered_layers),
+                resource_budget.max_layers,
+                "layer",
+            )
+            layer_names = tuple(str(layer_metadata[0]) for layer_metadata in discovered_layers)
+            layer_infos = _preflight_layer_infos(
+                tuple((package_path, layer_name) for layer_name in layer_names),
+                resource_budget,
+            )
+            consumption = _WorkloadConsumption(resource_budget)
             layers = tuple(
-                _read_layer(package_path, str(layer_metadata[0]), package_format="geopackage")
-                for layer_metadata in discovered_layers
+                _read_layer(
+                    package_path,
+                    layer_name,
+                    package_format="geopackage",
+                    layer_info=layer_info,
+                    consumption=consumption,
+                )
+                for layer_name, layer_info in zip(layer_names, layer_infos, strict=True)
             )
     except (
         DataLayerError,
@@ -179,14 +245,25 @@ def _ingest_shapefile_zip(
                 raise BadZipFile("Archive member CRC is invalid.")
             with TemporaryDirectory(prefix="geolint-") as temporary_directory:
                 extraction_root = Path(temporary_directory)
-                _extract_archive(archive, extraction_root)
+                _extract_archive(archive, extraction_root, resource_budget)
+                layer_sources = tuple(
+                    (extraction_root / member, member.stem) for member in layer_members
+                )
+                layer_infos = _preflight_layer_infos(layer_sources, resource_budget)
+                consumption = _WorkloadConsumption(resource_budget)
                 layers = tuple(
                     _read_layer(
-                        extraction_root / member,
-                        member.stem,
+                        package_path,
+                        layer_name,
                         package_format="shapefile_zip",
+                        layer_info=layer_info,
+                        consumption=consumption,
                     )
-                    for member in layer_members
+                    for (package_path, layer_name), layer_info in zip(
+                        layer_sources,
+                        layer_infos,
+                        strict=True,
+                    )
                 )
     except TechnicalFailure:
         raise
@@ -215,22 +292,32 @@ def _validate_shapefile_archive(
     resource_budget: ResourceBudget,
 ) -> tuple[PurePosixPath, ...]:
     members = archive.infolist()
-    if not members or len(members) > resource_budget.max_archive_entries:
+    if not members:
         raise TechnicalFailure(
             "delivery_package_unreadable",
-            "Shapefile ZIP has an invalid number of archive entries.",
+            "Shapefile ZIP has no archive entries.",
         )
-    if sum(member.file_size for member in members) > resource_budget.max_expanded_archive_bytes:
-        raise TechnicalFailure(
-            "delivery_package_unreadable",
-            "Shapefile ZIP exceeds the configured expanded byte limit.",
-        )
+    _enforce_limit(
+        len(members),
+        resource_budget.max_archive_entries,
+        "archive entry",
+    )
+    _enforce_limit(
+        sum(member.file_size for member in members),
+        resource_budget.max_expanded_archive_bytes,
+        "expanded archive byte",
+    )
 
     seen_paths: set[str] = set()
     seen_casefolded_paths: set[str] = set()
     component_sets: dict[PurePosixPath, set[str]] = {}
     shapefile_paths: dict[PurePosixPath, PurePosixPath] = {}
-    for member in members:
+    for entry_count, member in enumerate(members, start=1):
+        _enforce_limit(
+            entry_count,
+            resource_budget.max_archive_entries,
+            "archive entry",
+        )
         path = _validated_member_path(member)
         path_text = path.as_posix()
         casefolded_path = path_text.casefold()
@@ -281,7 +368,9 @@ def _validate_shapefile_archive(
             "delivery_package_unreadable",
             "Shapefile ZIP does not contain a complete Shapefile.",
         )
-    return tuple(sorted(layer_members, key=lambda path: path.as_posix().encode("utf-8")))
+    sorted_layers = tuple(sorted(layer_members, key=lambda path: path.as_posix().encode("utf-8")))
+    _enforce_limit(len(sorted_layers), resource_budget.max_layers, "layer")
+    return sorted_layers
 
 
 def _validate_dbf_field_names(source: bytes) -> None:
@@ -362,7 +451,12 @@ def _validated_member_path(member: ZipInfo) -> PurePosixPath:
     return path
 
 
-def _extract_archive(archive: ZipFile, extraction_root: Path) -> None:
+def _extract_archive(
+    archive: ZipFile,
+    extraction_root: Path,
+    resource_budget: ResourceBudget,
+) -> None:
+    expanded_bytes = 0
     for member in archive.infolist():
         relative_path = PurePosixPath(member.filename)
         target = extraction_root.joinpath(*relative_path.parts)
@@ -371,7 +465,48 @@ def _extract_archive(archive: ZipFile, extraction_root: Path) -> None:
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
         with archive.open(member) as source_file, target.open("wb") as target_file:
-            copyfileobj(source_file, target_file)
+            while chunk := source_file.read(1024 * 1024):
+                expanded_bytes += len(chunk)
+                _enforce_limit(
+                    expanded_bytes,
+                    resource_budget.max_expanded_archive_bytes,
+                    "expanded archive byte",
+                )
+                target_file.write(chunk)
+
+
+def _preflight_layer_infos(
+    layer_sources: tuple[tuple[Path, str], ...],
+    resource_budget: ResourceBudget,
+) -> tuple[Mapping[str, object], ...]:
+    layer_infos: list[Mapping[str, object]] = []
+    total_features = 0
+    for package_path, layer_name in layer_sources:
+        layer_info = cast(
+            Mapping[str, object],
+            pyogrio.read_info(package_path, layer=layer_name),
+        )
+        fields = cast(Sequence[object], layer_info["fields"])
+        feature_count = layer_info.get("features")
+        _enforce_limit(
+            len(fields),
+            resource_budget.max_fields_per_layer,
+            "fields per layer",
+        )
+        if isinstance(feature_count, int) and not isinstance(feature_count, bool):
+            _enforce_limit(
+                feature_count,
+                resource_budget.max_features_per_layer,
+                "features per layer",
+            )
+            total_features += feature_count
+            _enforce_limit(
+                total_features,
+                resource_budget.max_total_features,
+                "total features",
+            )
+        layer_infos.append(layer_info)
+    return tuple(layer_infos)
 
 
 def _read_layer(
@@ -379,6 +514,8 @@ def _read_layer(
     layer_name: str,
     *,
     package_format: _PackageFormat,
+    layer_info: Mapping[str, object],
+    consumption: _WorkloadConsumption,
 ) -> _LayerSnapshot:
     metadata_value, fids_value, geometry_value, field_data_value = pyogrio.raw.read(
         package_path,
@@ -386,14 +523,12 @@ def _read_layer(
         return_fids=True,
     )
     metadata = cast(Mapping[str, object], metadata_value)
-    layer_info = cast(
-        Mapping[str, object],
-        pyogrio.read_info(package_path, layer=layer_name),
-    )
     field_names = cast(Sequence[object], metadata["fields"])
     field_types = cast(Sequence[object], metadata["ogr_types"])
     field_subtypes = cast(Sequence[object], metadata["ogr_subtypes"])
     field_data = cast(Sequence[NDArray[np.generic]], field_data_value)
+    fids = cast(NDArray[np.generic], fids_value)
+    consumption.consume_layer(field_count=len(field_names), feature_count=len(fids))
     normalized_field_names = [str(field_name).casefold() for field_name in field_names]
     if len(normalized_field_names) != len(set(normalized_field_names)):
         raise DataLayerError("Layer field names are ambiguous.")
@@ -405,6 +540,7 @@ def _read_layer(
         field_data,
         strict=True,
     ):
+        _consume_variable_width_values(values, str(field_type), consumption)
         # Mark NumPy buffer read-only to preserve immutable snapshot semantics.
         values.setflags(write=False)
         fields.append(
@@ -416,7 +552,6 @@ def _read_layer(
             )
         )
 
-    fids = cast(NDArray[np.generic], fids_value)
     if package_format == "geopackage":
         geometry_values = _read_geopackage_geometry_values(
             package_path,
@@ -431,8 +566,27 @@ def _read_layer(
         name=layer_name,
         fields=tuple(fields),
         feature_count=len(fids),
-        geometry=_geometry_snapshot(metadata, geometry_values),
+        geometry=_geometry_snapshot(metadata, geometry_values, consumption),
     )
+
+
+def _consume_variable_width_values(
+    values: NDArray[np.generic],
+    ogr_type: str,
+    consumption: _WorkloadConsumption,
+) -> None:
+    if ogr_type not in {"OFTString", "OFTWideString", "OFTBinary"}:
+        return
+    for value in values:
+        if value is None:
+            continue
+        if isinstance(value, str):
+            value_bytes = len(value.encode("utf-8"))
+        elif isinstance(value, bytes | bytearray | memoryview):
+            value_bytes = len(value)
+        else:
+            raise DataLayerError("Variable-width field value has an invalid representation.")
+        consumption.consume_variable_width_value(value_bytes)
 
 
 def _read_shapefile_geometry_values(geometry_value: object) -> _GeometryValues | None:
@@ -532,13 +686,14 @@ def _extract_geopackage_geometry(
 def _geometry_snapshot(
     metadata: Mapping[str, object],
     geometry_value: _GeometryValues | None,
+    consumption: _WorkloadConsumption,
 ) -> _GeometryColumnSnapshot | None:
     if geometry_value is None:
         return None
 
     values = geometry_value.values
     states = tuple(
-        _geometry_state(value, srs_id)
+        _geometry_state(value, srs_id, consumption)
         for value, srs_id in zip(values, geometry_value.srs_ids, strict=True)
     )
     values.setflags(write=False)
@@ -552,7 +707,11 @@ def _geometry_snapshot(
     )
 
 
-def _geometry_state(value: object, srs_id: int | None) -> _GeometryState:
+def _geometry_state(
+    value: object,
+    srs_id: int | None,
+    consumption: _WorkloadConsumption,
+) -> _GeometryState:
     if value is None:
         return _GeometryState(
             geometry_type=None,
@@ -565,6 +724,7 @@ def _geometry_state(value: object, srs_id: int | None) -> _GeometryState:
         )
 
     geometry = cast(BaseGeometry, from_wkb(value))
+    consumption.consume_coordinates(int(get_num_coordinates(geometry)))
     return _GeometryState(
         geometry_type=geometry.geom_type,
         srs_id=srs_id,
