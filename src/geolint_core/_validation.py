@@ -29,6 +29,33 @@ from geolint_core._rule_plan import _Fact, _FactKind, _PlannedRule, _RulePlan
 
 _ENGINE_COMPATIBILITY_FINGERPRINT = sha256(f"geolint_core:{__version__}".encode()).hexdigest()
 
+_LOGICAL_FIELD_TYPES = {
+    "boolean": frozenset({("OFTInteger", "OFSTBoolean")}),
+    "integer": frozenset(
+        {
+            ("OFTInteger", "OFSTNone"),
+            ("OFTInteger", "OFSTInt16"),
+            ("OFTInteger64", "OFSTNone"),
+        }
+    ),
+    "real": frozenset(
+        {
+            ("OFTReal", "OFSTNone"),
+            ("OFTReal", "OFSTFloat32"),
+        }
+    ),
+    "string": frozenset(
+        {
+            ("OFTString", "OFSTNone"),
+            ("OFTWideString", "OFSTNone"),
+        }
+    ),
+    "date": frozenset({("OFTDate", "OFSTNone")}),
+    "time": frozenset({("OFTTime", "OFSTNone")}),
+    "datetime": frozenset({("OFTDateTime", "OFSTNone")}),
+    "binary": frozenset({("OFTBinary", "OFSTNone")}),
+}
+
 
 @dataclass(frozen=True)
 class _FindingDraft:
@@ -163,6 +190,39 @@ def evaluate_rule_plan(
                         message=f"Required column '{column}' is missing from layer '{rule.layer}'.",
                         target={"kind": "field", "layer": rule.layer, "field": column},
                         details={"layer": rule.layer, "field": column},
+                    ),
+                    max_findings=resource_budget.max_findings,
+                )
+        elif isinstance(rule, _FieldTypesRule):
+            field_snapshot = next(
+                field for field in available_layers[rule.layer].fields if field.name == rule.field
+            )
+            actual_type = (field_snapshot.ogr_type, field_snapshot.ogr_subtype)
+            if actual_type not in _LOGICAL_FIELD_TYPES[rule.expected_type]:
+                _append_finding_draft(
+                    finding_drafts,
+                    _FindingDraft(
+                        declaration_index=planned_rule.declaration_index,
+                        reference=(
+                            f"{planned_rule.declaration_index}:field_type:{rule.layer}:{rule.field}"
+                        ),
+                        rule_id=rule.rule_id,
+                        severity=rule.severity,
+                        suggested_action=rule.suggested_action,
+                        sort_key=(rule.layer.encode("utf-8"), rule.field.encode("utf-8")),
+                        message=(
+                            f"Field '{rule.field}' in layer '{rule.layer}' has source type "
+                            f"'{field_snapshot.ogr_type}/{field_snapshot.ogr_subtype}', not "
+                            f"expected logical type '{rule.expected_type}'."
+                        ),
+                        target={"kind": "field", "layer": rule.layer, "field": rule.field},
+                        details={
+                            "layer": rule.layer,
+                            "field": rule.field,
+                            "expected_type": rule.expected_type,
+                            "actual_ogr_type": field_snapshot.ogr_type,
+                            "actual_ogr_subtype": field_snapshot.ogr_subtype,
+                        },
                     ),
                     max_findings=resource_budget.max_findings,
                 )
