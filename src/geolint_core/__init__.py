@@ -319,12 +319,15 @@ def validate_delivery_package(
     # Lazy internal imports keep the public entrypoint lightweight and isolate C-extension modules.
     from geolint_core._contracts import load_validation_contract
     from geolint_core._ingestion import ingest_delivery_package
-    from geolint_core._validation import evaluate_required_layers
+    from geolint_core._rule_plan import compile_rule_plan
+    from geolint_core._validation import evaluate_rule_plan
 
     contract = load_validation_contract(validation_contract_bytes)
+    plan = compile_rule_plan(contract)
     package_snapshot = ingest_delivery_package(delivery_package_bytes, resource_budget)
 
-    return evaluate_required_layers(
+    return evaluate_rule_plan(
+        plan,
         contract,
         package_snapshot,
         delivery_package_bytes=delivery_package_bytes,

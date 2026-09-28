@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from hashlib import sha256
 
 from geolint_core import (
@@ -16,10 +16,16 @@ from geolint_core import (
     __version__,
 )
 from geolint_core._contracts import (
+    _EndpointNearFeatureRule,
+    _FieldTypesRule,
+    _LayerRule,
+    _RequiredColumnsRule,
     _RequiredLayersRule,
+    _UniqueValuesRule,
     _ValidationContract,
 )
 from geolint_core._ingestion import _DeliverySnapshot
+from geolint_core._rule_plan import _Fact, _FactKind, _PlannedRule, _RulePlan
 
 _BLOCKING_SEVERITIES = frozenset({Severity.ERROR, Severity.CRITICAL})
 _ENGINE_COMPATIBILITY_FINGERPRINT = sha256(f"geolint_core:{__version__}".encode()).hexdigest()
@@ -27,13 +33,58 @@ _ENGINE_COMPATIBILITY_FINGERPRINT = sha256(f"geolint_core:{__version__}".encode(
 
 @dataclass(frozen=True)
 class _FindingDraft:
+    declaration_index: int
+    reference: str
     rule_id: str
     severity: Severity
     suggested_action: str
     layer: str
 
 
-def evaluate_required_layers(
+@dataclass(frozen=True)
+class _OutcomeDraft:
+    status: RuleOutcomeStatus
+    root_references: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class _FactAvailability:
+    root_references: tuple[str, ...] = ()
+    excluded_feature_indexes: tuple[int, ...] = ()
+
+
+@dataclass
+class _ExecutionContext:
+    facts: dict[_Fact, _FactAvailability] = field(default_factory=dict)
+
+    def record(self, fact: _Fact, availability: _FactAvailability) -> None:
+        self.facts[fact] = availability
+
+    def root_references_for(self, facts: tuple[_Fact, ...]) -> tuple[str, ...]:
+        return tuple(
+            dict.fromkeys(
+                root for required in facts for root in self.facts[required].root_references
+            )
+        )
+
+    def eligible_feature_indexes(
+        self,
+        facts: tuple[_Fact, ...],
+        *,
+        layer: str,
+        feature_count: int,
+    ) -> tuple[int, ...]:
+        excluded = {
+            feature_index
+            for required in facts
+            if required.selectors and required.selectors[0] == layer
+            for feature_index in self.facts[required].excluded_feature_indexes
+        }
+        return tuple(index for index in range(feature_count) if index not in excluded)
+
+
+def evaluate_rule_plan(
+    plan: _RulePlan,
     contract: _ValidationContract,
     package_snapshot: _DeliverySnapshot,
     *,
@@ -42,21 +93,36 @@ def evaluate_required_layers(
     resource_budget: ResourceBudget,
 ) -> ValidationResult:
     available_layers = {layer.name for layer in package_snapshot.layers}
+    context = _ExecutionContext()
     finding_drafts: list[_FindingDraft] = []
-    finding_counts: list[int] = []
+    outcome_drafts: dict[int, _OutcomeDraft] = {}
 
-    for rule in contract.rules:
+    for planned_rule in plan.execution_order:
+        # Feature exclusions are deliberately absent here: only whole-target roots can
+        # prevent a Rule from completing on its remaining eligible features.
+        roots = context.root_references_for(planned_rule.requires + planned_rule.optional_requires)
+        if roots:
+            outcome_drafts[planned_rule.declaration_index] = _OutcomeDraft(
+                RuleOutcomeStatus.NOT_EVALUATED,
+                roots,
+            )
+            for produced in planned_rule.produces:
+                context.record(produced, _FactAvailability(root_references=roots))
+            continue
+
+        rule = planned_rule.declaration
         if not isinstance(rule, _RequiredLayersRule):
             raise TechnicalFailure(
                 "validation_engine_unimplemented",
-                f"Rule type '{rule.rule_type}' is not implemented yet.",
+                f"Rule type '{_rule_type(planned_rule)}' is not implemented yet.",
             )
-        missing_layers = sorted(
-            (layer for layer in rule.layers if layer not in available_layers),
-            key=lambda layer: layer.encode("utf-8"),
-        )
-        finding_counts.append(len(missing_layers))
-        for layer in missing_layers:
+        for layer in rule.layers:
+            fact = _Fact(_FactKind.LAYER_PRESENT, (layer,))
+            if layer in available_layers:
+                context.record(fact, _FactAvailability())
+                continue
+            reference = f"{planned_rule.declaration_index}:layer:{layer}"
+            context.record(fact, _FactAvailability(root_references=(reference,)))
             if len(finding_drafts) >= resource_budget.max_findings:
                 raise TechnicalFailure(
                     "validation_work_limit_exceeded",
@@ -64,16 +130,24 @@ def evaluate_required_layers(
                 )
             finding_drafts.append(
                 _FindingDraft(
+                    declaration_index=planned_rule.declaration_index,
+                    reference=reference,
                     rule_id=rule.rule_id,
                     severity=rule.severity,
                     suggested_action=rule.suggested_action,
                     layer=layer,
                 )
             )
+        outcome_drafts[planned_rule.declaration_index] = _OutcomeDraft(RuleOutcomeStatus.COMPLETED)
+
+    finding_drafts.sort(key=lambda draft: (draft.declaration_index, draft.layer.encode("utf-8")))
+    finding_ids = {
+        draft.reference: f"F{index:06d}" for index, draft in enumerate(finding_drafts, start=1)
+    }
 
     findings = tuple(
         Finding(
-            finding_id=f"F{index:06d}",
+            finding_id=finding_ids[draft.reference],
             rule_id=draft.rule_id,
             severity=draft.severity,
             message=f"Required layer '{draft.layer}' is missing.",
@@ -81,20 +155,24 @@ def evaluate_required_layers(
             target={"kind": "layer", "layer": draft.layer},
             details={"layer": draft.layer},
         )
-        for index, draft in enumerate(finding_drafts, start=1)
+        for draft in finding_drafts
     )
     rule_outcomes = tuple(
-        RuleOutcome(
-            rule_id=rule.rule_id,
-            status=RuleOutcomeStatus.COMPLETED,
-            finding_count=finding_count,
+        _finalize_outcome(
+            rule,
+            outcome_drafts[rule.declaration_index],
+            sum(draft.declaration_index == rule.declaration_index for draft in finding_drafts),
+            finding_ids,
         )
-        for rule, finding_count in zip(contract.rules, finding_counts, strict=True)
+        for rule in plan.declaration_order
     )
     severity_counts = {
         severity: sum(finding.severity is severity for finding in findings) for severity in Severity
     }
     blocking_count = sum(severity_counts[severity] for severity in _BLOCKING_SEVERITIES)
+    not_evaluated_count = sum(
+        outcome.status is RuleOutcomeStatus.NOT_EVALUATED for outcome in rule_outcomes
+    )
 
     return ValidationResult(
         result_schema_version=1,
@@ -116,8 +194,8 @@ def evaluate_required_layers(
         findings=findings,
         summary={
             "rules_declared": len(rule_outcomes),
-            "rules_completed": len(rule_outcomes),
-            "rules_not_evaluated": 0,
+            "rules_completed": len(rule_outcomes) - not_evaluated_count,
+            "rules_not_evaluated": not_evaluated_count,
             "findings_total": len(findings),
             "findings_blocking": blocking_count,
             "findings_info": severity_counts[Severity.INFO],
@@ -126,3 +204,41 @@ def evaluate_required_layers(
             "findings_critical": severity_counts[Severity.CRITICAL],
         },
     )
+
+
+def _finalize_outcome(
+    rule: _PlannedRule,
+    draft: _OutcomeDraft,
+    finding_count: int,
+    finding_ids: dict[str, str],
+) -> RuleOutcome:
+    if draft.status is RuleOutcomeStatus.COMPLETED:
+        return RuleOutcome(
+            rule_id=rule.declaration.rule_id,
+            status=draft.status,
+            finding_count=finding_count,
+        )
+    return RuleOutcome(
+        rule_id=rule.declaration.rule_id,
+        status=draft.status,
+        root_blocking_finding_ids=tuple(
+            finding_ids[reference] for reference in draft.root_references
+        ),
+    )
+
+
+def _rule_type(rule: _PlannedRule) -> str:
+    declaration = rule.declaration
+    if isinstance(declaration, _RequiredLayersRule):
+        return "required_layers"
+    if isinstance(declaration, _RequiredColumnsRule):
+        return "required_columns"
+    if isinstance(declaration, _FieldTypesRule):
+        return "field_types"
+    if isinstance(declaration, _UniqueValuesRule):
+        return "unique_values"
+    if isinstance(declaration, _LayerRule):
+        return declaration.rule_type
+    if isinstance(declaration, _EndpointNearFeatureRule):
+        return "endpoint_near_feature"
+    raise AssertionError("sealed Rule declaration type is unknown")

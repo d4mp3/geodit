@@ -94,14 +94,61 @@ class _RequiredLayersRule:
 
 
 @dataclass(frozen=True)
-class _DeferredRule:
+class _RequiredColumnsRule:
+    rule_id: str
+    severity: Severity
+    suggested_action: str
+    layer: str
+    columns: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class _FieldTypesRule:
+    rule_id: str
+    severity: Severity
+    suggested_action: str
+    layer: str
+    field: str
+    expected_type: str
+
+
+@dataclass(frozen=True)
+class _UniqueValuesRule:
+    rule_id: str
+    severity: Severity
+    suggested_action: str
+    layer: str
+    field: str
+    null_policy: str
+
+
+@dataclass(frozen=True)
+class _LayerRule:
     rule_id: str
     rule_type: str
     severity: Severity
     suggested_action: str
+    layer: str
 
 
-_RuleDeclaration = _RequiredLayersRule | _DeferredRule
+@dataclass(frozen=True)
+class _EndpointNearFeatureRule:
+    rule_id: str
+    severity: Severity
+    suggested_action: str
+    line_layer: str
+    target_layer: str
+    max_distance_m: float
+
+
+_RuleDeclaration = (
+    _RequiredLayersRule
+    | _RequiredColumnsRule
+    | _FieldTypesRule
+    | _UniqueValuesRule
+    | _LayerRule
+    | _EndpointNearFeatureRule
+)
 
 
 @dataclass(frozen=True)
@@ -186,13 +233,57 @@ def _build_validation_contract(document: dict[object, object]) -> _ValidationCon
                     layers=tuple(layers),
                 )
             )
+        elif rule_type == "required_columns":
+            rules.append(
+                _RequiredColumnsRule(
+                    rule_id=rule_id,
+                    severity=severity,
+                    suggested_action=suggested_action,
+                    layer=cast(str, config["layer"]),
+                    columns=tuple(cast(list[str], config["columns"])),
+                )
+            )
+        elif rule_type == "field_types":
+            rules.append(
+                _FieldTypesRule(
+                    rule_id=rule_id,
+                    severity=severity,
+                    suggested_action=suggested_action,
+                    layer=cast(str, config["layer"]),
+                    field=cast(str, config["field"]),
+                    expected_type=cast(str, config["expected_type"]),
+                )
+            )
+        elif rule_type == "unique_values":
+            rules.append(
+                _UniqueValuesRule(
+                    rule_id=rule_id,
+                    severity=severity,
+                    suggested_action=suggested_action,
+                    layer=cast(str, config["layer"]),
+                    field=cast(str, config["field"]),
+                    null_policy=cast(str, config["null_policy"]),
+                )
+            )
+        elif rule_type == "endpoint_near_feature":
+            rules.append(
+                _EndpointNearFeatureRule(
+                    rule_id=rule_id,
+                    severity=severity,
+                    suggested_action=suggested_action,
+                    line_layer=cast(str, config["line_layer"]),
+                    target_layer=cast(str, config["target_layer"]),
+                    max_distance_m=float(cast(int | float, config["max_distance_m"])),
+                )
+            )
         else:
             rules.append(
-                _DeferredRule(
+                _LayerRule(
                     rule_id=rule_id,
                     rule_type=rule_type,
                     severity=severity,
                     suggested_action=suggested_action,
+                    layer=cast(str, config["layer"]),
                 )
             )
     return _ValidationContract(
@@ -451,10 +542,25 @@ def _validate_root_mapping(document: dict[object, object]) -> list[_Diagnostic]:
         )
     else:
         diagnostics.extend(_validate_rules(rules, text_values, identifier_values))
+        if "boundary" not in document and _rules_require_boundary(rules):
+            diagnostics.append(
+                _Diagnostic(
+                    "missing_boundary",
+                    "$.boundary",
+                    "Boundary is required by coordinate_range and within_boundary Rules.",
+                )
+            )
 
     diagnostics.extend(_validate_text_lengths(text_values))
     diagnostics.extend(_validate_identifier_lengths(identifier_values))
     return sorted(diagnostics, key=lambda diagnostic: (diagnostic.path, diagnostic.code))
+
+
+def _rules_require_boundary(rules: list[object]) -> bool:
+    return any(
+        isinstance(rule, dict) and rule.get("type") in {"coordinate_range", "within_boundary"}
+        for rule in rules
+    )
 
 
 def _validate_rules(
@@ -560,6 +666,23 @@ def _validate_rules(
             )
         elif rule_type == "required_layers":
             diagnostics.extend(_validate_required_layers_config(config, path, text_values))
+        elif rule_type == "required_columns":
+            diagnostics.extend(_validate_required_columns_config(config, path, text_values))
+        elif rule_type == "field_types":
+            diagnostics.extend(_validate_field_types_config(config, path, text_values))
+        elif rule_type == "unique_values":
+            diagnostics.extend(_validate_unique_values_config(config, path, text_values))
+        elif rule_type in {
+            "crs_present",
+            "crs_matches",
+            "geometry_not_empty",
+            "geometry_valid",
+            "coordinate_range",
+            "within_boundary",
+        }:
+            diagnostics.extend(_validate_layer_rule_config(config, path, rule_type, text_values))
+        elif rule_type == "endpoint_near_feature":
+            diagnostics.extend(_validate_endpoint_near_feature_config(config, path, text_values))
     return diagnostics
 
 
@@ -622,6 +745,249 @@ def _validate_required_layers_config(
             )
         else:
             seen_layers.add(layer)
+    return diagnostics
+
+
+def _validate_required_columns_config(
+    config: dict[object, object],
+    rule_path: str,
+    text_values: list[tuple[str, object]],
+) -> list[_Diagnostic]:
+    config_path = f"{rule_path}.config"
+    diagnostics = _validate_config_fields(
+        config,
+        config_path=config_path,
+        rule_type="required_columns",
+        required=frozenset({"layer", "columns"}),
+    )
+    diagnostics.extend(
+        _validate_name(config.get("layer"), f"{config_path}.layer", "layer", text_values)
+    )
+    columns = config.get("columns")
+    if not isinstance(columns, list) or not columns:
+        diagnostics.append(
+            _Diagnostic(
+                "invalid_rule_config",
+                f"{config_path}.columns",
+                "required_columns columns must be a non-empty sequence.",
+            )
+        )
+        return diagnostics
+    diagnostics.extend(
+        _validate_name_sequence(
+            columns,
+            path=f"{config_path}.columns",
+            name="column",
+            text_values=text_values,
+        )
+    )
+    return diagnostics
+
+
+def _validate_field_types_config(
+    config: dict[object, object],
+    rule_path: str,
+    text_values: list[tuple[str, object]],
+) -> list[_Diagnostic]:
+    config_path = f"{rule_path}.config"
+    diagnostics = _validate_config_fields(
+        config,
+        config_path=config_path,
+        rule_type="field_types",
+        required=frozenset({"layer", "field", "expected_type"}),
+    )
+    diagnostics.extend(
+        _validate_name(config.get("layer"), f"{config_path}.layer", "layer", text_values)
+    )
+    diagnostics.extend(
+        _validate_name(config.get("field"), f"{config_path}.field", "field", text_values)
+    )
+    expected_type = config.get("expected_type")
+    text_values.append((f"{config_path}.expected_type", expected_type))
+    if expected_type not in {
+        "boolean",
+        "integer",
+        "real",
+        "string",
+        "date",
+        "time",
+        "datetime",
+        "binary",
+    }:
+        diagnostics.append(
+            _Diagnostic(
+                "invalid_expected_type",
+                f"{config_path}.expected_type",
+                "field_types expected_type must be a schema-v1 logical scalar type.",
+            )
+        )
+    return diagnostics
+
+
+def _validate_unique_values_config(
+    config: dict[object, object],
+    rule_path: str,
+    text_values: list[tuple[str, object]],
+) -> list[_Diagnostic]:
+    config_path = f"{rule_path}.config"
+    diagnostics = _validate_config_fields(
+        config,
+        config_path=config_path,
+        rule_type="unique_values",
+        required=frozenset({"layer", "field", "null_policy"}),
+    )
+    diagnostics.extend(
+        _validate_name(config.get("layer"), f"{config_path}.layer", "layer", text_values)
+    )
+    diagnostics.extend(
+        _validate_name(config.get("field"), f"{config_path}.field", "field", text_values)
+    )
+    null_policy = config.get("null_policy")
+    text_values.append((f"{config_path}.null_policy", null_policy))
+    if null_policy not in {"reject", "ignore"}:
+        diagnostics.append(
+            _Diagnostic(
+                "invalid_null_policy",
+                f"{config_path}.null_policy",
+                "unique_values null_policy must be reject or ignore.",
+            )
+        )
+    return diagnostics
+
+
+def _validate_layer_rule_config(
+    config: dict[object, object],
+    rule_path: str,
+    rule_type: str,
+    text_values: list[tuple[str, object]],
+) -> list[_Diagnostic]:
+    config_path = f"{rule_path}.config"
+    diagnostics = _validate_config_fields(
+        config,
+        config_path=config_path,
+        rule_type=rule_type,
+        required=frozenset({"layer"}),
+    )
+    diagnostics.extend(
+        _validate_name(config.get("layer"), f"{config_path}.layer", "layer", text_values)
+    )
+    return diagnostics
+
+
+def _validate_endpoint_near_feature_config(
+    config: dict[object, object],
+    rule_path: str,
+    text_values: list[tuple[str, object]],
+) -> list[_Diagnostic]:
+    config_path = f"{rule_path}.config"
+    diagnostics = _validate_config_fields(
+        config,
+        config_path=config_path,
+        rule_type="endpoint_near_feature",
+        required=frozenset({"line_layer", "target_layer", "max_distance_m"}),
+    )
+    diagnostics.extend(
+        _validate_name(
+            config.get("line_layer"),
+            f"{config_path}.line_layer",
+            "layer",
+            text_values,
+        )
+    )
+    diagnostics.extend(
+        _validate_name(
+            config.get("target_layer"),
+            f"{config_path}.target_layer",
+            "layer",
+            text_values,
+        )
+    )
+    max_distance = config.get("max_distance_m")
+    if (
+        isinstance(max_distance, bool)
+        or not isinstance(max_distance, int | float)
+        or not isfinite(max_distance)
+        or max_distance <= 0
+    ):
+        diagnostics.append(
+            _Diagnostic(
+                "invalid_max_distance",
+                f"{config_path}.max_distance_m",
+                "endpoint_near_feature max_distance_m must be positive and finite.",
+            )
+        )
+    return diagnostics
+
+
+def _validate_config_fields(
+    config: dict[object, object],
+    *,
+    config_path: str,
+    rule_type: str,
+    required: frozenset[str],
+) -> list[_Diagnostic]:
+    diagnostics: list[_Diagnostic] = []
+    for key in sorted(config, key=lambda item: str(item)):
+        if isinstance(key, str) and key not in required:
+            diagnostics.append(
+                _Diagnostic(
+                    "unknown_field",
+                    f"{config_path}.{key}",
+                    f"{rule_type} config contains an unknown field.",
+                )
+            )
+    for field in sorted(required):
+        if field not in config:
+            diagnostics.append(
+                _Diagnostic(
+                    "missing_required_field",
+                    f"{config_path}.{field}",
+                    f"{rule_type} config is missing {field}.",
+                )
+            )
+    return diagnostics
+
+
+def _validate_name(
+    value: object,
+    path: str,
+    name: str,
+    text_values: list[tuple[str, object]],
+) -> list[_Diagnostic]:
+    text_values.append((path, value))
+    if isinstance(value, str) and value:
+        return []
+    return [
+        _Diagnostic(
+            f"invalid_{name}_name",
+            path,
+            f"Rule {name} must be non-empty text.",
+        )
+    ]
+
+
+def _validate_name_sequence(
+    values: list[object],
+    *,
+    path: str,
+    name: str,
+    text_values: list[tuple[str, object]],
+) -> list[_Diagnostic]:
+    diagnostics: list[_Diagnostic] = []
+    seen: set[str] = set()
+    for index, value in enumerate(values):
+        value_path = f"{path}[{index}]"
+        diagnostics.extend(_validate_name(value, value_path, name, text_values))
+        if isinstance(value, str) and value:
+            if value in seen:
+                diagnostics.append(
+                    _Diagnostic(
+                        f"duplicate_{name}_name",
+                        value_path,
+                        f"Rule {name} names must be unique.",
+                    )
+                )
+            seen.add(value)
     return diagnostics
 
 

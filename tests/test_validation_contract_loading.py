@@ -335,7 +335,7 @@ def test_fixed_document_safeguards_accept_exact_boundaries() -> None:
     _assert_contract_loads(base_contract + b"\n# " + (b"a" * exact_source_padding))
 
     exact_key = "a" * 256
-    _assert_contract_loads(
+    exact_key_error = _assert_contract_error(
         _contract_bytes(
             rules=f"""
   - rule_id: required_layers
@@ -345,11 +345,19 @@ def test_fixed_document_safeguards_accept_exact_boundaries() -> None:
     config:
       {exact_key}: value
 """.rstrip()
-        )
+        ),
+        expected_codes={"unknown_field"},
     )
+    exact_key_diagnostics = exact_key_error.details["diagnostics"]
+    assert isinstance(exact_key_diagnostics, tuple)
+    assert "mapping_key_too_large" not in {
+        diagnostic["code"]
+        for diagnostic in exact_key_diagnostics
+        if isinstance(diagnostic, Mapping)
+    }
 
     exact_scalar = "a" * 524_288
-    _assert_contract_loads(
+    exact_scalar_error = _assert_contract_error(
         _contract_bytes(
             rules=f"""
   - rule_id: required_layers
@@ -359,8 +367,16 @@ def test_fixed_document_safeguards_accept_exact_boundaries() -> None:
     config:
       value: {exact_scalar}
 """.rstrip()
-        )
+        ),
+        expected_codes={"unknown_field"},
     )
+    exact_scalar_diagnostics = exact_scalar_error.details["diagnostics"]
+    assert isinstance(exact_scalar_diagnostics, tuple)
+    assert "scalar_too_large" not in {
+        diagnostic["code"]
+        for diagnostic in exact_scalar_diagnostics
+        if isinstance(diagnostic, Mapping)
+    }
 
     exact_text = "A" * 4_096
     _assert_contract_loads(
@@ -499,7 +515,7 @@ def _nested_yaml_mapping(level_count: int) -> str:
 
 
 def test_container_depth_safeguard_accepts_exact_boundary_and_rejects_excess() -> None:
-    _assert_contract_loads(
+    exact_depth_error = _assert_contract_error(
         _contract_bytes(
             rules=f"""
   - rule_id: required_layers
@@ -509,8 +525,16 @@ def test_container_depth_safeguard_accepts_exact_boundary_and_rejects_excess() -
     config:
 {_nested_yaml_mapping(25)}
 """.rstrip()
-        )
+        ),
+        expected_codes={"unknown_field"},
     )
+    exact_depth_diagnostics = exact_depth_error.details["diagnostics"]
+    assert isinstance(exact_depth_diagnostics, tuple)
+    assert "container_depth_exceeded" not in {
+        diagnostic["code"]
+        for diagnostic in exact_depth_diagnostics
+        if isinstance(diagnostic, Mapping)
+    }
 
     _assert_contract_error(
         _contract_bytes(
