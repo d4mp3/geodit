@@ -27,7 +27,6 @@ from geolint_core._contracts import (
 from geolint_core._ingestion import _DeliverySnapshot
 from geolint_core._rule_plan import _Fact, _FactKind, _PlannedRule, _RulePlan
 
-_BLOCKING_SEVERITIES = frozenset({Severity.ERROR, Severity.CRITICAL})
 _ENGINE_COMPATIBILITY_FINGERPRINT = sha256(f"geolint_core:{__version__}".encode()).hexdigest()
 
 
@@ -169,7 +168,9 @@ def evaluate_rule_plan(
     severity_counts = {
         severity: sum(finding.severity is severity for finding in findings) for severity in Severity
     }
-    blocking_count = sum(severity_counts[severity] for severity in _BLOCKING_SEVERITIES)
+    blocking_count = sum(
+        count for severity, count in severity_counts.items() if severity.is_blocking
+    )
     not_evaluated_count = sum(
         outcome.status is RuleOutcomeStatus.NOT_EVALUATED for outcome in rule_outcomes
     )

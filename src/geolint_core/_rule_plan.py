@@ -4,7 +4,6 @@ from collections import defaultdict
 from dataclasses import dataclass
 from enum import StrEnum
 
-from geolint_core import Severity
 from geolint_core._contracts import (
     _Diagnostic,
     _EndpointNearFeatureRule,
@@ -17,8 +16,6 @@ from geolint_core._contracts import (
     _UniqueValuesRule,
     _ValidationContract,
 )
-
-_BLOCKING_SEVERITIES = frozenset({Severity.ERROR, Severity.CRITICAL})
 
 
 class _FactKind(StrEnum):
@@ -120,8 +117,8 @@ def _validate_plan(
                         f"No Rule provides {_fact_description(fact)}.",
                     )
                 )
-            elif len(fact_providers) == 1 and (
-                fact_providers[0].declaration.severity not in _BLOCKING_SEVERITIES
+            elif len(fact_providers) == 1 and not (
+                fact_providers[0].declaration.severity.is_blocking
             ):
                 diagnostics.append(
                     _Diagnostic(
@@ -245,7 +242,7 @@ def _resolve_optional_requirements(
             fact
             for fact in rule.optional_requires
             if len(providers.get(fact, ())) == 1
-            and providers[fact][0].declaration.severity in _BLOCKING_SEVERITIES
+            and providers[fact][0].declaration.severity.is_blocking
         ),
         produces=rule.produces,
     )

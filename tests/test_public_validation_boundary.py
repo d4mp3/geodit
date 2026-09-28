@@ -43,6 +43,17 @@ def test_package_root_exports_public_validation_boundary() -> None:
         cast(MutableMapping[str, object], artifact_error.details)["artifact"] = "result.json"
 
 
+def test_every_severity_declares_whether_it_blocks_the_verdict() -> None:
+    expected = {
+        Severity.INFO: False,
+        Severity.WARNING: False,
+        Severity.ERROR: True,
+        Severity.CRITICAL: True,
+    }
+
+    assert {severity: severity.is_blocking for severity in Severity} == expected
+
+
 def test_invalid_delivery_package_bytes_are_rejected_as_invalid_request() -> None:
     with pytest.raises(InvalidValidationRequestError) as error:
         validate_delivery_package(
