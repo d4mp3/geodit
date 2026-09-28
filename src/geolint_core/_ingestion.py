@@ -7,6 +7,7 @@ from codecs import lookup
 from collections.abc import Mapping, Sequence
 from contextlib import closing
 from dataclasses import dataclass
+from enum import StrEnum
 from io import BytesIO
 from pathlib import Path, PurePosixPath
 from re import fullmatch
@@ -61,6 +62,12 @@ _NAMED_DBF_ENCODINGS = frozenset(
 _PackageFormat = Literal["geopackage", "shapefile_zip"]
 
 
+class _CrsStatus(StrEnum):
+    MISSING = "missing"
+    UNUSABLE = "unusable"
+    USABLE = "usable"
+
+
 @dataclass(frozen=True)
 class _FieldSnapshot:
     name: str
@@ -83,6 +90,7 @@ class _GeometryState:
 @dataclass(frozen=True)
 class _GeometryColumnSnapshot:
     crs: str | None
+    crs_status: _CrsStatus
     declared_type: str | None
     values: NDArray[np.object_]
     states: tuple[_GeometryState, ...]
@@ -92,6 +100,12 @@ class _GeometryColumnSnapshot:
 class _GeometryValues:
     values: NDArray[np.object_]
     srs_ids: tuple[int | None, ...]
+
+
+@dataclass(frozen=True)
+class _ShapefileLayerMember:
+    archive_path: PurePosixPath
+    crs_status: _CrsStatus
 
 
 @dataclass(frozen=True)
@@ -247,9 +261,17 @@ def _ingest_shapefile_zip(
                 extraction_root = Path(temporary_directory)
                 _extract_archive(archive, extraction_root, resource_budget)
                 layer_sources = tuple(
-                    (extraction_root / member, member.stem) for member in layer_members
+                    (
+                        extraction_root / member.archive_path,
+                        member.archive_path.stem,
+                        member.crs_status,
+                    )
+                    for member in layer_members
                 )
-                layer_infos = _preflight_layer_infos(layer_sources, resource_budget)
+                layer_infos = _preflight_layer_infos(
+                    tuple((path, layer_name) for path, layer_name, _ in layer_sources),
+                    resource_budget,
+                )
                 consumption = _WorkloadConsumption(resource_budget)
                 layers = tuple(
                     _read_layer(
@@ -258,8 +280,9 @@ def _ingest_shapefile_zip(
                         package_format="shapefile_zip",
                         layer_info=layer_info,
                         consumption=consumption,
+                        declared_crs_status=declared_crs_status,
                     )
-                    for (package_path, layer_name), layer_info in zip(
+                    for (package_path, layer_name, declared_crs_status), layer_info in zip(
                         layer_sources,
                         layer_infos,
                         strict=True,
@@ -290,7 +313,7 @@ def _ingest_shapefile_zip(
 def _validate_shapefile_archive(
     archive: ZipFile,
     resource_budget: ResourceBudget,
-) -> tuple[PurePosixPath, ...]:
+) -> tuple[_ShapefileLayerMember, ...]:
     members = archive.infolist()
     if not members:
         raise TechnicalFailure(
@@ -312,6 +335,7 @@ def _validate_shapefile_archive(
     seen_casefolded_paths: set[str] = set()
     component_sets: dict[PurePosixPath, set[str]] = {}
     shapefile_paths: dict[PurePosixPath, PurePosixPath] = {}
+    unusable_prj_stems: set[PurePosixPath] = set()
     for entry_count, member in enumerate(members, start=1):
         _enforce_limit(
             entry_count,
@@ -341,12 +365,12 @@ def _validate_shapefile_archive(
             shapefile_paths[path.with_suffix("")] = path
         if extension == ".dbf":
             _validate_dbf_field_names(archive.read(member))
-        elif extension == ".prj":
-            _validate_prj(archive.read(member))
+        elif extension == ".prj" and not _is_usable_prj(archive.read(member)):
+            unusable_prj_stems.add(path.with_suffix(""))
         elif extension == ".cpg":
             _validate_cpg(archive.read(member))
 
-    layer_members: list[PurePosixPath] = []
+    layer_members: list[_ShapefileLayerMember] = []
     seen_layer_names: set[str] = set()
     for stem, extensions in component_sets.items():
         if not _REQUIRED_SHAPEFILE_EXTENSIONS.issubset(extensions):
@@ -361,14 +385,30 @@ def _validate_shapefile_archive(
                 "Shapefile ZIP contains ambiguous layer names.",
             )
         seen_layer_names.add(layer_name.casefold())
-        layer_members.append(shapefile_paths[stem])
+        if stem in unusable_prj_stems:
+            crs_status = _CrsStatus.UNUSABLE
+        elif ".prj" in extensions:
+            crs_status = _CrsStatus.USABLE
+        else:
+            crs_status = _CrsStatus.MISSING
+        layer_members.append(
+            _ShapefileLayerMember(
+                archive_path=shapefile_paths[stem],
+                crs_status=crs_status,
+            )
+        )
 
     if not layer_members:
         raise TechnicalFailure(
             "delivery_package_unreadable",
             "Shapefile ZIP does not contain a complete Shapefile.",
         )
-    sorted_layers = tuple(sorted(layer_members, key=lambda path: path.as_posix().encode("utf-8")))
+    sorted_layers = tuple(
+        sorted(
+            layer_members,
+            key=lambda member: member.archive_path.as_posix().encode("utf-8"),
+        )
+    )
     _enforce_limit(len(sorted_layers), resource_budget.max_layers, "layer")
     return sorted_layers
 
@@ -396,14 +436,15 @@ def _validate_dbf_field_names(source: bytes) -> None:
         )
 
 
-def _validate_prj(source: bytes) -> None:
+def _is_usable_prj(source: bytes) -> bool:
     try:
         crs_wkt = source.decode("utf-8-sig").strip()
         if not crs_wkt:
             raise CRSError("Empty CRS definition.")
         CRS.from_wkt(crs_wkt)
-    except (CRSError, UnicodeDecodeError) as error:
-        raise BadZipFile("Shapefile PRJ content is invalid.") from error
+    except CRSError, UnicodeDecodeError:
+        return False
+    return True
 
 
 def _validate_cpg(source: bytes) -> None:
@@ -516,6 +557,7 @@ def _read_layer(
     package_format: _PackageFormat,
     layer_info: Mapping[str, object],
     consumption: _WorkloadConsumption,
+    declared_crs_status: _CrsStatus | None = None,
 ) -> _LayerSnapshot:
     metadata_value, fids_value, geometry_value, field_data_value = pyogrio.raw.read(
         package_path,
@@ -566,7 +608,12 @@ def _read_layer(
         name=layer_name,
         fields=tuple(fields),
         feature_count=len(fids),
-        geometry=_geometry_snapshot(metadata, geometry_values, consumption),
+        geometry=_geometry_snapshot(
+            metadata,
+            geometry_values,
+            consumption,
+            declared_crs_status=declared_crs_status,
+        ),
     )
 
 
@@ -687,6 +734,8 @@ def _geometry_snapshot(
     metadata: Mapping[str, object],
     geometry_value: _GeometryValues | None,
     consumption: _WorkloadConsumption,
+    *,
+    declared_crs_status: _CrsStatus | None,
 ) -> _GeometryColumnSnapshot | None:
     if geometry_value is None:
         return None
@@ -699,8 +748,17 @@ def _geometry_snapshot(
     values.setflags(write=False)
     crs_value = metadata.get("crs")
     declared_type_value = metadata.get("geometry_type")
+    if declared_crs_status is _CrsStatus.UNUSABLE:
+        crs_status = _CrsStatus.UNUSABLE
+    elif crs_value is None:
+        crs_status = (
+            _CrsStatus.UNUSABLE if declared_crs_status is _CrsStatus.USABLE else _CrsStatus.MISSING
+        )
+    else:
+        crs_status = _CrsStatus.USABLE
     return _GeometryColumnSnapshot(
         crs=None if crs_value is None else str(crs_value),
+        crs_status=crs_status,
         declared_type=None if declared_type_value is None else str(declared_type_value),
         values=values,
         states=states,

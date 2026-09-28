@@ -33,7 +33,12 @@ from geolint_core._contracts import (
     _UniqueValuesRule,
     _ValidationContract,
 )
-from geolint_core._ingestion import _DeliverySnapshot, _FieldSnapshot, _LayerSnapshot
+from geolint_core._ingestion import (
+    _CrsStatus,
+    _DeliverySnapshot,
+    _FieldSnapshot,
+    _LayerSnapshot,
+)
 from geolint_core._rule_plan import _Fact, _FactKind, _PlannedRule, _RulePlan
 
 _ENGINE_COMPATIBILITY_FINGERPRINT = sha256(f"geolint_core:{__version__}".encode()).hexdigest()
@@ -267,6 +272,25 @@ def evaluate_rule_plan(
                 expected_crs=contract.expected_crs,
                 max_findings=resource_budget.max_findings,
             )
+        elif isinstance(rule, _LayerRule) and rule.rule_type == "crs_present":
+            _evaluate_crs_present(
+                context,
+                finding_drafts,
+                planned_rule,
+                rule,
+                available_layers[rule.layer],
+                max_findings=resource_budget.max_findings,
+            )
+        elif isinstance(rule, _LayerRule) and rule.rule_type == "crs_matches":
+            _evaluate_crs_matches(
+                context,
+                finding_drafts,
+                planned_rule,
+                rule,
+                available_layers[rule.layer],
+                expected_crs=contract.expected_crs,
+                max_findings=resource_budget.max_findings,
+            )
         else:
             raise TechnicalFailure(
                 "validation_engine_unimplemented",
@@ -360,6 +384,117 @@ def _record_required_fact(
         _FactAvailability(root_references=() if is_available else (missing_reference,)),
     )
     return is_available
+
+
+def _evaluate_crs_present(
+    context: _ExecutionContext,
+    finding_drafts: list[_FindingDraft],
+    planned_rule: _PlannedRule,
+    rule: _LayerRule,
+    layer_snapshot: _LayerSnapshot,
+    *,
+    max_findings: int,
+) -> None:
+    geometry = layer_snapshot.geometry
+    crs = None if geometry is None else geometry.crs
+    reference = f"{planned_rule.declaration_index}:crs:{rule.layer}"
+    fact = _Fact(_FactKind.CRS_PRESENT, (rule.layer,))
+    if geometry is not None and geometry.crs_status is _CrsStatus.UNUSABLE:
+        reason = "unusable"
+    elif geometry is not None and geometry.crs_status is _CrsStatus.USABLE and crs is not None:
+        try:
+            CRS.from_user_input(crs)
+        except CRSError:
+            reason = "unusable"
+        else:
+            context.record(fact, _FactAvailability())
+            return
+    else:
+        reason = "missing"
+
+    context.record(fact, _FactAvailability(root_references=(reference,)))
+    message = (
+        f"Layer '{rule.layer}' has no coordinate reference system."
+        if reason == "missing"
+        else f"Layer '{rule.layer}' has an unusable coordinate reference system."
+    )
+    _append_finding_draft(
+        finding_drafts,
+        _FindingDraft(
+            declaration_index=planned_rule.declaration_index,
+            reference=reference,
+            rule_id=rule.rule_id,
+            severity=rule.severity,
+            suggested_action=rule.suggested_action,
+            sort_key=(rule.layer.encode("utf-8"),),
+            message=message,
+            target={"kind": "layer", "layer": rule.layer},
+            details={"layer": rule.layer, "reason": reason},
+        ),
+        max_findings=max_findings,
+    )
+
+
+def _evaluate_crs_matches(
+    context: _ExecutionContext,
+    finding_drafts: list[_FindingDraft],
+    planned_rule: _PlannedRule,
+    rule: _LayerRule,
+    layer_snapshot: _LayerSnapshot,
+    *,
+    expected_crs: str,
+    max_findings: int,
+) -> None:
+    geometry = layer_snapshot.geometry
+    if geometry is None or geometry.crs is None:
+        raise AssertionError("crs_matches requires the usable-CRS fact")
+    try:
+        actual = CRS.from_user_input(geometry.crs)
+        expected = CRS.from_user_input(expected_crs)
+    except CRSError as error:
+        raise TechnicalFailure(
+            "validation_engine_failed",
+            "The validation engine could not evaluate a usable CRS.",
+        ) from error
+
+    reference = f"{planned_rule.declaration_index}:crs_mismatch:{rule.layer}"
+    fact = _Fact(_FactKind.CRS_MATCHES, (rule.layer,))
+    if actual.equals(expected, ignore_axis_order=True):
+        context.record(fact, _FactAvailability())
+        return
+
+    context.record(fact, _FactAvailability(root_references=(reference,)))
+    actual_identifier = _crs_identifier(actual)
+    _append_finding_draft(
+        finding_drafts,
+        _FindingDraft(
+            declaration_index=planned_rule.declaration_index,
+            reference=reference,
+            rule_id=rule.rule_id,
+            severity=rule.severity,
+            suggested_action=rule.suggested_action,
+            sort_key=(rule.layer.encode("utf-8"),),
+            message=(
+                f"Layer '{rule.layer}' uses coordinate reference system "
+                f"'{actual_identifier}', not expected '{expected_crs}'."
+            ),
+            target={"kind": "layer", "layer": rule.layer},
+            details={
+                "layer": rule.layer,
+                "actual_crs": actual_identifier,
+                "expected_crs": expected_crs,
+            },
+        ),
+        max_findings=max_findings,
+    )
+
+
+def _crs_identifier(crs: CRS) -> str:
+    authority = crs.to_authority()
+    if authority is not None:
+        return f"{authority[0]}:{authority[1]}"
+    fingerprint = sha256(crs.to_wkt().encode("utf-8")).hexdigest()
+    return f"custom:sha256:{fingerprint}"
 
 
 def _evaluate_unique_values(

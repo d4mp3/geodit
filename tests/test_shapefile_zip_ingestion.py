@@ -256,7 +256,6 @@ def test_public_validation_rejects_unsupported_archive_content(
 @pytest.mark.parametrize(
     ("member_name", "corrupt_content"),
     [
-        ("lines.prj", b"not a coordinate reference system"),
         ("lines.cpg", b"not-an-encoding"),
         ("lines.cpg", b"rot_13"),
         ("lines.cpg", b"base64_codec"),
