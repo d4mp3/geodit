@@ -184,7 +184,16 @@ def evaluate_rule_plan(
     }
 
     findings = tuple(
-        _finalize_finding(draft, finding_ids[draft.reference]) for draft in finding_drafts
+        Finding(
+            finding_id=finding_ids[draft.reference],
+            rule_id=draft.rule_id,
+            severity=draft.severity,
+            message=draft.message,
+            suggested_action=draft.suggested_action,
+            target=draft.target,
+            details=draft.details,
+        )
+        for draft in finding_drafts
     )
     rule_outcomes = tuple(
         _finalize_outcome(
@@ -234,18 +243,6 @@ def evaluate_rule_plan(
             "findings_error": severity_counts[Severity.ERROR],
             "findings_critical": severity_counts[Severity.CRITICAL],
         },
-    )
-
-
-def _finalize_finding(draft: _FindingDraft, finding_id: str) -> Finding:
-    return Finding(
-        finding_id=finding_id,
-        rule_id=draft.rule_id,
-        severity=draft.severity,
-        message=draft.message,
-        suggested_action=draft.suggested_action,
-        target=draft.target,
-        details=draft.details,
     )
 
 
