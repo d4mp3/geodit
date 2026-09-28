@@ -2,6 +2,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from hashlib import sha256
+from math import isfinite
+from typing import SupportsFloat, SupportsInt, cast
+
+import numpy as np
+from pyproj import CRS, Transformer
+from pyproj.exceptions import CRSError, ProjError
+from shapely import from_wkb
+from shapely.errors import ShapelyError
+from shapely.geometry.base import BaseGeometry
 
 from geolint_core import (
     Finding,
@@ -24,10 +33,11 @@ from geolint_core._contracts import (
     _UniqueValuesRule,
     _ValidationContract,
 )
-from geolint_core._ingestion import _DeliverySnapshot
+from geolint_core._ingestion import _DeliverySnapshot, _FieldSnapshot, _LayerSnapshot
 from geolint_core._rule_plan import _Fact, _FactKind, _PlannedRule, _RulePlan
 
 _ENGINE_COMPATIBILITY_FINGERPRINT = sha256(f"geolint_core:{__version__}".encode()).hexdigest()
+_OBSERVED_VALUE_DISPLAY_BYTES = 512
 
 _LOGICAL_FIELD_TYPES = {
     "boolean": frozenset({("OFTInteger", "OFSTBoolean")}),
@@ -66,8 +76,30 @@ class _FindingDraft:
     suggested_action: str
     sort_key: tuple[bytes, ...]
     message: str
-    target: dict[str, str]
-    details: dict[str, str]
+    target: dict[str, object]
+    details: dict[str, object]
+    diagnostic_geometry: dict[str, object] | None = None
+
+
+@dataclass(frozen=True)
+class _ObservedValue:
+    canonical_bytes: bytes
+    value_type: str
+    display: str
+    truncated: bool
+
+    @property
+    def is_null(self) -> bool:
+        return self.value_type == "null"
+
+    def as_details(self) -> dict[str, object]:
+        return {
+            "type": self.value_type,
+            "display": self.display,
+            "truncated": self.truncated,
+            "byte_length": len(self.canonical_bytes),
+            "sha256": f"sha256:{sha256(self.canonical_bytes).hexdigest()}",
+        }
 
 
 @dataclass(frozen=True)
@@ -226,6 +258,15 @@ def evaluate_rule_plan(
                     ),
                     max_findings=resource_budget.max_findings,
                 )
+        elif isinstance(rule, _UniqueValuesRule):
+            _evaluate_unique_values(
+                finding_drafts,
+                planned_rule,
+                rule,
+                available_layers[rule.layer],
+                expected_crs=contract.expected_crs,
+                max_findings=resource_budget.max_findings,
+            )
         else:
             raise TechnicalFailure(
                 "validation_engine_unimplemented",
@@ -252,6 +293,7 @@ def evaluate_rule_plan(
             suggested_action=draft.suggested_action,
             target=draft.target,
             details=draft.details,
+            diagnostic_geometry=draft.diagnostic_geometry,
         )
         for draft in finding_drafts
     )
@@ -318,6 +360,211 @@ def _record_required_fact(
         _FactAvailability(root_references=() if is_available else (missing_reference,)),
     )
     return is_available
+
+
+def _evaluate_unique_values(
+    finding_drafts: list[_FindingDraft],
+    planned_rule: _PlannedRule,
+    rule: _UniqueValuesRule,
+    layer_snapshot: _LayerSnapshot,
+    *,
+    expected_crs: str,
+    max_findings: int,
+) -> None:
+    field_snapshot = next(field for field in layer_snapshot.fields if field.name == rule.field)
+    diagnostic_transformer = _diagnostic_transformer(layer_snapshot, expected_crs)
+    value_members: dict[bytes, list[tuple[int, _ObservedValue]]] = {}
+    rejected_nulls: list[tuple[int, _ObservedValue]] = []
+    for feature_index, value in enumerate(field_snapshot.values):
+        observed_value = _observed_source_value(field_snapshot, value)
+        if observed_value is None:
+            if rule.null_policy == "reject":
+                rejected_nulls.append((feature_index, _observed_null()))
+            continue
+        value_members.setdefault(observed_value.canonical_bytes, []).append(
+            (feature_index, observed_value)
+        )
+
+    duplicate_members = (
+        member for members in value_members.values() if len(members) > 1 for member in members
+    )
+    for feature_index, observed_value in sorted(
+        (*rejected_nulls, *duplicate_members),
+        key=lambda member: member[0],
+    ):
+        message = (
+            f"Field '{rule.field}' in layer '{rule.layer}' contains a rejected null value."
+            if observed_value.is_null
+            else f"Field '{rule.field}' in layer '{rule.layer}' contains a duplicate value."
+        )
+        _append_finding_draft(
+            finding_drafts,
+            _FindingDraft(
+                declaration_index=planned_rule.declaration_index,
+                reference=f"{planned_rule.declaration_index}:feature:{feature_index}",
+                rule_id=rule.rule_id,
+                severity=rule.severity,
+                suggested_action=rule.suggested_action,
+                sort_key=(
+                    rule.layer.encode("utf-8"),
+                    rule.field.encode("utf-8"),
+                    feature_index.to_bytes(8, "big"),
+                ),
+                message=message,
+                target={
+                    "kind": "feature",
+                    "layer": rule.layer,
+                    "feature_ref": {"index": feature_index},
+                },
+                details={
+                    "layer": rule.layer,
+                    "field": rule.field,
+                    "observed_value": observed_value.as_details(),
+                },
+                diagnostic_geometry=_safe_representative_point(
+                    layer_snapshot,
+                    feature_index,
+                    transformer=diagnostic_transformer,
+                ),
+            ),
+            max_findings=max_findings,
+        )
+
+
+def _observed_source_value(
+    field_snapshot: _FieldSnapshot,
+    value: object,
+) -> _ObservedValue | None:
+    if _is_null(value):
+        return None
+
+    ogr_type = field_snapshot.ogr_type
+    if ogr_type == "OFTInteger" and field_snapshot.ogr_subtype == "OFSTBoolean":
+        value_type = "boolean"
+        display = "true" if bool(value) else "false"
+        payload = display.encode("ascii")
+    elif ogr_type in {"OFTInteger", "OFTInteger64"}:
+        value_type = "integer"
+        display = str(int(cast(SupportsInt, value)))
+        payload = display.encode("ascii")
+    elif ogr_type == "OFTReal":
+        value_type = "real"
+        real_value = float(cast(SupportsFloat, value))
+        if not isfinite(real_value):
+            display = "Infinity" if real_value > 0 else "-Infinity"
+        else:
+            display = repr(0.0 if real_value == 0.0 else real_value)
+        payload = display.encode("ascii")
+    elif ogr_type in {"OFTString", "OFTWideString"}:
+        if not isinstance(value, str):
+            raise TechnicalFailure(
+                "delivery_package_unreadable",
+                "Delivery Package field value has an invalid source representation.",
+            )
+        value_type = "string"
+        display = value
+        payload = value.encode("utf-8")
+    elif ogr_type == "OFTDate":
+        value_type = "date"
+        display = str(value)
+        payload = display.encode("ascii")
+    elif ogr_type == "OFTTime":
+        value_type = "time"
+        display = value.isoformat() if hasattr(value, "isoformat") else str(value)
+        payload = display.encode("ascii")
+    elif ogr_type == "OFTDateTime":
+        value_type = "datetime"
+        display = str(value)
+        payload = display.encode("ascii")
+    elif ogr_type == "OFTBinary":
+        if not isinstance(value, bytes | bytearray | memoryview):
+            raise TechnicalFailure(
+                "delivery_package_unreadable",
+                "Delivery Package field value has an invalid source representation.",
+            )
+        value_type = "binary"
+        payload = bytes(value)
+        display = payload.hex()
+    else:
+        raise TechnicalFailure(
+            "delivery_package_unreadable",
+            f"Field type '{ogr_type}' cannot be evaluated for exact unique values.",
+        )
+
+    canonical_bytes = value_type.encode("ascii") + b":" + payload
+    return _observed_value(value_type, display, canonical_bytes)
+
+
+def _is_null(value: object) -> bool:
+    if value is None:
+        return True
+    if isinstance(value, np.datetime64):
+        return bool(np.isnat(value))
+    if isinstance(value, np.floating):
+        return bool(np.isnan(value))
+    return False
+
+
+def _observed_null() -> _ObservedValue:
+    canonical_bytes = b"null"
+    return _observed_value("null", "null", canonical_bytes)
+
+
+def _observed_value(
+    value_type: str,
+    display: str,
+    canonical_bytes: bytes,
+) -> _ObservedValue:
+    display_bytes = display.encode("utf-8")
+    bounded_display_bytes = display_bytes[:_OBSERVED_VALUE_DISPLAY_BYTES]
+    bounded_display = bounded_display_bytes.decode("utf-8", errors="ignore")
+    return _ObservedValue(
+        canonical_bytes=canonical_bytes,
+        value_type=value_type,
+        display=bounded_display,
+        truncated=len(display_bytes) > len(bounded_display.encode("utf-8")),
+    )
+
+
+def _safe_representative_point(
+    layer_snapshot: _LayerSnapshot,
+    feature_index: int,
+    *,
+    transformer: Transformer | None,
+) -> dict[str, object] | None:
+    geometry_column = layer_snapshot.geometry
+    if geometry_column is None or transformer is None:
+        return None
+    state = geometry_column.states[feature_index]
+    if state.is_null or state.is_empty is not False or state.is_valid is not True:
+        return None
+
+    try:
+        geometry = cast(BaseGeometry, from_wkb(geometry_column.values[feature_index]))
+        representative_point = geometry.representative_point()
+        x, y = transformer.transform(representative_point.x, representative_point.y)
+    except ProjError, ShapelyError, TypeError, ValueError:
+        return None
+    if not isfinite(x) or not isfinite(y):
+        return None
+    return {"type": "Point", "coordinates": (x, y)}
+
+
+def _diagnostic_transformer(
+    layer_snapshot: _LayerSnapshot,
+    expected_crs: str,
+) -> Transformer | None:
+    geometry_column = layer_snapshot.geometry
+    if geometry_column is None or geometry_column.crs is None:
+        return None
+    try:
+        return Transformer.from_crs(
+            CRS.from_user_input(geometry_column.crs),
+            CRS.from_user_input(expected_crs),
+            always_xy=True,
+        )
+    except CRSError, ProjError:
+        return None
 
 
 def _append_finding_draft(
