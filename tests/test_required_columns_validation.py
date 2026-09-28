@@ -141,6 +141,38 @@ def test_non_blocking_required_columns_pass_with_a_finding_and_allow_extra_field
     assert tuple(outcome.finding_count for outcome in result.rule_outcomes) == (1, 0)
 
 
+def test_required_columns_complete_without_findings_when_all_exact_fields_exist(
+    tmp_path: Path,
+) -> None:
+    package_bytes = _geopackage_bytes(
+        tmp_path / "source.gpkg",
+        "lines",
+        "line_id",
+        "unlisted_extra",
+    )
+    contract_bytes = _contract_bytes(
+        """\
+  - rule_id: line_columns_required
+    type: required_columns
+    severity: error
+    suggested_action: Add the missing line column.
+    config: {layer: lines, columns: [line_id]}
+  - rule_id: lines_required
+    type: required_layers
+    severity: error
+    suggested_action: Add the lines layer.
+    config: {layers: [lines]}
+"""
+    )
+
+    result = _validate(package_bytes, contract_bytes)
+
+    assert result.verdict is Verdict.PASS
+    assert result.findings == ()
+    assert result.rule_outcomes[0].status is RuleOutcomeStatus.COMPLETED
+    assert result.rule_outcomes[0].finding_count == 0
+
+
 def test_required_columns_is_not_evaluated_when_its_provider_layer_is_unavailable(
     tmp_path: Path,
 ) -> None:
@@ -242,3 +274,71 @@ def test_cli_reports_missing_required_columns_as_a_completed_fail(tmp_path: Path
             "target": {"field": "line_id", "kind": "field", "layer": "lines"},
         }
     ]
+
+
+def test_cli_passes_when_all_required_columns_exist(tmp_path: Path) -> None:
+    delivery_path = tmp_path / "source.gpkg"
+    contract_path = tmp_path / "contract.yml"
+    _geopackage_bytes(delivery_path, "lines", "line_id", "unlisted_extra")
+    contract_path.write_bytes(
+        _contract_bytes(
+            """\
+  - rule_id: line_columns_required
+    type: required_columns
+    severity: error
+    suggested_action: Add line_id.
+    config: {layer: lines, columns: [line_id]}
+  - rule_id: lines_required
+    type: required_layers
+    severity: error
+    suggested_action: Add lines.
+    config: {layers: [lines]}
+"""
+        )
+    )
+
+    cli_result = CliRunner().invoke(
+        cli,
+        ["validate", str(delivery_path), "--contract", str(contract_path)],
+    )
+
+    document = json.loads(cli_result.stdout_bytes)
+    assert cli_result.exit_code == 0
+    assert document["verdict"] == "pass"
+    assert document["findings"] == []
+    assert document["rule_outcomes"][0]["status"] == "completed"
+
+
+def test_cli_marks_required_columns_not_evaluated_for_an_unavailable_layer(
+    tmp_path: Path,
+) -> None:
+    delivery_path = tmp_path / "source.gpkg"
+    contract_path = tmp_path / "contract.yml"
+    _geopackage_bytes(delivery_path, "points", "point_id")
+    contract_path.write_bytes(
+        _contract_bytes(
+            """\
+  - rule_id: line_columns_required
+    type: required_columns
+    severity: error
+    suggested_action: Add line_id.
+    config: {layer: lines, columns: [line_id]}
+  - rule_id: lines_required
+    type: required_layers
+    severity: error
+    suggested_action: Add lines.
+    config: {layers: [lines]}
+"""
+        )
+    )
+
+    cli_result = CliRunner().invoke(
+        cli,
+        ["validate", str(delivery_path), "--contract", str(contract_path)],
+    )
+
+    document = json.loads(cli_result.stdout_bytes)
+    assert cli_result.exit_code == 1
+    assert document["findings"][0]["rule_id"] == "lines_required"
+    assert document["rule_outcomes"][0]["status"] == "not_evaluated"
+    assert document["rule_outcomes"][0]["root_blocking_finding_ids"] == ["F000001"]

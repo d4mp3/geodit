@@ -37,8 +37,10 @@ class _FindingDraft:
     rule_id: str
     severity: Severity
     suggested_action: str
-    layer: str
-    field: str | None = None
+    sort_key: tuple[bytes, ...]
+    message: str
+    target: dict[str, str]
+    details: dict[str, str]
 
 
 @dataclass(frozen=True)
@@ -114,50 +116,55 @@ def evaluate_rule_plan(
         if isinstance(rule, _RequiredLayersRule):
             for layer in rule.layers:
                 fact = _Fact(_FactKind.LAYER_PRESENT, (layer,))
-                if layer in available_layers:
-                    context.record(fact, _FactAvailability())
-                    continue
                 reference = f"{planned_rule.declaration_index}:layer:{layer}"
-                context.record(fact, _FactAvailability(root_references=(reference,)))
-                if len(finding_drafts) >= resource_budget.max_findings:
-                    raise TechnicalFailure(
-                        "validation_work_limit_exceeded",
-                        "Validation exceeds the configured Finding limit.",
-                    )
-                finding_drafts.append(
+                if _record_required_fact(
+                    context,
+                    fact,
+                    is_available=layer in available_layers,
+                    missing_reference=reference,
+                ):
+                    continue
+                _append_finding_draft(
+                    finding_drafts,
                     _FindingDraft(
                         declaration_index=planned_rule.declaration_index,
                         reference=reference,
                         rule_id=rule.rule_id,
                         severity=rule.severity,
                         suggested_action=rule.suggested_action,
-                        layer=layer,
-                    )
+                        sort_key=(layer.encode("utf-8"),),
+                        message=f"Required layer '{layer}' is missing.",
+                        target={"kind": "layer", "layer": layer},
+                        details={"layer": layer},
+                    ),
+                    max_findings=resource_budget.max_findings,
                 )
         elif isinstance(rule, _RequiredColumnsRule):
             available_fields = {field.name for field in available_layers[rule.layer].fields}
             for column in rule.columns:
                 fact = _Fact(_FactKind.FIELD_PRESENT, (rule.layer, column))
-                if column in available_fields:
-                    context.record(fact, _FactAvailability())
-                    continue
                 reference = f"{planned_rule.declaration_index}:field:{column}"
-                context.record(fact, _FactAvailability(root_references=(reference,)))
-                if len(finding_drafts) >= resource_budget.max_findings:
-                    raise TechnicalFailure(
-                        "validation_work_limit_exceeded",
-                        "Validation exceeds the configured Finding limit.",
-                    )
-                finding_drafts.append(
+                if _record_required_fact(
+                    context,
+                    fact,
+                    is_available=column in available_fields,
+                    missing_reference=reference,
+                ):
+                    continue
+                _append_finding_draft(
+                    finding_drafts,
                     _FindingDraft(
                         declaration_index=planned_rule.declaration_index,
                         reference=reference,
                         rule_id=rule.rule_id,
                         severity=rule.severity,
                         suggested_action=rule.suggested_action,
-                        layer=rule.layer,
-                        field=column,
-                    )
+                        sort_key=(rule.layer.encode("utf-8"), column.encode("utf-8")),
+                        message=f"Required column '{column}' is missing from layer '{rule.layer}'.",
+                        target={"kind": "field", "layer": rule.layer, "field": column},
+                        details={"layer": rule.layer, "field": column},
+                    ),
+                    max_findings=resource_budget.max_findings,
                 )
         else:
             raise TechnicalFailure(
@@ -169,8 +176,7 @@ def evaluate_rule_plan(
     finding_drafts.sort(
         key=lambda draft: (
             draft.declaration_index,
-            draft.layer.encode("utf-8"),
-            draft.field.encode("utf-8") if draft.field is not None else b"",
+            draft.sort_key,
         )
     )
     finding_ids = {
@@ -232,25 +238,43 @@ def evaluate_rule_plan(
 
 
 def _finalize_finding(draft: _FindingDraft, finding_id: str) -> Finding:
-    if draft.field is None:
-        return Finding(
-            finding_id=finding_id,
-            rule_id=draft.rule_id,
-            severity=draft.severity,
-            message=f"Required layer '{draft.layer}' is missing.",
-            suggested_action=draft.suggested_action,
-            target={"kind": "layer", "layer": draft.layer},
-            details={"layer": draft.layer},
-        )
     return Finding(
         finding_id=finding_id,
         rule_id=draft.rule_id,
         severity=draft.severity,
-        message=f"Required column '{draft.field}' is missing from layer '{draft.layer}'.",
+        message=draft.message,
         suggested_action=draft.suggested_action,
-        target={"kind": "field", "layer": draft.layer, "field": draft.field},
-        details={"layer": draft.layer, "field": draft.field},
+        target=draft.target,
+        details=draft.details,
     )
+
+
+def _record_required_fact(
+    context: _ExecutionContext,
+    fact: _Fact,
+    *,
+    is_available: bool,
+    missing_reference: str,
+) -> bool:
+    context.record(
+        fact,
+        _FactAvailability(root_references=() if is_available else (missing_reference,)),
+    )
+    return is_available
+
+
+def _append_finding_draft(
+    finding_drafts: list[_FindingDraft],
+    draft: _FindingDraft,
+    *,
+    max_findings: int,
+) -> None:
+    if len(finding_drafts) >= max_findings:
+        raise TechnicalFailure(
+            "validation_work_limit_exceeded",
+            "Validation exceeds the configured Finding limit.",
+        )
+    finding_drafts.append(draft)
 
 
 def _finalize_outcome(
