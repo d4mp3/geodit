@@ -15,8 +15,9 @@ compatibility fingerprint.
 
 The `.json` files contain no BOM, insignificant whitespace, or trailing newline.
 The test checks each case through the public core API and the real CLI. Runs
-with the certified fingerprint must match every byte of the goldens. Other
-fingerprints still check core/CLI agreement and the case semantics.
+with the certified Python, native stack, platform, and engine release must
+match the reviewed fingerprint and every byte of the goldens. Other stacks
+still check core/CLI agreement and the case semantics.
 
 When an intentional output-affecting change updates the engine build identity,
 review the changed result structure and values against the issue decisions,

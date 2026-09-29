@@ -74,11 +74,20 @@ def test_canonical_json_goldens_through_public_core_and_real_cli(
     assert canonical_bytes == serialize_validation_result_json(result)
     assert not canonical_bytes.endswith(b"\n")
 
+    actual_manifest = result.provenance.compatibility_manifest
+    certified_manifest = manifest["certified_manifest"]
     if (
-        result.provenance.compatibility_fingerprint
-        == manifest["certified_compatibility_fingerprint"]
+        all(
+            actual_manifest[section] == certified_manifest[section]
+            for section in ("python", "native_stack", "platform")
+        )
+        and result.provenance.engine_version == certified_manifest["engine"]["version"]
     ):
+        assert (
+            result.provenance.compatibility_fingerprint
+            == manifest["certified_compatibility_fingerprint"]
+        )
         assert platform.system() == "Linux" and platform.machine() == "x86_64"
-        assert result.provenance.compatibility_manifest == manifest["certified_manifest"]
+        assert actual_manifest == certified_manifest
         assert f"sha256:{sha256(canonical_bytes).hexdigest()}" == case_metadata["result_sha256"]
         assert canonical_bytes == (CORPUS / f"{case}.json").read_bytes()
