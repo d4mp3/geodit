@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import stat
 import struct
 import tempfile
 from collections.abc import Mapping
@@ -75,10 +76,7 @@ def write_findings_geopackage(
         raise _failure("invalid_validation_result", "A completed Validation Result is required.")
     if not isinstance(destination, Path) or not isinstance(replace, bool):
         raise _failure("invalid_artifact_request", "The GeoPackage destination is invalid.")
-    if not destination.parent.is_dir() or destination.is_dir() or destination.is_symlink():
-        raise _failure("invalid_artifact_destination", "The GeoPackage destination is unsafe.")
-    if destination.exists() and not replace:
-        raise _failure("artifact_exists", "The GeoPackage destination already exists.")
+    _check_destination(destination, replace=replace)
 
     try:
         crs_text = result.provenance.details["geometry_crs"]
@@ -118,6 +116,7 @@ def write_findings_geopackage(
                 len(result.findings),
             ):
                 raise ValueError("GeoPackage Finding count mismatch")
+        _check_destination(destination, replace=replace)
         if replace:
             os.replace(staged_path, destination)
         else:
@@ -131,6 +130,24 @@ def write_findings_geopackage(
         if staged_path is not None:
             with suppress(OSError):
                 staged_path.unlink(missing_ok=True)
+
+
+def _check_destination(destination: Path, *, replace: bool) -> None:
+    try:
+        if not destination.parent.is_dir():
+            raise _failure("invalid_artifact_destination", "The GeoPackage destination is unsafe.")
+        try:
+            target = destination.lstat()
+        except FileNotFoundError:
+            return
+        if not stat.S_ISREG(target.st_mode):
+            raise _failure("invalid_artifact_destination", "The GeoPackage destination is unsafe.")
+        if not replace:
+            raise _failure("artifact_exists", "The GeoPackage destination already exists.")
+    except OSError as error:
+        raise _failure(
+            "invalid_artifact_destination", "The GeoPackage destination is unsafe."
+        ) from error
 
 
 def _insert_metadata(

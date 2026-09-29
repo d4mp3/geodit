@@ -208,7 +208,7 @@ def test_unsupported_delivery_package_content_is_rejected(
             execution_control=ExecutionControl(max_elapsed_seconds=1.0),
         )
 
-    assert error.value.code == "unsupported_delivery_package"
+    assert error.value.code == "unsupported_package_format"
 
 
 def test_malformed_geopackage_content_is_rejected_atomically(
@@ -243,4 +243,4 @@ def test_plain_sqlite_content_is_not_detected_as_geopackage(
             execution_control=ExecutionControl(max_elapsed_seconds=1.0),
         )
 
-    assert error.value.code == "unsupported_delivery_package"
+    assert error.value.code == "unsupported_package_format"

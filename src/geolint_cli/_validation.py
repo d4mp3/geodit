@@ -12,7 +12,6 @@ from geolint_core import (
     ResourceBudget,
     TechnicalFailure,
     ValidationResult,
-    serialize_validation_result_json,
     validate_delivery_package,
 )
 from geolint_core._contracts import load_validation_contract
@@ -34,7 +33,7 @@ def run_local_validation(
     resource_budget: ResourceBudget,
     execution_control: ExecutionControl,
     cancellation_token: CancellationToken | None = None,
-) -> tuple[ValidationResult, bytes]:
+) -> ValidationResult:
     try:
         contract_bytes = contract_path.read_bytes()
     except OSError as error:
@@ -64,4 +63,4 @@ def run_local_validation(
         resource_budget=resource_budget,
         execution_control=replace(execution_control, cancellation_token=cancellation_token),
     )
-    return result, serialize_validation_result_json(result)
+    return result

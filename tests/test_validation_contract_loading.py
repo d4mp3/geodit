@@ -76,7 +76,7 @@ def test_valid_schema_v1_contract_loads_before_delivery_package_ingestion() -> N
             execution_control=_control(),
         )
 
-    assert error.value.code == "unsupported_delivery_package"
+    assert error.value.code == "unsupported_package_format"
 
 
 def test_contract_failure_takes_precedence_over_invalid_delivery_content() -> None:

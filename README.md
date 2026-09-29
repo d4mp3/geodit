@@ -53,12 +53,22 @@ cat delivery.gpkg | uv run geolint validate - -c contract.yml
 # Request a GIS-readable Findings artifact, including for a clean PASS
 uv run geolint validate <path_to_geopackage> --contract <path_to_yaml> \
   --findings findings.gpkg
+
+# Publish canonical JSON to a file and the optional Findings GeoPackage
+uv run geolint validate <path_to_geopackage> --contract <path_to_yaml> \
+  --json result.json --findings findings.gpkg
 ```
 
-`--findings` is optional. Existing destinations are protected unless `--replace` is supplied.
+`--json -` is the default. `--json PATH` leaves stdout empty. Both output files
+are staged beside their destinations and published atomically. Their parent
+directories must exist, and the destinations must be distinct regular-file
+targets that do not alias an input. Existing files are protected unless
+`--replace` is supplied. Canonical JSON is published before `findings.gpkg`;
+a later GeoPackage failure leaves the published JSON available.
+`--findings` is optional.
 The GeoPackage contains a one-row result/provenance table and a Point-or-null
 Findings table in the contract's expected CRS. Its result hash identifies the
-canonical JSON emitted on standard output. Artifact generation happens after
+canonical JSON written to the selected destination. Artifact generation happens after
 validation and cannot change the completed Verdict. A writer failure exits with
 code `5` and reports the completed Verdict on standard error.
 
@@ -67,7 +77,8 @@ code `5` and reports the completed Verdict on standard error.
 * `1` - **FAIL**: The completed Validation Result has at least one blocking Finding.
 * `2` - **Technical Failure**: The Delivery Package could not be read or validation could not complete.
 * `3` - **Contract Validation Failure**: The Validation Contract could not be read or is invalid.
-* `5` - **Artifact Failure**: The requested Findings GeoPackage could not be published.
+* `4` - **Unsupported Format**: The Delivery Package content is not a supported format.
+* `5` - **Artifact Failure**: Canonical JSON or the requested Findings GeoPackage could not be published.
 * `64` - **Usage Error**: Command-line arguments are missing or invalid.
 * `130` - **Cancellation**: An interrupt was observed before validation completed.
 

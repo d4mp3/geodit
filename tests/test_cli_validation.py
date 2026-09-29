@@ -239,7 +239,7 @@ def test_empty_delivery_package_uses_technical_exit_category(tmp_path: Path) -> 
     assert result.stderr_bytes == b"Delivery Package is empty.\n"
 
 
-def test_core_technical_failure_produces_no_validation_result(tmp_path: Path) -> None:
+def test_unsupported_package_format_produces_no_validation_result(tmp_path: Path) -> None:
     delivery_path = tmp_path / "delivery.bin"
     contract_path = tmp_path / "contract.yml"
     delivery_path.write_bytes(b"unsupported package content")
@@ -250,7 +250,7 @@ def test_core_technical_failure_produces_no_validation_result(tmp_path: Path) ->
         ["validate", str(delivery_path), "-c", str(contract_path)],
     )
 
-    assert result.exit_code == 2
+    assert result.exit_code == 4
     assert result.stdout_bytes == b""
     assert result.stderr_bytes == b"Delivery Package content is not a supported format.\n"
 

@@ -35,9 +35,10 @@ belongs in `CONTEXT.md`; architectural decisions belong in `docs/adr/`.
 - Preserve the documented exit codes:
   - `0` for PASS,
   - `1` for validation FAIL,
-  - `2` for current technical errors, including unsupported package content,
+  - `2` for technical errors other than unsupported package content,
   - `3` for Validation Contract access or validation failures,
-  - `5` for Findings GeoPackage artifact failures,
+  - `4` for unsupported package content,
+  - `5` for JSON or Findings GeoPackage artifact failures,
   - `64` for usage and Execution Profile configuration errors,
   - `130` for cooperative cancellation.
 

@@ -198,7 +198,7 @@ def ingest_delivery_package(
     if source.startswith(_ZIP_SIGNATURES):
         return _ingest_shapefile_zip(source, budget, guard)
     raise TechnicalFailure(
-        "unsupported_delivery_package",
+        "unsupported_package_format",
         "Delivery Package content is not a supported format.",
     )
 
@@ -216,7 +216,7 @@ def _ingest_geopackage(
         )
     if source[_SQLITE_APPLICATION_ID_OFFSET:application_id_end] not in _GEOPACKAGE_APPLICATION_IDS:
         raise TechnicalFailure(
-            "unsupported_delivery_package",
+            "unsupported_package_format",
             "Delivery Package content is not a supported format.",
         )
 

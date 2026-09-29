@@ -7,6 +7,7 @@ from typing import Any
 
 import click
 
+from geolint_cli._artifacts import preflight_outputs, publish_json
 from geolint_cli._execution_profile import ExecutionProfileError, effective_execution_profile
 from geolint_cli._validation import (
     ContractAccessFailure,
@@ -18,6 +19,7 @@ from geolint_core import (
     ContractValidationError,
     TechnicalFailure,
     Verdict,
+    serialize_validation_result_json,
     write_findings_geopackage,
 )
 
@@ -71,12 +73,20 @@ def click_cli() -> None:
     help="Path to the Validation Contract YAML.",
 )
 @click.option(
+    "--json",
+    "json_path",
+    type=click.Path(path_type=Path),
+    default=Path("-"),
+    show_default=True,
+    help="Write canonical JSON to this path, or '-' for stdout.",
+)
+@click.option(
     "--findings",
     "findings_path",
     type=click.Path(path_type=Path),
     help="Write the Findings GeoPackage to this path.",
 )
-@click.option("--replace", is_flag=True, help="Replace an existing Findings GeoPackage.")
+@click.option("--replace", is_flag=True, help="Replace existing regular output files.")
 @click.option(
     "--execution-profile",
     type=click.Path(path_type=Path),
@@ -87,6 +97,7 @@ def click_cli() -> None:
 def click_validate(
     delivery_package: Path,
     contract_path: Path,
+    json_path: Path,
     findings_path: Path | None,
     replace: bool,
     execution_profile: Path | None,
@@ -100,6 +111,7 @@ def click_validate(
     _invoke_validation(
         delivery_package,
         contract_path,
+        json_path,
         findings_path,
         replace,
         execution_profile,
@@ -115,6 +127,7 @@ click_cli.add_command(click_validate, "v")
 def _invoke_validation(
     delivery_package: Path,
     contract_path: Path,
+    json_path: Path,
     findings_path: Path | None,
     replace: bool,
     execution_profile: Path | None,
@@ -136,30 +149,20 @@ def _invoke_validation(
         except ExecutionProfileError as error:
             click.echo(str(error), err=True)
             raise click.exceptions.Exit(64) from error
-        if findings_path is not None and (
-            findings_path.is_dir()
-            or findings_path.is_symlink()
-            or findings_path.resolve()
-            in {
-                path.resolve()
-                for path in (delivery_package, contract_path, execution_profile)
-                if path is not None
-            }
-            or (
-                findings_path.exists()
-                and any(
-                    input_path.exists() and findings_path.samefile(input_path)
-                    for input_path in (delivery_package, contract_path, execution_profile)
-                    if input_path is not None
-                )
-            )
-            or (findings_path.exists() and not replace)
-            or not findings_path.parent.is_dir()
-        ):
-            click.echo("The Findings GeoPackage destination is unsafe or already exists.", err=True)
-            raise click.exceptions.Exit(5)
         try:
-            result, canonical_json = run_local_validation(
+            preflight_outputs(
+                json_path,
+                findings_path,
+                replace=replace,
+                delivery_package=delivery_package,
+                contract_path=contract_path,
+                execution_profile=execution_profile,
+            )
+        except ArtifactGenerationError as error:
+            click.echo(error.message, err=True)
+            raise click.exceptions.Exit(5) from error
+        try:
+            result = run_local_validation(
                 delivery_package,
                 contract_path,
                 resource_budget=resource_budget,
@@ -177,12 +180,53 @@ def _invoke_validation(
             raise click.exceptions.Exit(3) from error
         except TechnicalFailure as error:
             click.echo(error.message, err=True)
-            raise click.exceptions.Exit(
-                130 if error.code == "validation_cancelled" else 2
-            ) from error
-        click.get_binary_stream("stdout").write(canonical_json)
+            if error.code == "validation_cancelled":
+                exit_code = 130
+            elif error.code == "unsupported_package_format":
+                exit_code = 4
+            else:
+                exit_code = 2
+            raise click.exceptions.Exit(exit_code) from error
+        try:
+            canonical_json = serialize_validation_result_json(result)
+            if json_path == Path("-"):
+                stdout = click.get_binary_stream("stdout")
+                stdout.write(canonical_json)
+                stdout.flush()
+            else:
+                preflight_outputs(
+                    json_path,
+                    findings_path,
+                    replace=replace,
+                    delivery_package=delivery_package,
+                    contract_path=contract_path,
+                    execution_profile=execution_profile,
+                )
+                publish_json(canonical_json, json_path, replace=replace)
+        except OSError as error:
+            click.echo(
+                f"The canonical JSON could not be published. "
+                f"Completed Verdict: {result.verdict.value.upper()}.",
+                err=True,
+            )
+            raise click.exceptions.Exit(5) from error
+        except ArtifactGenerationError as error:
+            click.echo(
+                f"{error.message} Completed Verdict: {result.verdict.value.upper()}.",
+                err=True,
+            )
+            raise click.exceptions.Exit(5) from error
         if findings_path is not None:
             try:
+                preflight_outputs(
+                    json_path,
+                    findings_path,
+                    replace=replace,
+                    delivery_package=delivery_package,
+                    contract_path=contract_path,
+                    execution_profile=execution_profile,
+                    json_committed=json_path != Path("-"),
+                )
                 write_findings_geopackage(result, findings_path, replace=replace)
             except ArtifactGenerationError as error:
                 click.echo(

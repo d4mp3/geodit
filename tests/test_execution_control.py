@@ -184,6 +184,9 @@ def test_cli_interrupt_after_completion_preserves_json(
                 signal.raise_signal(signal.SIGINT)
                 return stream.write(content)
 
+            def flush(self) -> None:
+                stream.flush()
+
         return cast(BinaryIO, _LateInterruptStream())
 
     monkeypatch.setattr(click, "get_binary_stream", get_stream)
