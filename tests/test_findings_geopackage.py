@@ -10,12 +10,12 @@ import numpy as np
 import pyogrio
 import pyogrio.raw
 import pytest
+from click.testing import CliRunner
 from pyproj import CRS
 from shapely import to_wkb
 from shapely.geometry import Point
-from typer.testing import CliRunner
 
-from geolint_cli.main import cli
+from geolint_cli.main import click_cli as cli
 from geolint_core import (
     ArtifactGenerationError,
     ExecutionControl,

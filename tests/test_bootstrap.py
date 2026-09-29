@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import pytest
-from typer.testing import CliRunner
+from click.testing import CliRunner
 
 import geolint_core
-from geolint_cli.main import cli
+from geolint_cli.main import click_cli as cli
 
 
 def test_core_package_exposes_version() -> None:
@@ -17,6 +17,8 @@ def test_cli_help_lists_validate_command_and_short_alias() -> None:
     assert result.exit_code == 0
     assert "validate" in result.output
     assert "v" in result.output
+    assert "--install-completion" not in result.output
+    assert "--show-completion" not in result.output
 
 
 def test_cli_validate_help_uses_subcommand_contract() -> None:
@@ -50,6 +52,7 @@ def test_cli_aliases_have_the_same_validation_help(command: str) -> None:
 @pytest.mark.parametrize(
     "args",
     [
+        ["unknown"],
         ["--unknown"],
         ["validate", "--unknown"],
         ["validate"],

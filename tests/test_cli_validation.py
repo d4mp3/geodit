@@ -6,10 +6,10 @@ from pathlib import Path
 
 import numpy as np
 import pyogrio.raw
-from typer.testing import CliRunner
+from click.testing import CliRunner
 
 import geolint_core
-from geolint_cli.main import cli
+from geolint_cli.main import click_cli as cli
 
 
 def _write_geopackage(path: Path, *layer_names: str) -> None:
