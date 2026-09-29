@@ -291,6 +291,24 @@ def evaluate_rule_plan(
                 expected_crs=contract.expected_crs,
                 max_findings=resource_budget.max_findings,
             )
+        elif isinstance(rule, _LayerRule) and rule.rule_type == "geometry_not_empty":
+            _evaluate_geometry_not_empty(
+                context,
+                finding_drafts,
+                planned_rule,
+                rule,
+                available_layers[rule.layer],
+                max_findings=resource_budget.max_findings,
+            )
+        elif isinstance(rule, _LayerRule) and rule.rule_type == "geometry_valid":
+            _evaluate_geometry_valid(
+                context,
+                finding_drafts,
+                planned_rule,
+                rule,
+                available_layers[rule.layer],
+                max_findings=resource_budget.max_findings,
+            )
         else:
             raise TechnicalFailure(
                 "validation_engine_unimplemented",
@@ -495,6 +513,121 @@ def _crs_identifier(crs: CRS) -> str:
         return f"{authority[0]}:{authority[1]}"
     fingerprint = sha256(crs.to_wkt().encode("utf-8")).hexdigest()
     return f"custom:sha256:{fingerprint}"
+
+
+def _evaluate_geometry_not_empty(
+    context: _ExecutionContext,
+    finding_drafts: list[_FindingDraft],
+    planned_rule: _PlannedRule,
+    rule: _LayerRule,
+    layer_snapshot: _LayerSnapshot,
+    *,
+    max_findings: int,
+) -> None:
+    fact = _Fact(_FactKind.GEOMETRY_USABLE, (rule.layer,))
+    geometry = layer_snapshot.geometry
+    if geometry is None:
+        reference = f"{planned_rule.declaration_index}:geometry_column:{rule.layer}"
+        context.record(fact, _FactAvailability(root_references=(reference,)))
+        _append_finding_draft(
+            finding_drafts,
+            _FindingDraft(
+                declaration_index=planned_rule.declaration_index,
+                reference=reference,
+                rule_id=rule.rule_id,
+                severity=rule.severity,
+                suggested_action=rule.suggested_action,
+                sort_key=(rule.layer.encode("utf-8"),),
+                message=f"Layer '{rule.layer}' has no geometry column.",
+                target={"kind": "layer", "layer": rule.layer},
+                details={"layer": rule.layer, "reason": "missing_geometry_column"},
+            ),
+            max_findings=max_findings,
+        )
+        return
+
+    excluded: list[int] = []
+    for feature_index, state in enumerate(geometry.states):
+        if state.is_null:
+            reason = "null"
+        elif state.is_empty:
+            reason = "empty"
+        else:
+            continue
+        excluded.append(feature_index)
+        _append_finding_draft(
+            finding_drafts,
+            _FindingDraft(
+                declaration_index=planned_rule.declaration_index,
+                reference=f"{planned_rule.declaration_index}:feature:{feature_index}",
+                rule_id=rule.rule_id,
+                severity=rule.severity,
+                suggested_action=rule.suggested_action,
+                sort_key=(rule.layer.encode("utf-8"), feature_index.to_bytes(8, "big")),
+                message=(f"Feature {feature_index} in layer '{rule.layer}' has {reason} geometry."),
+                target={
+                    "kind": "feature",
+                    "layer": rule.layer,
+                    "feature_ref": {"index": feature_index},
+                },
+                details={"layer": rule.layer, "reason": reason},
+            ),
+            max_findings=max_findings,
+        )
+    context.record(fact, _FactAvailability(excluded_feature_indexes=tuple(excluded)))
+
+
+def _evaluate_geometry_valid(
+    context: _ExecutionContext,
+    finding_drafts: list[_FindingDraft],
+    planned_rule: _PlannedRule,
+    rule: _LayerRule,
+    layer_snapshot: _LayerSnapshot,
+    *,
+    max_findings: int,
+) -> None:
+    geometry = layer_snapshot.geometry
+    if geometry is None:
+        raise AssertionError("geometry_valid requires the geometry-usable fact")
+    excluded: list[int] = []
+    for feature_index in context.eligible_feature_indexes(
+        planned_rule.requires,
+        layer=rule.layer,
+        feature_count=layer_snapshot.feature_count,
+    ):
+        state = geometry.states[feature_index]
+        if state.is_valid is not False:
+            continue
+        excluded.append(feature_index)
+        _append_finding_draft(
+            finding_drafts,
+            _FindingDraft(
+                declaration_index=planned_rule.declaration_index,
+                reference=f"{planned_rule.declaration_index}:feature:{feature_index}",
+                rule_id=rule.rule_id,
+                severity=rule.severity,
+                suggested_action=rule.suggested_action,
+                sort_key=(rule.layer.encode("utf-8"), feature_index.to_bytes(8, "big")),
+                message=f"Feature {feature_index} in layer '{rule.layer}' has invalid geometry.",
+                target={
+                    "kind": "feature",
+                    "layer": rule.layer,
+                    "feature_ref": {"index": feature_index},
+                },
+                details={
+                    "layer": rule.layer,
+                    "reason": "invalid",
+                    "geometry_type": state.geometry_type,
+                    "has_z": state.has_z,
+                    "has_m": state.has_m,
+                },
+            ),
+            max_findings=max_findings,
+        )
+    context.record(
+        _Fact(_FactKind.GEOMETRY_VALID, (rule.layer,)),
+        _FactAvailability(excluded_feature_indexes=tuple(excluded)),
+    )
 
 
 def _evaluate_unique_values(
