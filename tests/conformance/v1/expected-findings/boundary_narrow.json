@@ -1,45 +1,524 @@
 {
-  "result_sha256": "sha256:a37e317d8bfa00e11ce4c0d5f7ce1baa4ec981de952ff20ab8aaea556faacce8",
+  "application_id": 1196437808,
+  "user_version": 10300,
+  "integrity": "ok",
+  "foreign_key_errors": [],
+  "table_names": [
+    "findings",
+    "gpkg_contents",
+    "gpkg_geometry_columns",
+    "gpkg_spatial_ref_sys",
+    "validation_result"
+  ],
+  "columns": {
+    "findings": [
+      [
+        "fid",
+        "INTEGER",
+        0,
+        null,
+        1
+      ],
+      [
+        "finding_id",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "rule_id",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "severity",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "message",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "suggested_action",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "target_kind",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "layer_name",
+        "TEXT",
+        0,
+        null,
+        0
+      ],
+      [
+        "field_name",
+        "TEXT",
+        0,
+        null,
+        0
+      ],
+      [
+        "feature_index",
+        "INTEGER",
+        0,
+        null,
+        0
+      ],
+      [
+        "target_json",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "details_json",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "geom",
+        "POINT",
+        0,
+        null,
+        0
+      ]
+    ],
+    "gpkg_contents": [
+      [
+        "table_name",
+        "TEXT",
+        1,
+        null,
+        1
+      ],
+      [
+        "data_type",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "identifier",
+        "TEXT",
+        0,
+        null,
+        0
+      ],
+      [
+        "description",
+        "TEXT",
+        0,
+        "''",
+        0
+      ],
+      [
+        "last_change",
+        "DATETIME",
+        1,
+        "strftime('%Y-%m-%dT%H:%M:%fZ','now')",
+        0
+      ],
+      [
+        "min_x",
+        "DOUBLE",
+        0,
+        null,
+        0
+      ],
+      [
+        "min_y",
+        "DOUBLE",
+        0,
+        null,
+        0
+      ],
+      [
+        "max_x",
+        "DOUBLE",
+        0,
+        null,
+        0
+      ],
+      [
+        "max_y",
+        "DOUBLE",
+        0,
+        null,
+        0
+      ],
+      [
+        "srs_id",
+        "INTEGER",
+        0,
+        null,
+        0
+      ]
+    ],
+    "gpkg_geometry_columns": [
+      [
+        "table_name",
+        "TEXT",
+        1,
+        null,
+        1
+      ],
+      [
+        "column_name",
+        "TEXT",
+        1,
+        null,
+        2
+      ],
+      [
+        "geometry_type_name",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "srs_id",
+        "INTEGER",
+        1,
+        null,
+        0
+      ],
+      [
+        "z",
+        "TINYINT",
+        1,
+        null,
+        0
+      ],
+      [
+        "m",
+        "TINYINT",
+        1,
+        null,
+        0
+      ]
+    ],
+    "gpkg_spatial_ref_sys": [
+      [
+        "srs_name",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "srs_id",
+        "INTEGER",
+        1,
+        null,
+        1
+      ],
+      [
+        "organization",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "organization_coordsys_id",
+        "INTEGER",
+        1,
+        null,
+        0
+      ],
+      [
+        "definition",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "description",
+        "TEXT",
+        0,
+        null,
+        0
+      ]
+    ],
+    "validation_result": [
+      [
+        "id",
+        "INTEGER",
+        0,
+        null,
+        1
+      ],
+      [
+        "artifact_schema_version",
+        "INTEGER",
+        1,
+        null,
+        0
+      ],
+      [
+        "result_schema_version",
+        "INTEGER",
+        1,
+        null,
+        0
+      ],
+      [
+        "verdict",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "result_sha256",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "delivery_package_sha256",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "validation_contract_sha256",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "validation_contract_id",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "validation_contract_version",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "compatibility_fingerprint",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "provenance_json",
+        "TEXT",
+        1,
+        null,
+        0
+      ]
+    ]
+  },
+  "constraints": {
+    "findings": {
+      "checks": [
+        "severity IN('info','warning','error','critical')",
+        "target_kind IN('package','layer','field','feature')"
+      ],
+      "foreign_keys": [],
+      "unique_columns": [
+        [
+          "finding_id"
+        ]
+      ]
+    },
+    "gpkg_contents": {
+      "checks": [],
+      "foreign_keys": [
+        [
+          "gpkg_spatial_ref_sys",
+          "srs_id",
+          "srs_id",
+          "NO ACTION",
+          "NO ACTION",
+          "NONE"
+        ]
+      ],
+      "unique_columns": [
+        [
+          "identifier"
+        ]
+      ]
+    },
+    "gpkg_geometry_columns": {
+      "checks": [],
+      "foreign_keys": [
+        [
+          "gpkg_contents",
+          "table_name",
+          "table_name",
+          "NO ACTION",
+          "NO ACTION",
+          "NONE"
+        ],
+        [
+          "gpkg_spatial_ref_sys",
+          "srs_id",
+          "srs_id",
+          "NO ACTION",
+          "NO ACTION",
+          "NONE"
+        ]
+      ],
+      "unique_columns": []
+    },
+    "gpkg_spatial_ref_sys": {
+      "checks": [],
+      "foreign_keys": [],
+      "unique_columns": []
+    },
+    "validation_result": {
+      "checks": [
+        "artifact_schema_version=1",
+        "id=1",
+        "verdict IN('pass','fail')"
+      ],
+      "foreign_keys": [],
+      "unique_columns": []
+    }
+  },
+  "contents": [
+    [
+      "findings",
+      "features",
+      "findings",
+      "Validation findings",
+      "2000-01-01T00:00:00.000Z",
+      2180
+    ],
+    [
+      "validation_result",
+      "attributes",
+      "validation_result",
+      "Result provenance",
+      "2000-01-01T00:00:00.000Z",
+      null
+    ]
+  ],
+  "crs": [
+    [
+      -1,
+      "NONE",
+      -1,
+      "undefined"
+    ],
+    [
+      0,
+      "NONE",
+      0,
+      "undefined"
+    ],
+    [
+      2180,
+      "EPSG",
+      2180,
+      "PROJCRS[\"ETRF2000-PL / CS92\",BASEGEOGCRS[\"ETRF2000-PL\",DATUM[\"ETRF2000 Poland\",ELLIPSOID[\"GRS 1980\",6378137,298.257222101,LENGTHUNIT[\"metre\",1]]],PRIMEM[\"Greenwich\",0,ANGLEUNIT[\"degree\",0.0174532925199433]],ID[\"EPSG\",9702]],CONVERSION[\"Poland CS92\",METHOD[\"Transverse Mercator\",ID[\"EPSG\",9807]],PARAMETER[\"Latitude of natural origin\",0,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8801]],PARAMETER[\"Longitude of natural origin\",19,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8802]],PARAMETER[\"Scale factor at natural origin\",0.9993,SCALEUNIT[\"unity\",1],ID[\"EPSG\",8805]],PARAMETER[\"False easting\",500000,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8806]],PARAMETER[\"False northing\",-5300000,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8807]]],CS[Cartesian,2],AXIS[\"northing (x)\",north,ORDER[1],LENGTHUNIT[\"metre\",1]],AXIS[\"easting (y)\",east,ORDER[2],LENGTHUNIT[\"metre\",1]],USAGE[SCOPE[\"Topographic mapping (medium and small scale).\"],AREA[\"Poland - onshore and offshore.\"],BBOX[49,14.14,55.93,24.15]],ID[\"EPSG\",2180]]"
+    ],
+    [
+      4326,
+      "EPSG",
+      4326,
+      "GEOGCRS[\"WGS 84\",ENSEMBLE[\"World Geodetic System 1984 ensemble\",MEMBER[\"World Geodetic System 1984 (Transit)\"],MEMBER[\"World Geodetic System 1984 (G730)\"],MEMBER[\"World Geodetic System 1984 (G873)\"],MEMBER[\"World Geodetic System 1984 (G1150)\"],MEMBER[\"World Geodetic System 1984 (G1674)\"],MEMBER[\"World Geodetic System 1984 (G1762)\"],MEMBER[\"World Geodetic System 1984 (G2139)\"],MEMBER[\"World Geodetic System 1984 (G2296)\"],ELLIPSOID[\"WGS 84\",6378137,298.257223563,LENGTHUNIT[\"metre\",1]],ENSEMBLEACCURACY[2.0]],PRIMEM[\"Greenwich\",0,ANGLEUNIT[\"degree\",0.0174532925199433]],CS[ellipsoidal,2],AXIS[\"geodetic latitude (Lat)\",north,ORDER[1],ANGLEUNIT[\"degree\",0.0174532925199433]],AXIS[\"geodetic longitude (Lon)\",east,ORDER[2],ANGLEUNIT[\"degree\",0.0174532925199433]],USAGE[SCOPE[\"Horizontal component of 3D system.\"],AREA[\"World.\"],BBOX[-90,-180,90,180]],ID[\"EPSG\",4326]]"
+    ]
+  ],
+  "geometry_columns": [
+    [
+      "findings",
+      "geom",
+      "POINT",
+      2180,
+      0,
+      0
+    ]
+  ],
+  "result": [
+    [
+      1,
+      1,
+      1,
+      "fail",
+      "sha256:a37e317d8bfa00e11ce4c0d5f7ce1baa4ec981de952ff20ab8aaea556faacce8",
+      "sha256:cca39e34ce9e72703cd9335f3b22e1f016dadb6d28edf54226913c53d0a4b5de",
+      "sha256:cd41f5738031d9f43c05b150c8e2b949f5ad85f1c493d80dff90f276351e8f92",
+      "geolint-phase01-reference",
+      "1.0.0",
+      "9c4be60427a9f5570faa7f3442da91411c16486e8296e567619888c869199b7b",
+      "{\"compatibility_fingerprint\":\"9c4be60427a9f5570faa7f3442da91411c16486e8296e567619888c869199b7b\",\"compatibility_manifest\":{\"engine\":{\"build_content_sha256\":\"sha256:1f2667738beaf0f8c1209261ed18fb4ba5ab5a53d2816d5b332fdc84a778531d\",\"name\":\"geolint_core\",\"version\":\"0.1.0\"},\"native_stack\":{\"gdal\":\"3.12.4\",\"geos\":\"3.13.1\",\"numpy\":\"2.5.1\",\"proj\":\"9.5.1\",\"pyogrio\":\"0.13.0\",\"pyproj\":\"3.7.2\",\"shapely\":\"2.1.2\"},\"platform\":{\"byte_order\":\"little\",\"machine\":\"x86_64\",\"os_family\":\"Linux\"},\"python\":{\"implementation\":\"CPython\",\"version\":\"3.14.5\"}},\"delivery_package_sha256\":\"sha256:cca39e34ce9e72703cd9335f3b22e1f016dadb6d28edf54226913c53d0a4b5de\",\"details\":{\"delivery_package_format\":\"geopackage\",\"geometry_crs\":\"EPSG:2180\",\"validation_contract_id\":\"geolint-phase01-reference\",\"validation_contract_schema_version\":1,\"validation_contract_version\":\"1.0.0\"},\"engine_build_sha256\":\"sha256:1f2667738beaf0f8c1209261ed18fb4ba5ab5a53d2816d5b332fdc84a778531d\",\"engine_name\":\"geolint_core\",\"engine_version\":\"0.1.0\",\"validation_contract_sha256\":\"sha256:cd41f5738031d9f43c05b150c8e2b949f5ad85f1c493d80dff90f276351e8f92\"}"
+    ]
+  ],
   "rows": [
-    {
-      "finding_id": "F000001",
-      "rule_id": "lines_coordinate_range",
-      "severity": "error",
-      "target": {
-        "feature_ref": {
-          "index": 0
-        },
-        "kind": "feature",
-        "layer": "lines"
-      },
-      "details": {
-        "layer": "lines",
-        "reason": "out_of_range"
-      },
-      "point": [
+    [
+      1,
+      "F000001",
+      "lines_coordinate_range",
+      "error",
+      "Feature 0 in layer 'lines' has coordinates outside the Boundary BBOX.",
+      "Correct line coordinates.",
+      "feature",
+      "lines",
+      null,
+      0,
+      "{\"feature_ref\":{\"index\":0},\"kind\":\"feature\",\"layer\":\"lines\"}",
+      "{\"layer\":\"lines\",\"reason\":\"out_of_range\"}",
+      [
+        2180,
         10.0,
         0.0
       ]
-    },
-    {
-      "finding_id": "F000002",
-      "rule_id": "lines_coordinate_range",
-      "severity": "error",
-      "target": {
-        "feature_ref": {
-          "index": 1
-        },
-        "kind": "feature",
-        "layer": "lines"
-      },
-      "details": {
-        "layer": "lines",
-        "reason": "out_of_range"
-      },
-      "point": [
+    ],
+    [
+      2,
+      "F000002",
+      "lines_coordinate_range",
+      "error",
+      "Feature 1 in layer 'lines' has coordinates outside the Boundary BBOX.",
+      "Correct line coordinates.",
+      "feature",
+      "lines",
+      null,
+      1,
+      "{\"feature_ref\":{\"index\":1},\"kind\":\"feature\",\"layer\":\"lines\"}",
+      "{\"layer\":\"lines\",\"reason\":\"out_of_range\"}",
+      [
+        2180,
         10.0,
         10.0
       ]
-    }
+    ]
   ]
 }

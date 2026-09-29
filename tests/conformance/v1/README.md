@@ -23,8 +23,9 @@ The independent `gpkg_inspector.py` projects SQLite structure, constraints,
 rows, and geometry into logical values. The suite compares those values with
 the committed manifests; it does not hash whole GeoPackage output files.
 
-`cases.json` also names focused tests that carry the larger safeguard,
-resource, spatial, signal, and CLI policy obligations. Those generated or
+`cases.json` also names exact focused pytest cases that carry the larger
+safeguard, resource, spatial, signal, and CLI policy obligations. The full
+quality gate runs them with the normative corpus. Those generated or
 host-sensitive inputs stay outside the small committed normative binaries.
 The package target kind is accepted by the Findings GeoPackage schema; no
 Phase 01 built-in Rule currently emits a package-level Finding. The corpus

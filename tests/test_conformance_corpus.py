@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import platform
+import sys
 from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
@@ -11,6 +13,7 @@ from typing import Any
 import pytest
 import yaml
 from click.testing import CliRunner
+from pyproj import CRS
 
 from geolint_cli.main import click_cli
 from geolint_core import (
@@ -18,6 +21,7 @@ from geolint_core import (
     ExecutionControl,
     ResourceBudget,
     TechnicalFailure,
+    ValidationResult,
     serialize_validation_result_json,
     validate_delivery_package,
     write_findings_geopackage,
@@ -45,30 +49,35 @@ def _hash(data: bytes) -> str:
     return f"sha256:{sha256(data).hexdigest()}"
 
 
-def _artifact_rows(path: Path) -> list[dict[str, object]]:
-    actual = inspect_findings(path)
-    schema = json.loads((ROOT.parent.parent / "corpus" / "gpkg_v1.json").read_text())
-    assert actual["application_id"] == 1196437808
-    assert actual["user_version"] == 10300
-    assert actual["integrity"] == "ok"
-    assert actual["foreign_key_errors"] == []
-    assert actual["table_names"] == schema["table_names"]
-    assert actual["columns"] == {
-        name: [tuple(column) for column in columns] for name, columns in schema["columns"].items()
-    }
-    assert actual["constraints"] == schema["constraints"]
-    assert actual["geometry_columns"] == [("findings", "geom", "POINT", 2180, 0, 0)]
-    return [
-        {
-            "finding_id": row[1],
-            "rule_id": row[2],
-            "severity": row[3],
-            "target": json.loads(row[10]),
-            "details": json.loads(row[11]),
-            "point": list(row[-1][1:]) if row[-1] is not None else None,
-        }
-        for row in actual["rows"]
+def _assert_artifact(path: Path, result: ValidationResult, expected_path: Path) -> None:
+    actual = json.loads(json.dumps(inspect_findings(path)))
+    golden = json.loads(expected_path.read_text())
+    assert actual["application_id"] == golden["application_id"]
+    assert actual["user_version"] == golden["user_version"]
+    assert actual["integrity"] == golden["integrity"] == "ok"
+    assert actual["foreign_key_errors"] == golden["foreign_key_errors"] == []
+    for key in ("table_names", "columns", "constraints", "contents", "geometry_columns", "rows"):
+        assert actual[key] == golden[key]
+
+    row = actual["result"][0]
+    expected_row = golden["result"][0]
+    assert len(actual["result"]) == len(golden["result"]) == 1
+    assert [row[index] for index in (0, 1, 2, 3, 5, 6, 7, 8)] == [
+        expected_row[index] for index in (0, 1, 2, 3, 5, 6, 7, 8)
     ]
+    canonical = serialize_validation_result_json(result)
+    assert row[4] == _hash(canonical)
+    assert row[9] == result.provenance.compatibility_fingerprint
+    assert json.loads(row[10]) == json.loads(canonical)["provenance"]
+
+    for actual_crs, expected_crs in zip(actual["crs"], golden["crs"], strict=True):
+        assert actual_crs[:3] == expected_crs[:3]
+        if actual_crs[1] == "EPSG":
+            assert CRS.from_wkt(actual_crs[3]).equals(CRS.from_epsg(actual_crs[0]))
+        else:
+            assert actual_crs[3] == expected_crs[3]
+    if result.provenance.compatibility_fingerprint == MANIFEST["certified_fingerprint"]:
+        assert actual == golden
 
 
 def test_corpus_manifest_declares_every_built_in_rule_and_pinned_input() -> None:
@@ -81,8 +90,11 @@ def test_corpus_manifest_declares_every_built_in_rule_and_pinned_input() -> None
     assert {f"rule:{name}:pass" for name in RULE_TYPES} <= obligations
     assert {f"rule:{name}:finding" for name in RULE_TYPES} <= obligations
     assert {"format:geopackage", "format:shapefile_zip"} <= obligations
-    for paths in MANIFEST["supplemental_evidence"].values():
-        assert all((ROOT.parent.parent.parent / path).is_file() for path in paths)
+    for node_ids in MANIFEST["supplemental_evidence"].values():
+        for node_id in node_ids:
+            path, test_name = node_id.split("::")
+            source = (ROOT.parent.parent.parent / path).read_text()
+            assert f"def {test_name}(" in source
     for case in cases:
         assert case["surfaces"] == ["core", "cli"]
         assert case["purpose"]
@@ -115,6 +127,12 @@ def test_normative_case_through_public_core_and_real_cli(
             execution_control=ExecutionControl(10),
         )
         canonical = serialize_validation_result_json(result)
+        repeated = validate_delivery_package(
+            package,
+            contract,
+            resource_budget=budget,
+            execution_control=ExecutionControl(10),
+        )
         cli = CliRunner().invoke(
             click_cli,
             ["validate", str(package_path), "--contract", str(contract_path), *options],
@@ -143,17 +161,31 @@ def test_normative_case_through_public_core_and_real_cli(
                 for outcome in result.rule_outcomes
                 if outcome.status == "not_evaluated"
             } == expected["not_evaluated_roots"]
-        assert canonical == serialize_validation_result_json(result)
+        assert canonical == serialize_validation_result_json(repeated)
+        document = json.loads(canonical)
+        golden_document = json.loads((ROOT / expected["json"]).read_bytes())
+        assert {key: value for key, value in document.items() if key != "provenance"} == {
+            key: value for key, value in golden_document.items() if key != "provenance"
+        }
+        assert document["provenance"]["delivery_package_sha256"] == case["package"]["sha256"]
+        assert document["provenance"]["validation_contract_sha256"] == case["contract"]["sha256"]
+        compatibility = document["provenance"]["compatibility_manifest"]
+        assert compatibility["platform"] == {
+            "byte_order": sys.byteorder,
+            "machine": platform.machine(),
+            "os_family": platform.system(),
+        }
+        assert compatibility["python"] == {
+            "implementation": platform.python_implementation(),
+            "version": platform.python_version(),
+        }
         if result.provenance.compatibility_fingerprint == MANIFEST["certified_fingerprint"]:
             assert _hash(canonical) == expected["json_sha256"]
             assert canonical == (ROOT / expected["json"]).read_bytes()
 
         artifact = tmp_path / "findings.gpkg"
         write_findings_geopackage(result, artifact)
-        logical = json.loads((ROOT / expected["findings"]).read_text())
-        assert _artifact_rows(artifact) == logical["rows"]
-        if result.provenance.compatibility_fingerprint == MANIFEST["certified_fingerprint"]:
-            assert inspect_findings(artifact)["result"][0][4] == logical["result_sha256"]
+        _assert_artifact(artifact, result, ROOT / expected["findings"])
     else:
         failure_type = (
             ContractValidationError
@@ -190,10 +222,16 @@ def test_normative_case_through_public_core_and_real_cli(
         assert _hash((ROOT / expected["diagnostic"]).read_bytes()) == expected["diagnostic_sha256"]
 
 
-@pytest.mark.parametrize("case_id", ["baseline_gpkg", "endpoint_strict"])
+@pytest.mark.parametrize("case_id", ["baseline_gpkg", "baseline_zip", "endpoint_strict"])
 def test_real_cli_publishes_both_artifacts_from_corpus_case(case_id: str, tmp_path: Path) -> None:
     case = next(item for item in MANIFEST["cases"] if item["id"] == case_id)
     expected = case["expected"]
+    result = validate_delivery_package(
+        (ROOT / case["package"]["path"]).read_bytes(),
+        (ROOT / case["contract"]["path"]).read_bytes(),
+        resource_budget=ResourceBudget.phase01_local_v1(),
+        execution_control=ExecutionControl(10),
+    )
     json_path = tmp_path / "result.json"
     findings_path = tmp_path / "findings.gpkg"
 
@@ -213,11 +251,10 @@ def test_real_cli_publishes_both_artifacts_from_corpus_case(case_id: str, tmp_pa
 
     assert cli.exit_code == expected["exit_code"]
     assert cli.stdout_bytes == cli.stderr_bytes == b""
-    assert json_path.read_bytes() == (ROOT / expected["json"]).read_bytes()
-    assert (
-        _artifact_rows(findings_path)
-        == json.loads((ROOT / expected["findings"]).read_text())["rows"]
-    )
+    assert json_path.read_bytes() == serialize_validation_result_json(result)
+    if result.provenance.compatibility_fingerprint == MANIFEST["certified_fingerprint"]:
+        assert json_path.read_bytes() == (ROOT / expected["json"]).read_bytes()
+    _assert_artifact(findings_path, result, ROOT / expected["findings"])
 
 
 def test_sufficient_budget_changes_and_repeat_runs_preserve_canonical_result() -> None:
@@ -238,6 +275,24 @@ def test_sufficient_budget_changes_and_repeat_runs_preserve_canonical_result() -
         for budget in (default, smaller, default)
     ]
     assert outcomes[0] == outcomes[1] == outcomes[2]
+
+
+def test_baseline_formats_have_equivalent_rule_outcomes_and_findings() -> None:
+    results = []
+    for case_id in ("baseline_gpkg", "baseline_zip"):
+        case = next(item for item in MANIFEST["cases"] if item["id"] == case_id)
+        results.append(
+            validate_delivery_package(
+                (ROOT / case["package"]["path"]).read_bytes(),
+                (ROOT / case["contract"]["path"]).read_bytes(),
+                resource_budget=ResourceBudget.phase01_local_v1(),
+                execution_control=ExecutionControl(10),
+            )
+        )
+    assert results[0].verdict == results[1].verdict
+    assert results[0].rule_outcomes == results[1].rule_outcomes
+    assert results[0].findings == results[1].findings
+    assert results[0].summary == results[1].summary
 
 
 def test_committed_generators_reproduce_inputs_on_certified_stack() -> None:

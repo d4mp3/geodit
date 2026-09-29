@@ -92,7 +92,7 @@ def test_real_cli_adapter_matrix(scenario: dict[str, Any], tmp_path: Path) -> No
     if scenario.get("findings"):
         expected = json.loads((ROOT / case["expected"]["findings"]).read_text())
         rows = inspect_findings(findings_path)["rows"]
-        assert [row[1] for row in rows] == [row["finding_id"] for row in expected["rows"]]
+        assert [row[1] for row in rows] == [row[1] for row in expected["rows"]]
     if scenario.get("status"):
         assert b"Verdict: PASS" in cli.stderr_bytes
         assert b"Complete Findings:" in cli.stderr_bytes
