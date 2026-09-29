@@ -20,6 +20,7 @@ from geolint_core import (
     ResourceBudget,
     TechnicalFailure,
     ValidationResult,
+    serialize_validation_result_json,
     validate_delivery_package,
 )
 
@@ -373,7 +374,11 @@ def test_endpoint_batches_preserve_sorted_findings_and_exact_pair_count(tmp_path
     assert len(result.findings) == 80
     assert result.findings[0].details["endpoint"] == (0.0, 0.0)
     assert result.findings[-1].details["endpoint"] == (391.0, 0.0)
-    assert result == _validate(package, _contract())
+    unbatched_result = _validate(package, _contract())
+    assert result == unbatched_result
+    assert serialize_validation_result_json(result) == serialize_validation_result_json(
+        unbatched_result
+    )
 
     with pytest.raises(TechnicalFailure) as error:
         _validate(

@@ -56,6 +56,20 @@ uv run geolint v <path_to_geopackage> -c <path_to_yaml>
 * `64` - **Usage Error**: Command-line arguments are missing or invalid.
 * `130` - **Cancellation**: An interrupt was observed before validation completed.
 
+### Canonical Validation Result JSON
+
+Call `geolint_core.serialize_validation_result_json(result)` after a successful
+`validate_delivery_package` call to obtain the same UTF-8 bytes written by the CLI.
+The complete `result_schema_version` 1 document uses RFC 8785 number and string
+encoding, controlled ASCII object keys in canonical order, and no BOM, whitespace,
+or trailing newline. Diagnostic geometry is Point-or-null in the current Rule catalog.
+
+The result schema version is independent of the Validation Contract schema, the
+engine release and compatibility fingerprint, the conformance corpus version, and
+the Execution Profile. The result schema governs the JSON representation; there
+is no separate JSON artifact version. Exact Linux x86-64 examples and their
+certified engine fingerprint live in [the JSON corpus](tests/corpus/json_v1/README.md).
+
 ### Execution controls
 
 The public core API requires a positive finite `ExecutionControl.max_elapsed_seconds` and accepts

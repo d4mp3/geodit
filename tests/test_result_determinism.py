@@ -15,7 +15,12 @@ import shapely
 from typer.testing import CliRunner
 
 from geolint_cli.main import cli
-from geolint_core import ExecutionControl, ResourceBudget, validate_delivery_package
+from geolint_core import (
+    ExecutionControl,
+    ResourceBudget,
+    serialize_validation_result_json,
+    validate_delivery_package,
+)
 
 
 def _package(path: Path) -> bytes:
@@ -122,6 +127,7 @@ def test_public_result_is_equal_with_sufficient_budget_and_deadline_changes(
     )
 
     assert first == second
+    assert serialize_validation_result_json(first) == serialize_validation_result_json(second)
     assert [(finding.finding_id, finding.target["layer"]) for finding in first.findings] == [
         ("F000001", "a"),
         ("F000002", "é"),

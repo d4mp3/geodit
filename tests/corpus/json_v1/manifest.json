@@ -1,0 +1,62 @@
+{
+  "canonical_json_profile": "RFC 8785",
+  "cases": {
+    "fail": {
+      "contract_sha256": "sha256:d8714450fa88a30aeeac95b8a2d4c8e358c2f9e6fee2fb10baf55fcd5c3b4594",
+      "findings_total": 1,
+      "result_sha256": "sha256:dabde81685345b91c27fbde6bc30c00c73eb40cafb7b42fcbcc4f90f9923de77",
+      "rules_not_evaluated": 0,
+      "verdict": "fail"
+    },
+    "nonblocking": {
+      "contract_sha256": "sha256:32bac9a347559a3b824a4be45bb8e7e9b5fdafd16dc5a1e23b90af5264f10827",
+      "findings_total": 1,
+      "result_sha256": "sha256:f0e337d495b8ad532e25f180c9342864d28d97b63e7959fecc6f893584abe752",
+      "rules_not_evaluated": 0,
+      "verdict": "pass"
+    },
+    "not_evaluated": {
+      "contract_sha256": "sha256:d59e5e168325b8d8a6b8df61777e7f4a9c378ec5f9082edc3d78be50b1990630",
+      "findings_total": 1,
+      "result_sha256": "sha256:911040f26e2906fcced1bb590e623473704ecfb7bc20599b000c365344484dd8",
+      "rules_not_evaluated": 2,
+      "verdict": "fail"
+    },
+    "pass": {
+      "contract_sha256": "sha256:ab9a64b855a29d677d90042c0d9893020adab31dd8810e81f680f770f5701780",
+      "findings_total": 0,
+      "result_sha256": "sha256:587a5943d0831abb850c1bee6497c5027fcf7127463ca8cea8a8993f2f8465b8",
+      "rules_not_evaluated": 0,
+      "verdict": "pass"
+    }
+  },
+  "certified_compatibility_fingerprint": "8d40b2c289a4d7298e20e29df0f41281d811a440d37cbc9ec25fd860d30119da",
+  "certified_manifest": {
+    "engine": {
+      "build_content_sha256": "sha256:7815e7cce66a90b40572090b2d8a5792789e7716aff6922981e4a17c11018149",
+      "name": "geolint_core",
+      "version": "0.1.0"
+    },
+    "native_stack": {
+      "gdal": "3.12.4",
+      "geos": "3.13.1",
+      "numpy": "2.5.1",
+      "proj": "9.5.1",
+      "pyogrio": "0.13.0",
+      "pyproj": "3.7.2",
+      "shapely": "2.1.2"
+    },
+    "platform": {
+      "byte_order": "little",
+      "machine": "x86_64",
+      "os_family": "Linux"
+    },
+    "python": {
+      "implementation": "CPython",
+      "version": "3.14.5"
+    }
+  },
+  "corpus_version": 1,
+  "delivery_package_sha256": "sha256:5aff30258a85f71c98b17257912bbecc6bafabb3888107d43263226c657a1b78",
+  "result_schema_version": 1
+}

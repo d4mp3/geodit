@@ -386,6 +386,14 @@ def _validate_request_bytes(value: bytes, *, field_name: str, code: str) -> None
         )
 
 
+def serialize_validation_result_json(result: ValidationResult) -> bytes:
+    """Serialize a completed Validation Result as canonical UTF-8 JSON bytes."""
+
+    from geolint_core._canonical_json import serialize_validation_result_json as serialize
+
+    return serialize(result)
+
+
 __all__ = [
     "ArtifactGenerationError",
     "CancellationToken",
@@ -403,5 +411,6 @@ __all__ = [
     "ValidationResult",
     "Verdict",
     "__version__",
+    "serialize_validation_result_json",
     "validate_delivery_package",
 ]

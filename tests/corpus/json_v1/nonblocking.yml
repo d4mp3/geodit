@@ -1,0 +1,15 @@
+schema_version: 1
+contract_id: canonical-nonblocking
+contract_version: 1.0.0
+expected_crs: EPSG:2180
+rules:
+  - rule_id: missing_cafe
+    type: required_layers
+    severity: warning
+    suggested_action: Add the café layer.
+    config: {layers: [café]}
+  - rule_id: points_required
+    type: required_layers
+    severity: error
+    suggested_action: Add the points layer.
+    config: {layers: [points]}

@@ -1,0 +1,20 @@
+schema_version: 1
+contract_id: canonical-not-evaluated
+contract_version: 1.0.0
+expected_crs: EPSG:2180
+rules:
+  - rule_id: missing_field_type
+    type: field_types
+    severity: error
+    suggested_action: Store missing_id as text.
+    config: {layer: missing, field: missing_id, expected_type: string}
+  - rule_id: missing_columns
+    type: required_columns
+    severity: error
+    suggested_action: Add missing_id.
+    config: {layer: missing, columns: [missing_id]}
+  - rule_id: missing_layer
+    type: required_layers
+    severity: error
+    suggested_action: Add missing layer.
+    config: {layers: [missing]}
