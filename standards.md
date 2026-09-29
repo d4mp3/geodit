@@ -25,19 +25,21 @@ belongs in `CONTEXT.md`; architectural decisions belong in `docs/adr/`.
 - Avoid global mutable state during validation.
 - Prefer existing repository patterns over new abstractions.
 
-## Typer CLI
+## Click CLI
 
-- Use Typer for command definitions and option parsing.
-- Keep Typer command functions thin; delegate validation behavior to services
+- Use Click directly for command definitions and option parsing.
+- Keep Click command functions thin; delegate validation behavior to services
   or core functions.
 - Use explicit option and argument types.
 - Keep terminal messages separate from structured JSON output.
 - Preserve the documented exit codes:
   - `0` for PASS,
   - `1` for validation FAIL,
-  - `2` for technical errors,
-  - `3` when the contract does not exist,
-  - `4` for unsupported input formats.
+  - `2` for current technical errors, including unsupported package content,
+  - `3` for Validation Contract access or validation failures,
+  - `5` for Findings GeoPackage artifact failures,
+  - `64` for usage and Execution Profile configuration errors,
+  - `130` for cooperative cancellation.
 
 ## GIS and untrusted input
 
@@ -54,7 +56,7 @@ belongs in `CONTEXT.md`; architectural decisions belong in `docs/adr/`.
 - Add or update tests for every behavior change.
 - New validation rules require passing and failing fixtures.
 - Use fixed contracts and input fixtures for determinism tests.
-- Test CLI commands with Typer's supported test runner utilities.
+- Test CLI commands with Click's supported test runner utilities.
 - Verify exit codes, structured output, and separation of technical errors from
   business-rule failures.
 - Use fixtures for dependency injection and setup.

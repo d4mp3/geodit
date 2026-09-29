@@ -2,19 +2,19 @@
 
 ![Status](https://img.shields.io/badge/Status-Active-green.svg)
 ![Python](https://img.shields.io/badge/Python-3.14-blue.svg)
-![Typer](https://img.shields.io/badge/Typer-0.20.0-lightgrey.svg)
+![Click](https://img.shields.io/badge/Click-8.4.1-lightgrey.svg)
 
 **Geolint** is a Python package for automated quality control of spatial data. This repository contains the core validation engine (`geolint_core`) and the offline Command Line Interface (`geolint_cli`).
 
 ## Architecture Overview
 
 * **`geolint_core`**: The validation engine. It contains rules, schemas, geometries, and algorithms. It has no user interface and is meant to be imported programmatically (e.g., inside other systems or a web backend).
-* **`geolint_cli`**: The CLI wrapper. It uses the `typer` library to expose a typed Python command surface, parse command-line arguments, read file inputs, and output reports and logs.
+* **`geolint_cli`**: The CLI wrapper. It uses Click to parse command-line arguments, read file inputs, and output reports and logs.
 
 ## Tech Stack
 
 * **Language:** Python 3.14
-* **CLI Framework:** Typer 0.22.0
+* **CLI Framework:** Click 8.4.1
 * **GIS Core:** GDAL/OGR 3.13.1 (`pyogrio`), GEOS 3.14.1 (`Shapely`)
 * **Package Manager & Build:** `uv` 0.11.23
 * **Linting & Type Checking:** Ruff 0.15.18, Mypy 2.1.0 (Strict mode)
