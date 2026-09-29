@@ -19,9 +19,12 @@ from geolint_cli.main import click_cli
 from geolint_core import (
     ContractValidationError,
     ExecutionControl,
+    Finding,
     ResourceBudget,
+    Severity,
     TechnicalFailure,
     ValidationResult,
+    Verdict,
     serialize_validation_result_json,
     validate_delivery_package,
     write_findings_geopackage,
@@ -293,6 +296,45 @@ def test_baseline_formats_have_equivalent_rule_outcomes_and_findings() -> None:
     assert results[0].rule_outcomes == results[1].rule_outcomes
     assert results[0].findings == results[1].findings
     assert results[0].summary == results[1].summary
+
+
+def test_public_artifact_projection_supports_package_finding_target(tmp_path: Path) -> None:
+    case = next(item for item in MANIFEST["cases"] if item["id"] == "baseline_gpkg")
+    baseline = validate_delivery_package(
+        (ROOT / case["package"]["path"]).read_bytes(),
+        (ROOT / case["contract"]["path"]).read_bytes(),
+        resource_budget=ResourceBudget.phase01_local_v1(),
+        execution_control=ExecutionControl(10),
+    )
+    finding = Finding(
+        finding_id="F000001",
+        rule_id="required_layers",
+        severity=Severity.ERROR,
+        message="Package-level observation.",
+        suggested_action="Review the Delivery Package.",
+        target={"kind": "package"},
+        details={},
+    )
+    summary = dict(baseline.summary)
+    summary.update(findings_total=1, findings_blocking=1, findings_error=1)
+    result = replace(
+        baseline,
+        verdict=Verdict.FAIL,
+        findings=(finding,),
+        summary=summary,
+        rule_outcomes=tuple(
+            replace(outcome, finding_count=1) if outcome.rule_id == "required_layers" else outcome
+            for outcome in baseline.rule_outcomes
+        ),
+    )
+    destination = tmp_path / "findings.gpkg"
+
+    write_findings_geopackage(result, destination)
+
+    row = inspect_findings(destination)["rows"][0]
+    assert row[6] == "package"
+    assert json.loads(row[10]) == {"kind": "package"}
+    assert row[-1] is None
 
 
 def test_committed_generators_reproduce_inputs_on_certified_stack() -> None:

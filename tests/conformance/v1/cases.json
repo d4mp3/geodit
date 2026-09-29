@@ -872,7 +872,8 @@
   ],
   "supplemental_evidence": {
     "package_target_schema": [
-      "tests/test_findings_geopackage.py::test_corpus_findings_projection_is_logically_complete"
+      "tests/test_findings_geopackage.py::test_corpus_findings_projection_is_logically_complete",
+      "tests/test_conformance_corpus.py::test_public_artifact_projection_supports_package_finding_target"
     ],
     "restricted_yaml_and_contract_safeguards": [
       "tests/test_validation_contract_loading.py::test_forbidden_yaml_features_are_rejected",
