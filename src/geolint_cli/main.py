@@ -104,6 +104,26 @@ def validate(
     ] = None,
 ) -> None:
     """Validate a local Delivery Package."""
+    _invoke_validation(
+        delivery_package,
+        contract_path,
+        findings_path,
+        replace,
+        execution_profile,
+        limit,
+        max_elapsed_seconds,
+    )
+
+
+def _invoke_validation(
+    delivery_package: Path,
+    contract_path: Path,
+    findings_path: Path | None,
+    replace: bool,
+    execution_profile: Path | None,
+    limit: list[str] | None,
+    max_elapsed_seconds: str | None,
+) -> None:
 
     cancellation_token = _InterruptToken()
 
@@ -117,8 +137,8 @@ def validate(
                 execution_profile, limit or [], max_elapsed_seconds
             )
         except ExecutionProfileError as error:
-            typer.echo(str(error), err=True)
-            raise typer.Exit(64) from error
+            click.echo(str(error), err=True)
+            raise click.exceptions.Exit(64) from error
         if findings_path is not None and (
             findings_path.is_dir()
             or findings_path.is_symlink()
@@ -139,8 +159,8 @@ def validate(
             or (findings_path.exists() and not replace)
             or not findings_path.parent.is_dir()
         ):
-            typer.echo("The Findings GeoPackage destination is unsafe or already exists.", err=True)
-            raise typer.Exit(5)
+            click.echo("The Findings GeoPackage destination is unsafe or already exists.", err=True)
+            raise click.exceptions.Exit(5)
         try:
             result, canonical_json = run_local_validation(
                 delivery_package,
@@ -150,29 +170,31 @@ def validate(
                 cancellation_token=cancellation_token,
             )
         except ContractAccessFailure as error:
-            typer.echo(str(error), err=True)
-            raise typer.Exit(3) from error
+            click.echo(str(error), err=True)
+            raise click.exceptions.Exit(3) from error
         except DeliveryPackageAccessFailure as error:
-            typer.echo(str(error), err=True)
-            raise typer.Exit(2) from error
+            click.echo(str(error), err=True)
+            raise click.exceptions.Exit(2) from error
         except ContractValidationError as error:
-            typer.echo(error.message, err=True)
-            raise typer.Exit(3) from error
+            click.echo(error.message, err=True)
+            raise click.exceptions.Exit(3) from error
         except TechnicalFailure as error:
-            typer.echo(error.message, err=True)
-            raise typer.Exit(130 if error.code == "validation_cancelled" else 2) from error
+            click.echo(error.message, err=True)
+            raise click.exceptions.Exit(
+                130 if error.code == "validation_cancelled" else 2
+            ) from error
         click.get_binary_stream("stdout").write(canonical_json)
         if findings_path is not None:
             try:
                 write_findings_geopackage(result, findings_path, replace=replace)
             except ArtifactGenerationError as error:
-                typer.echo(
+                click.echo(
                     f"{error.message} Completed Verdict: {result.verdict.value.upper()}.",
                     err=True,
                 )
-                raise typer.Exit(5) from error
+                raise click.exceptions.Exit(5) from error
         if result.verdict is Verdict.FAIL:
-            raise typer.Exit(1)
+            raise click.exceptions.Exit(1)
     finally:
         signal.signal(signal.SIGINT, previous_handler)
 
