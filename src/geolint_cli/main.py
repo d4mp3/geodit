@@ -54,6 +54,74 @@ class _UsageErrorGroup(_UsageErrorExitCodeMixin, TyperGroup):
     pass
 
 
+class _ClickUsageErrorGroup(_UsageErrorExitCodeMixin, click.Group):
+    def resolve_command(
+        self, ctx: click.Context, args: list[str]
+    ) -> tuple[str | None, click.Command | None, list[str]]:
+        try:
+            return super().resolve_command(ctx, args)
+        except click.UsageError as error:
+            error.exit_code = 64
+            raise
+
+
+@click.group(name="geolint", cls=_ClickUsageErrorGroup)
+def click_cli() -> None:
+    """GeoLint spatial data validation tools."""
+
+
+@click.command(name="validate", cls=_UsageErrorExitCodeMixin)
+@click.argument("delivery_package", type=click.Path(path_type=Path))
+@click.option(
+    "--contract",
+    "-c",
+    "contract_path",
+    type=click.Path(path_type=Path),
+    required=True,
+    help="Path to the Validation Contract YAML.",
+)
+@click.option(
+    "--findings",
+    "findings_path",
+    type=click.Path(path_type=Path),
+    help="Write the Findings GeoPackage to this path.",
+)
+@click.option("--replace", is_flag=True, help="Replace an existing Findings GeoPackage.")
+@click.option(
+    "--execution-profile",
+    type=click.Path(path_type=Path),
+    help="Complete JSON Execution Profile.",
+)
+@click.option("--limit", multiple=True, help="Override one Resource Budget field.")
+@click.option("--max-elapsed-seconds", help="Override the cooperative deadline.")
+def click_validate(
+    delivery_package: Path,
+    contract_path: Path,
+    findings_path: Path | None,
+    replace: bool,
+    execution_profile: Path | None,
+    limit: tuple[str, ...],
+    max_elapsed_seconds: str | None,
+) -> None:
+    """Validate a local Delivery Package.
+
+    DELIVERY_PACKAGE is the path to the local Delivery Package to validate.
+    """
+    _invoke_validation(
+        delivery_package,
+        contract_path,
+        findings_path,
+        replace,
+        execution_profile,
+        list(limit),
+        max_elapsed_seconds,
+    )
+
+
+click_cli.add_command(click_validate)
+click_cli.add_command(click_validate, "v")
+
+
 app = typer.Typer(
     cls=_UsageErrorGroup,
     help="GeoLint spatial data validation tools.",
