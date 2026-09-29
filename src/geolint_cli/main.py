@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import signal
 from pathlib import Path
+from types import FrameType
 from typing import Annotated, Any
 
 import click
@@ -13,6 +15,13 @@ from geolint_cli._validation import (
     run_local_validation,
 )
 from geolint_core import ContractValidationError, TechnicalFailure, Verdict
+
+
+class _InterruptToken:
+    cancelled = False
+
+    def is_cancelled(self) -> bool:
+        return self.cancelled
 
 
 class _UsageErrorExitCodeMixin(click.Command):
@@ -69,23 +78,36 @@ def validate(
 ) -> None:
     """Validate a local Delivery Package."""
 
+    cancellation_token = _InterruptToken()
+
+    def record_interrupt(_signum: int, _frame: FrameType | None) -> None:
+        cancellation_token.cancelled = True
+
+    previous_handler = signal.signal(signal.SIGINT, record_interrupt)
     try:
-        result, canonical_json = run_local_validation(delivery_package, contract_path)
-    except ContractAccessFailure as error:
-        typer.echo(str(error), err=True)
-        raise typer.Exit(3) from error
-    except DeliveryPackageAccessFailure as error:
-        typer.echo(str(error), err=True)
-        raise typer.Exit(2) from error
-    except ContractValidationError as error:
-        typer.echo(error.message, err=True)
-        raise typer.Exit(3) from error
-    except TechnicalFailure as error:
-        typer.echo(error.message, err=True)
-        raise typer.Exit(2) from error
-    click.get_binary_stream("stdout").write(canonical_json)
-    if result.verdict is Verdict.FAIL:
-        raise typer.Exit(1)
+        try:
+            result, canonical_json = run_local_validation(
+                delivery_package,
+                contract_path,
+                cancellation_token=cancellation_token,
+            )
+        except ContractAccessFailure as error:
+            typer.echo(str(error), err=True)
+            raise typer.Exit(3) from error
+        except DeliveryPackageAccessFailure as error:
+            typer.echo(str(error), err=True)
+            raise typer.Exit(2) from error
+        except ContractValidationError as error:
+            typer.echo(error.message, err=True)
+            raise typer.Exit(3) from error
+        except TechnicalFailure as error:
+            typer.echo(error.message, err=True)
+            raise typer.Exit(130 if error.code == "validation_cancelled" else 2) from error
+        click.get_binary_stream("stdout").write(canonical_json)
+        if result.verdict is Verdict.FAIL:
+            raise typer.Exit(1)
+    finally:
+        signal.signal(signal.SIGINT, previous_handler)
 
 
 cli = app

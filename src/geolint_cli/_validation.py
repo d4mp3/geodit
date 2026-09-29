@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from geolint_core import (
+    CancellationToken,
     ExecutionControl,
     Finding,
     ResourceBudget,
@@ -26,6 +27,8 @@ class DeliveryPackageAccessFailure(Exception):
 def run_local_validation(
     delivery_package_path: Path,
     contract_path: Path,
+    *,
+    cancellation_token: CancellationToken | None = None,
 ) -> tuple[ValidationResult, bytes]:
     try:
         contract_bytes = contract_path.read_bytes()
@@ -45,6 +48,7 @@ def run_local_validation(
         resource_budget=ResourceBudget.phase01_local_v1(),
         execution_control=ExecutionControl(
             max_elapsed_seconds=_PHASE01_LOCAL_MAX_ELAPSED_SECONDS,
+            cancellation_token=cancellation_token,
         ),
     )
     return result, _canonical_json_bytes(result)

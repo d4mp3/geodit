@@ -27,6 +27,7 @@ from shapely.errors import ShapelyError
 from shapely.geometry.base import BaseGeometry
 
 from geolint_core import ResourceBudget, TechnicalFailure
+from geolint_core._execution import _ExecutionGuard
 
 # SQLite 3 magic header and offset 68 (Application ID per OGC 12-128r14).
 # Fast byte checks reject invalid files before disk I/O or GDAL initialization.
@@ -125,12 +126,15 @@ class _DeliverySnapshot:
 @dataclass
 class _WorkloadConsumption:
     budget: ResourceBudget
+    guard: _ExecutionGuard | None = None
     total_layers: int = 0
     total_features: int = 0
     total_coordinates: int = 0
     total_variable_width_bytes: int = 0
 
     def consume_layer(self, *, field_count: int, feature_count: int) -> None:
+        if self.guard is not None:
+            self.guard.check()
         self.total_layers += 1
         _enforce_limit(self.total_layers, self.budget.max_layers, "layer")
         _enforce_limit(field_count, self.budget.max_fields_per_layer, "fields per layer")
@@ -139,6 +143,8 @@ class _WorkloadConsumption:
         _enforce_limit(self.total_features, self.budget.max_total_features, "total features")
 
     def consume_coordinates(self, coordinate_count: int) -> None:
+        if self.guard is not None:
+            self.guard.check()
         _enforce_limit(
             coordinate_count,
             self.budget.max_coordinates_per_feature,
@@ -152,6 +158,8 @@ class _WorkloadConsumption:
         )
 
     def consume_variable_width_value(self, value_bytes: int) -> None:
+        if self.guard is not None:
+            self.guard.check()
         _enforce_limit(
             value_bytes,
             self.budget.max_variable_width_value_bytes,
@@ -176,15 +184,19 @@ def _enforce_limit(actual: int, limit: int, workload: str) -> None:
 def ingest_delivery_package(
     source: bytes,
     resource_budget: ResourceBudget | None = None,
+    *,
+    guard: _ExecutionGuard | None = None,
 ) -> _DeliverySnapshot:
     """Load one complete Delivery Package snapshot or raise a Technical Failure."""
 
     budget = resource_budget or ResourceBudget.phase01_local_v1()
+    if guard is not None:
+        guard.check()
     _enforce_limit(len(source), budget.max_source_bytes, "source byte")
     if source.startswith(_SQLITE_HEADER):
-        return _ingest_geopackage(source, budget)
+        return _ingest_geopackage(source, budget, guard)
     if source.startswith(_ZIP_SIGNATURES):
-        return _ingest_shapefile_zip(source, budget)
+        return _ingest_shapefile_zip(source, budget, guard)
     raise TechnicalFailure(
         "unsupported_delivery_package",
         "Delivery Package content is not a supported format.",
@@ -194,6 +206,7 @@ def ingest_delivery_package(
 def _ingest_geopackage(
     source: bytes,
     resource_budget: ResourceBudget,
+    guard: _ExecutionGuard | None,
 ) -> _DeliverySnapshot:
     application_id_end = _SQLITE_APPLICATION_ID_OFFSET + 4
     if len(source) < application_id_end:
@@ -211,7 +224,11 @@ def _ingest_geopackage(
         with TemporaryDirectory(prefix="geolint-") as temporary_directory:
             package_path = Path(temporary_directory, "delivery-package.gpkg")
             package_path.write_bytes(source)
+            if guard is not None:
+                guard.check()
             discovered_layers = pyogrio.list_layers(package_path)
+            if guard is not None:
+                guard.check()
             _enforce_limit(
                 len(discovered_layers),
                 resource_budget.max_layers,
@@ -221,8 +238,9 @@ def _ingest_geopackage(
             layer_infos = _preflight_layer_infos(
                 tuple((package_path, layer_name) for layer_name in layer_names),
                 resource_budget,
+                guard,
             )
-            consumption = _WorkloadConsumption(resource_budget)
+            consumption = _WorkloadConsumption(resource_budget, guard)
             layers = tuple(
                 _read_layer(
                     package_path,
@@ -251,15 +269,20 @@ def _ingest_geopackage(
 def _ingest_shapefile_zip(
     source: bytes,
     resource_budget: ResourceBudget,
+    guard: _ExecutionGuard | None,
 ) -> _DeliverySnapshot:
     try:
         with ZipFile(BytesIO(source)) as archive:
-            layer_members = _validate_shapefile_archive(archive, resource_budget)
+            layer_members = _validate_shapefile_archive(archive, resource_budget, guard)
+            if guard is not None:
+                guard.check()
             if archive.testzip() is not None:
                 raise BadZipFile("Archive member CRC is invalid.")
+            if guard is not None:
+                guard.check()
             with TemporaryDirectory(prefix="geolint-") as temporary_directory:
                 extraction_root = Path(temporary_directory)
-                _extract_archive(archive, extraction_root, resource_budget)
+                _extract_archive(archive, extraction_root, resource_budget, guard)
                 layer_sources = tuple(
                     (
                         extraction_root / member.archive_path,
@@ -271,8 +294,9 @@ def _ingest_shapefile_zip(
                 layer_infos = _preflight_layer_infos(
                     tuple((path, layer_name) for path, layer_name, _ in layer_sources),
                     resource_budget,
+                    guard,
                 )
-                consumption = _WorkloadConsumption(resource_budget)
+                consumption = _WorkloadConsumption(resource_budget, guard)
                 layers = tuple(
                     _read_layer(
                         package_path,
@@ -313,6 +337,7 @@ def _ingest_shapefile_zip(
 def _validate_shapefile_archive(
     archive: ZipFile,
     resource_budget: ResourceBudget,
+    guard: _ExecutionGuard | None = None,
 ) -> tuple[_ShapefileLayerMember, ...]:
     members = archive.infolist()
     if not members:
@@ -337,6 +362,8 @@ def _validate_shapefile_archive(
     shapefile_paths: dict[PurePosixPath, PurePosixPath] = {}
     unusable_prj_stems: set[PurePosixPath] = set()
     for entry_count, member in enumerate(members, start=1):
+        if guard is not None:
+            guard.check()
         _enforce_limit(
             entry_count,
             resource_budget.max_archive_entries,
@@ -373,6 +400,8 @@ def _validate_shapefile_archive(
     layer_members: list[_ShapefileLayerMember] = []
     seen_layer_names: set[str] = set()
     for stem, extensions in component_sets.items():
+        if guard is not None:
+            guard.check()
         if not _REQUIRED_SHAPEFILE_EXTENSIONS.issubset(extensions):
             raise TechnicalFailure(
                 "delivery_package_unreadable",
@@ -496,9 +525,12 @@ def _extract_archive(
     archive: ZipFile,
     extraction_root: Path,
     resource_budget: ResourceBudget,
+    guard: _ExecutionGuard | None = None,
 ) -> None:
     expanded_bytes = 0
     for member in archive.infolist():
+        if guard is not None:
+            guard.check()
         relative_path = PurePosixPath(member.filename)
         target = extraction_root.joinpath(*relative_path.parts)
         if member.is_dir():
@@ -507,6 +539,8 @@ def _extract_archive(
         target.parent.mkdir(parents=True, exist_ok=True)
         with archive.open(member) as source_file, target.open("wb") as target_file:
             while chunk := source_file.read(1024 * 1024):
+                if guard is not None:
+                    guard.check()
                 expanded_bytes += len(chunk)
                 _enforce_limit(
                     expanded_bytes,
@@ -519,14 +553,19 @@ def _extract_archive(
 def _preflight_layer_infos(
     layer_sources: tuple[tuple[Path, str], ...],
     resource_budget: ResourceBudget,
+    guard: _ExecutionGuard | None = None,
 ) -> tuple[Mapping[str, object], ...]:
     layer_infos: list[Mapping[str, object]] = []
     total_features = 0
     for package_path, layer_name in layer_sources:
+        if guard is not None:
+            guard.check()
         layer_info = cast(
             Mapping[str, object],
             pyogrio.read_info(package_path, layer=layer_name),
         )
+        if guard is not None:
+            guard.check()
         fields = cast(Sequence[object], layer_info["fields"])
         feature_count = layer_info.get("features")
         _enforce_limit(
@@ -564,6 +603,8 @@ def _read_layer(
         layer=layer_name,
         return_fids=True,
     )
+    if consumption.guard is not None:
+        consumption.guard.check()
     metadata = cast(Mapping[str, object], metadata_value)
     field_names = cast(Sequence[object], metadata["fields"])
     field_types = cast(Sequence[object], metadata["ogr_types"])
@@ -582,6 +623,8 @@ def _read_layer(
         field_data,
         strict=True,
     ):
+        if consumption.guard is not None:
+            consumption.guard.check()
         _consume_variable_width_values(values, str(field_type), consumption)
         # Mark NumPy buffer read-only to preserve immutable snapshot semantics.
         values.setflags(write=False)
@@ -601,9 +644,10 @@ def _read_layer(
             layer_info,
             fids,
             geometry_value,
+            consumption.guard,
         )
     else:
-        geometry_values = _read_shapefile_geometry_values(geometry_value)
+        geometry_values = _read_shapefile_geometry_values(geometry_value, consumption.guard)
     return _LayerSnapshot(
         name=layer_name,
         fields=tuple(fields),
@@ -636,13 +680,20 @@ def _consume_variable_width_values(
         consumption.consume_variable_width_value(value_bytes)
 
 
-def _read_shapefile_geometry_values(geometry_value: object) -> _GeometryValues | None:
+def _read_shapefile_geometry_values(
+    geometry_value: object, guard: _ExecutionGuard | None
+) -> _GeometryValues | None:
     if geometry_value is None:
         return None
     values = cast(NDArray[np.object_], geometry_value)
+    srs_ids: list[int | None] = []
+    for _ in values:
+        if guard is not None:
+            guard.check()
+        srs_ids.append(None)
     return _GeometryValues(
         values=values,
-        srs_ids=tuple(None for _ in values),
+        srs_ids=tuple(srs_ids),
     )
 
 
@@ -652,6 +703,7 @@ def _read_geopackage_geometry_values(
     layer_info: Mapping[str, object],
     fids: NDArray[np.generic],
     ogr_geometry_value: object,
+    guard: _ExecutionGuard | None,
 ) -> _GeometryValues | None:
     if ogr_geometry_value is None:
         return None
@@ -673,12 +725,17 @@ def _read_geopackage_geometry_values(
         if len(registered_srs_rows) != 1:
             raise DataLayerError("GeoPackage geometry metadata is incomplete or ambiguous.")
         registered_srs_id = int(registered_srs_rows[0][0])
-        source_geometry_by_fid = {
-            int(fid): _extract_geopackage_geometry(value)
-            for fid, value in connection.execute(query)
-        }
+        source_geometry_by_fid: dict[int, tuple[bytes | None, int | None]] = {}
+        for fid, value in connection.execute(query):
+            if guard is not None:
+                guard.check()
+            source_geometry_by_fid[int(fid)] = _extract_geopackage_geometry(value)
     try:
-        ordered_geometries = [source_geometry_by_fid[int(fid)] for fid in fids]
+        ordered_geometries = []
+        for fid in fids:
+            if guard is not None:
+                guard.check()
+            ordered_geometries.append(source_geometry_by_fid[int(fid)])
     except (KeyError, TypeError, ValueError) as error:
         raise DataLayerError("GeoPackage feature order could not be reconstructed.") from error
     if any(
@@ -770,6 +827,8 @@ def _geometry_state(
     srs_id: int | None,
     consumption: _WorkloadConsumption,
 ) -> _GeometryState:
+    if consumption.guard is not None:
+        consumption.guard.check()
     if value is None:
         return _GeometryState(
             geometry_type=None,

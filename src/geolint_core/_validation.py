@@ -35,6 +35,7 @@ from geolint_core._contracts import (
     _UniqueValuesRule,
     _ValidationContract,
 )
+from geolint_core._execution import _ExecutionGuard
 from geolint_core._ingestion import (
     _CrsStatus,
     _DeliverySnapshot,
@@ -123,6 +124,7 @@ class _FactAvailability:
 
 @dataclass
 class _ExecutionContext:
+    guard: _ExecutionGuard | None = None
     facts: dict[_Fact, _FactAvailability] = field(default_factory=dict)
     spatial_candidate_pairs: int = 0
     endpoint_cache: dict[tuple[str, int], tuple[tuple[float, float], ...] | None] = field(
@@ -164,13 +166,16 @@ def evaluate_rule_plan(
     delivery_package_bytes: bytes,
     validation_contract_bytes: bytes,
     resource_budget: ResourceBudget,
+    guard: _ExecutionGuard | None = None,
 ) -> ValidationResult:
     available_layers = {layer.name: layer for layer in package_snapshot.layers}
-    context = _ExecutionContext()
+    context = _ExecutionContext(guard=guard)
     finding_drafts: list[_FindingDraft] = []
     outcome_drafts: dict[int, _OutcomeDraft] = {}
 
     for planned_rule in plan.execution_order:
+        if guard is not None:
+            guard.check()
         # Feature exclusions are deliberately absent here: only whole-target roots can
         # prevent a Rule from completing on its remaining eligible features.
         roots = context.root_references_for(planned_rule.requires + planned_rule.optional_requires)
@@ -278,6 +283,7 @@ def evaluate_rule_plan(
                 available_layers[rule.layer],
                 expected_crs=contract.expected_crs,
                 max_findings=resource_budget.max_findings,
+                guard=guard,
             )
         elif isinstance(rule, _LayerRule) and rule.rule_type == "crs_present":
             _evaluate_crs_present(
@@ -400,7 +406,7 @@ def evaluate_rule_plan(
         outcome.status is RuleOutcomeStatus.NOT_EVALUATED for outcome in rule_outcomes
     )
 
-    return ValidationResult(
+    result = ValidationResult(
         result_schema_version=1,
         verdict=Verdict.PASS if blocking_count == 0 else Verdict.FAIL,
         provenance=ResultProvenance(
@@ -430,6 +436,9 @@ def evaluate_rule_plan(
             "findings_critical": severity_counts[Severity.CRITICAL],
         },
     )
+    if guard is not None:
+        guard.check()
+    return result
 
 
 def _record_required_fact(
@@ -590,6 +599,8 @@ def _evaluate_geometry_not_empty(
 
     excluded: list[int] = []
     for feature_index, state in enumerate(geometry.states):
+        if context.guard is not None:
+            context.guard.check()
         if state.is_null:
             reason = "null"
         elif state.is_empty:
@@ -637,6 +648,8 @@ def _evaluate_geometry_valid(
         layer=rule.layer,
         feature_count=layer_snapshot.feature_count,
     ):
+        if context.guard is not None:
+            context.guard.check()
         state = geometry.states[feature_index]
         if state.is_valid is not False:
             continue
@@ -690,6 +703,8 @@ def _evaluate_coordinate_range(
     for feature_index in context.eligible_feature_indexes(
         planned_rule.requires, layer=rule.layer, feature_count=layer_snapshot.feature_count
     ):
+        if context.guard is not None:
+            context.guard.check()
         geometry = cast(BaseGeometry, from_wkb(geometry_column.values[feature_index]))
         out_of_range = next(
             (
@@ -753,6 +768,8 @@ def _evaluate_within_boundary(
         layer=rule.layer,
         feature_count=layer_snapshot.feature_count,
     ):
+        if context.guard is not None:
+            context.guard.check()
         geometry = cast(BaseGeometry, from_wkb(geometry_column.values[feature_index]))
         try:
             covered = boundary.geometry.covers(geometry)
@@ -867,6 +884,8 @@ def _evaluate_endpoint_near_feature(
         layer=rule.line_layer,
         feature_count=line_layer.feature_count,
     ):
+        if context.guard is not None:
+            context.guard.check()
         endpoint_key = (rule.line_layer, feature_index)
         if endpoint_key not in context.endpoint_cache:
             try:
@@ -966,6 +985,8 @@ def _evaluate_endpoint_batch(
                 "validation_engine_failed",
                 "The validation engine could not evaluate endpoint proximity.",
             ) from error
+        if context.guard is not None:
+            context.guard.check()
         pair_count = len(distances)
         context.spatial_candidate_pairs += pair_count
         if (
@@ -977,6 +998,8 @@ def _evaluate_endpoint_batch(
                 "Validation exceeds the configured spatial candidate-pair limit.",
             )
         for position in range(pair_count):
+            if context.guard is not None and position % 1024 == 0:
+                context.guard.check()
             batch_index = int(matches[0, position])
             target_index = target_indexes[int(matches[1, position])]
             candidate = (float(distances[position]), target_index)
@@ -984,6 +1007,8 @@ def _evaluate_endpoint_batch(
             if current is None or candidate < current:
                 nearest_by_endpoint[batch_index] = candidate
     for batch_index, (feature_index, endpoint_index, endpoint) in enumerate(batch):
+        if context.guard is not None:
+            context.guard.check()
         nearest = nearest_by_endpoint.get(batch_index)
         distance_m = nearest[0] * metres_per_unit if nearest is not None else None
         if distance_m is not None and distance_m <= rule.max_distance_m:
@@ -1035,12 +1060,15 @@ def _evaluate_unique_values(
     *,
     expected_crs: str,
     max_findings: int,
+    guard: _ExecutionGuard | None = None,
 ) -> None:
     field_snapshot = next(field for field in layer_snapshot.fields if field.name == rule.field)
     diagnostic_transformer = _diagnostic_transformer(layer_snapshot, expected_crs)
     value_members: dict[bytes, list[tuple[int, _ObservedValue]]] = {}
     rejected_nulls: list[tuple[int, _ObservedValue]] = []
     for feature_index, value in enumerate(field_snapshot.values):
+        if guard is not None:
+            guard.check()
         observed_value = _observed_source_value(field_snapshot, value)
         if observed_value is None:
             if rule.null_policy == "reject":
@@ -1057,6 +1085,8 @@ def _evaluate_unique_values(
         (*rejected_nulls, *duplicate_members),
         key=lambda member: member[0],
     ):
+        if guard is not None:
+            guard.check()
         message = (
             f"Field '{rule.field}' in layer '{rule.layer}' contains a rejected null value."
             if observed_value.is_null

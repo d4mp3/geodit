@@ -54,6 +54,18 @@ uv run geolint v <path_to_geopackage> -c <path_to_yaml>
 * `2` - **Technical Failure**: The Delivery Package could not be read or validation could not complete.
 * `3` - **Contract Validation Failure**: The Validation Contract could not be read or is invalid.
 * `64` - **Usage Error**: Command-line arguments are missing or invalid.
+* `130` - **Cancellation**: An interrupt was observed before validation completed.
+
+### Execution controls
+
+The public core API requires a positive finite `ExecutionControl.max_elapsed_seconds` and accepts
+an optional cancellation token with `is_cancelled()`. The CLI uses a 600-second deadline and treats
+Ctrl+C as cooperative cancellation. Deadline expiry takes precedence if both signals are observed
+at one check. Either condition before completion raises a typed Technical Failure and produces no
+Validation Result or CLI JSON. Checks run between bounded Python work and after native calls;
+they cannot stop a GDAL, GEOS, or filesystem call while it is executing. After the final check and
+result commit, a later interrupt cannot change the completed result. Hard time and resource limits
+for a process must be enforced by its supervisor.
 
 ## Running Tests
 
