@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
   "numpy>=2,<3",
-  "typer==0.22.0",
+  "click==8.4.1",
   "pyogrio>=0.11,<1",
   "pyproj>=3.7,<4",
   "pyyaml>=6,<7",
@@ -52,4 +52,3 @@ strict = true
 mypy_path = ["src"]
 ignore_missing_imports = true
 files = ["src", "tests"]
-
