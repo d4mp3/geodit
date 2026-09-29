@@ -3,11 +3,9 @@ from __future__ import annotations
 import signal
 from pathlib import Path
 from types import FrameType
-from typing import Annotated, Any
+from typing import Any
 
 import click
-import typer
-from typer.core import TyperCommand, TyperGroup
 
 from geolint_cli._execution_profile import ExecutionProfileError, effective_execution_profile
 from geolint_cli._validation import (
@@ -46,15 +44,7 @@ class _UsageErrorExitCodeMixin(click.Command):
             raise
 
 
-class _UsageErrorCommand(_UsageErrorExitCodeMixin, TyperCommand):
-    pass
-
-
-class _UsageErrorGroup(_UsageErrorExitCodeMixin, TyperGroup):
-    pass
-
-
-class _ClickUsageErrorGroup(_UsageErrorExitCodeMixin, click.Group):
+class _UsageErrorGroup(_UsageErrorExitCodeMixin, click.Group):
     def resolve_command(
         self, ctx: click.Context, args: list[str]
     ) -> tuple[str | None, click.Command | None, list[str]]:
@@ -65,7 +55,7 @@ class _ClickUsageErrorGroup(_UsageErrorExitCodeMixin, click.Group):
             raise
 
 
-@click.group(name="geolint", cls=_ClickUsageErrorGroup)
+@click.group(name="geolint", cls=_UsageErrorGroup)
 def click_cli() -> None:
     """GeoLint spatial data validation tools."""
 
@@ -120,67 +110,6 @@ def click_validate(
 
 click_cli.add_command(click_validate)
 click_cli.add_command(click_validate, "v")
-
-
-app = typer.Typer(
-    cls=_UsageErrorGroup,
-    help="GeoLint spatial data validation tools.",
-)
-
-
-@app.callback()
-def main() -> None:
-    """GeoLint spatial data validation tools."""
-
-
-@app.command("v", cls=_UsageErrorCommand)
-@app.command("validate", cls=_UsageErrorCommand)
-def validate(
-    delivery_package: Annotated[
-        Path,
-        typer.Argument(
-            help="Path to the local Delivery Package to validate.",
-        ),
-    ],
-    contract_path: Annotated[
-        Path,
-        typer.Option(
-            "--contract",
-            "-c",
-            help="Path to the Validation Contract YAML.",
-        ),
-    ],
-    findings_path: Annotated[
-        Path | None,
-        typer.Option("--findings", help="Write the Findings GeoPackage to this path."),
-    ] = None,
-    replace: Annotated[
-        bool,
-        typer.Option("--replace", help="Replace an existing Findings GeoPackage."),
-    ] = False,
-    execution_profile: Annotated[
-        Path | None,
-        typer.Option("--execution-profile", help="Complete JSON Execution Profile."),
-    ] = None,
-    limit: Annotated[
-        list[str] | None,
-        typer.Option("--limit", help="Override one Resource Budget field."),
-    ] = None,
-    max_elapsed_seconds: Annotated[
-        str | None,
-        typer.Option("--max-elapsed-seconds", help="Override the cooperative deadline."),
-    ] = None,
-) -> None:
-    """Validate a local Delivery Package."""
-    _invoke_validation(
-        delivery_package,
-        contract_path,
-        findings_path,
-        replace,
-        execution_profile,
-        limit,
-        max_elapsed_seconds,
-    )
 
 
 def _invoke_validation(
