@@ -9,11 +9,11 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import numpy as np
 import pyogrio.raw
+from click.testing import CliRunner
 from shapely import from_wkt, to_wkb
 from shapely.geometry import LineString, Point, Polygon
-from typer.testing import CliRunner
 
-from geolint_cli.main import cli
+from geolint_cli.main import click_cli as cli
 from geolint_core import (
     ExecutionControl,
     ResourceBudget,
