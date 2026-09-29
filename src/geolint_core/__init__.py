@@ -7,7 +7,7 @@ from dataclasses import dataclass, fields
 from enum import StrEnum
 from math import isfinite
 from types import MappingProxyType
-from typing import Protocol
+from typing import Literal, Protocol
 
 __version__ = "0.1.0"
 
@@ -89,6 +89,23 @@ class ContractValidationError(_StructuredPublicError):
 
 class ArtifactGenerationError(_StructuredPublicError):
     """A completed Validation Result could not be projected into an artifact."""
+
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        *,
+        artifact_kind: Literal["validation_result_json", "findings_geopackage"],
+        details: Mapping[str, object] | None = None,
+    ) -> None:
+        if artifact_kind not in ("validation_result_json", "findings_geopackage"):
+            raise ValueError("Artifact kind is unsupported.")
+        super().__init__(code, message, details=details)
+        self._artifact_kind = artifact_kind
+
+    @property
+    def artifact_kind(self) -> str:
+        return self._artifact_kind
 
 
 @dataclass(frozen=True)

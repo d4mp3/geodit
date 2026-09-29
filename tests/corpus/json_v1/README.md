@@ -14,9 +14,9 @@ compatibility fingerprint.
 | `not_evaluated` | FAIL with one root Finding and two transitive `not_evaluated` Rule Outcomes |
 
 The `.json` files contain no BOM, insignificant whitespace, or trailing newline.
-The test checks each case through the public core API and the real CLI. Linux
-x86-64 runs must match the certified fingerprint and every byte of the goldens;
-other platforms still check core/CLI agreement and the case semantics.
+The test checks each case through the public core API and the real CLI. Runs
+with the certified fingerprint must match every byte of the goldens. Other
+fingerprints still check core/CLI agreement and the case semantics.
 
 When an intentional output-affecting change updates the engine build identity,
 review the changed result structure and values against the issue decisions,

@@ -13,7 +13,9 @@ def serialize_validation_result_json(result: ValidationResult) -> bytes:
 
     if not isinstance(result, ValidationResult):
         raise ArtifactGenerationError(
-            "invalid_validation_result", "A completed Validation Result is required."
+            "invalid_validation_result",
+            "A completed Validation Result is required.",
+            artifact_kind="validation_result_json",
         )
     document = {
         "result_schema_version": result.result_schema_version,
@@ -36,7 +38,9 @@ def serialize_validation_result_json(result: ValidationResult) -> bytes:
         return canonical_json_bytes(document)
     except (TypeError, ValueError, UnicodeError) as error:
         raise ArtifactGenerationError(
-            "invalid_result_value", "The Validation Result cannot be serialized as JSON."
+            "invalid_result_value",
+            "The Validation Result cannot be serialized as JSON.",
+            artifact_kind="validation_result_json",
         ) from error
 
 

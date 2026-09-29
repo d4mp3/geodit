@@ -1312,7 +1312,12 @@ def _finding_order_key(draft: _FindingDraft) -> tuple[object, ...]:
     kind = cast(str, target["kind"])
     kind_order = {"package": 0, "layer": 1, "field": 2, "feature": 3}
     feature_ref = cast(dict[str, int], target["feature_ref"]) if kind == "feature" else None
-    details = canonical_json_bytes(draft.details)
+    try:
+        details = canonical_json_bytes(draft.details)
+    except (TypeError, ValueError, UnicodeError) as error:
+        raise TechnicalFailure(
+            "validation_engine_failed", "The validation engine produced an invalid detail value."
+        ) from error
     return (
         draft.declaration_index,
         kind_order[kind],

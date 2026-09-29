@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+from typing import cast
+
+import pytest
+
 from geolint_core import (
+    ArtifactGenerationError,
     Finding,
     ResultProvenance,
     RuleOutcome,
@@ -74,3 +79,11 @@ def test_public_serializer_emits_complete_canonical_result_bytes() -> None:
     ).encode()
 
     assert serialize_validation_result_json(result) == expected
+
+
+def test_public_serializer_reports_typed_artifact_failure_for_invalid_input() -> None:
+    with pytest.raises(ArtifactGenerationError) as error:
+        serialize_validation_result_json(cast(ValidationResult, object()))
+
+    assert error.value.artifact_kind == "validation_result_json"
+    assert error.value.code == "invalid_validation_result"

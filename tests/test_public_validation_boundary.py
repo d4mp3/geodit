@@ -32,12 +32,14 @@ def test_package_root_exports_public_validation_boundary() -> None:
     artifact_error = ArtifactGenerationError(
         "artifact_writer_failed",
         "Artifact generation failed.",
+        artifact_kind="findings_geopackage",
         details={"artifact": "findings.gpkg"},
     )
 
     assert isinstance(budget, ResourceBudget)
     assert isinstance(control, ExecutionControl)
     assert artifact_error.code == "artifact_writer_failed"
+    assert artifact_error.artifact_kind == "findings_geopackage"
     assert validate_delivery_package.__name__ == "validate_delivery_package"
     with pytest.raises(TypeError):
         cast(MutableMapping[str, object], artifact_error.details)["artifact"] = "result.json"
