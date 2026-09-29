@@ -1,0 +1,9 @@
+{
+  "cli_error_schema_version": 1,
+  "exit_code": 2,
+  "kind": "technical_failure",
+  "code": "validation_work_limit_exceeded",
+  "message": "Delivery Package exceeds the configured source byte limit.",
+  "suggested_action": "Inspect the Delivery Package and execution limits.",
+  "details": {}
+}

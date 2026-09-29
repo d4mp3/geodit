@@ -1,0 +1,20 @@
+{
+  "result_sha256": "sha256:31ba814c7e99f36288e666bc4f21f98ffbb556be8cece7f38b98a483a93282c6",
+  "rows": [
+    {
+      "finding_id": "F000001",
+      "rule_id": "absent_column",
+      "severity": "error",
+      "target": {
+        "field": "absent",
+        "kind": "field",
+        "layer": "lines"
+      },
+      "details": {
+        "field": "absent",
+        "layer": "lines"
+      },
+      "point": null
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "result_sha256": "sha256:4e516e4918cf6080396db9be3fd98f2ef2b2d10a12e7e36dcaa012c2fa779b30",
+  "rows": [
+    {
+      "finding_id": "F000001",
+      "rule_id": "line_ids_unique",
+      "severity": "error",
+      "target": {
+        "feature_ref": {
+          "index": 0
+        },
+        "kind": "feature",
+        "layer": "lines"
+      },
+      "details": {
+        "field": "line_id",
+        "layer": "lines",
+        "observed_value": {
+          "byte_length": 8,
+          "display": "A",
+          "sha256": "sha256:dfc97245a5d41bcb5f6f98edc84c7db24ca40255325e5f1b003e0d0c2596406d",
+          "truncated": false,
+          "type": "string"
+        }
+      },
+      "point": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "finding_id": "F000002",
+      "rule_id": "line_ids_unique",
+      "severity": "error",
+      "target": {
+        "feature_ref": {
+          "index": 1
+        },
+        "kind": "feature",
+        "layer": "lines"
+      },
+      "details": {
+        "field": "line_id",
+        "layer": "lines",
+        "observed_value": {
+          "byte_length": 8,
+          "display": "A",
+          "sha256": "sha256:dfc97245a5d41bcb5f6f98edc84c7db24ca40255325e5f1b003e0d0c2596406d",
+          "truncated": false,
+          "type": "string"
+        }
+      },
+      "point": [
+        0.0,
+        10.0
+      ]
+    }
+  ]
+}

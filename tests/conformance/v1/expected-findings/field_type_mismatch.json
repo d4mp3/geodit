@@ -1,0 +1,23 @@
+{
+  "result_sha256": "sha256:4bffab47420e2fa11681fee40808b0eee2e5fa0be1ddb6f55e04653af6e5d2b2",
+  "rows": [
+    {
+      "finding_id": "F000001",
+      "rule_id": "line_id_type",
+      "severity": "error",
+      "target": {
+        "field": "line_id",
+        "kind": "field",
+        "layer": "lines"
+      },
+      "details": {
+        "actual_ogr_subtype": "OFSTNone",
+        "actual_ogr_type": "OFTString",
+        "expected_type": "integer",
+        "field": "line_id",
+        "layer": "lines"
+      },
+      "point": null
+    }
+  ]
+}

@@ -1,0 +1,259 @@
+from __future__ import annotations
+
+import json
+from dataclasses import replace
+from hashlib import sha256
+from pathlib import Path
+from subprocess import run
+from sys import executable
+from typing import Any
+
+import pytest
+import yaml
+from click.testing import CliRunner
+
+from geolint_cli.main import click_cli
+from geolint_core import (
+    ContractValidationError,
+    ExecutionControl,
+    ResourceBudget,
+    TechnicalFailure,
+    serialize_validation_result_json,
+    validate_delivery_package,
+    write_findings_geopackage,
+)
+from gpkg_inspector import inspect_findings
+
+ROOT = Path(__file__).parent / "conformance" / "v1"
+MANIFEST: dict[str, Any] = json.loads((ROOT / "cases.json").read_text())
+RULE_TYPES = {
+    "required_layers",
+    "required_columns",
+    "field_types",
+    "unique_values",
+    "crs_present",
+    "crs_matches",
+    "geometry_not_empty",
+    "geometry_valid",
+    "coordinate_range",
+    "within_boundary",
+    "endpoint_near_feature",
+}
+
+
+def _hash(data: bytes) -> str:
+    return f"sha256:{sha256(data).hexdigest()}"
+
+
+def _artifact_rows(path: Path) -> list[dict[str, object]]:
+    actual = inspect_findings(path)
+    schema = json.loads((ROOT.parent.parent / "corpus" / "gpkg_v1.json").read_text())
+    assert actual["application_id"] == 1196437808
+    assert actual["user_version"] == 10300
+    assert actual["integrity"] == "ok"
+    assert actual["foreign_key_errors"] == []
+    assert actual["table_names"] == schema["table_names"]
+    assert actual["columns"] == {
+        name: [tuple(column) for column in columns] for name, columns in schema["columns"].items()
+    }
+    assert actual["constraints"] == schema["constraints"]
+    assert actual["geometry_columns"] == [("findings", "geom", "POINT", 2180, 0, 0)]
+    return [
+        {
+            "finding_id": row[1],
+            "rule_id": row[2],
+            "severity": row[3],
+            "target": json.loads(row[10]),
+            "details": json.loads(row[11]),
+            "point": list(row[-1][1:]) if row[-1] is not None else None,
+        }
+        for row in actual["rows"]
+    ]
+
+
+def test_corpus_manifest_declares_every_built_in_rule_and_pinned_input() -> None:
+    assert MANIFEST["corpus_version"] == 1
+    assert MANIFEST["canonical_json_profile"] == "RFC 8785"
+    cases = MANIFEST["cases"]
+    assert len({case["id"] for case in cases}) == len(cases)
+    assert set(MANIFEST["rule_types"]) == RULE_TYPES
+    obligations = {obligation for case in cases for obligation in case["coverage"]}
+    assert {f"rule:{name}:pass" for name in RULE_TYPES} <= obligations
+    assert {f"rule:{name}:finding" for name in RULE_TYPES} <= obligations
+    assert {"format:geopackage", "format:shapefile_zip"} <= obligations
+    for paths in MANIFEST["supplemental_evidence"].values():
+        assert all((ROOT.parent.parent.parent / path).is_file() for path in paths)
+    for case in cases:
+        assert case["surfaces"] == ["core", "cli"]
+        assert case["purpose"]
+        for key in ("package", "contract"):
+            source = case[key]
+            assert _hash((ROOT / source["path"]).read_bytes()) == source["sha256"]
+
+
+@pytest.mark.parametrize("case", MANIFEST["cases"], ids=lambda case: case["id"])
+def test_normative_case_through_public_core_and_real_cli(
+    case: dict[str, Any], tmp_path: Path
+) -> None:
+    package = (ROOT / case["package"]["path"]).read_bytes()
+    contract = (ROOT / case["contract"]["path"]).read_bytes()
+    budget = replace(ResourceBudget.phase01_local_v1(), **case.get("budget_overrides", {}))
+    expected = case["expected"]
+    package_path = ROOT / case["package"]["path"]
+    contract_path = ROOT / case["contract"]["path"]
+    options = [
+        item
+        for key, value in case.get("budget_overrides", {}).items()
+        for item in ("--limit", f"{key}={value}")
+    ]
+
+    if expected["family"] == "result":
+        result = validate_delivery_package(
+            package,
+            contract,
+            resource_budget=budget,
+            execution_control=ExecutionControl(10),
+        )
+        canonical = serialize_validation_result_json(result)
+        cli = CliRunner().invoke(
+            click_cli,
+            ["validate", str(package_path), "--contract", str(contract_path), *options],
+        )
+        assert cli.exit_code == expected["exit_code"]
+        assert cli.stderr_bytes == b""
+        assert cli.stdout_bytes == canonical
+        assert result.verdict.value == expected["verdict"]
+        assert [finding.rule_id for finding in result.findings] == expected["finding_rule_ids"]
+        declarations = yaml.safe_load(contract)["rules"]
+        rule_types = {rule["rule_id"]: rule["type"] for rule in declarations}
+        assert {
+            f"rule:{rule_types[finding.rule_id]}:finding" for finding in result.findings
+        } <= set(case["coverage"])
+        if "verdict:pass" in case["coverage"] and not result.findings:
+            assert all(outcome.status == "completed" for outcome in result.rule_outcomes)
+        assert [finding.target["kind"] for finding in result.findings] == expected["target_kinds"]
+        assert [finding.severity.value for finding in result.findings] == expected["severities"]
+        assert (
+            sum(outcome.status == "not_evaluated" for outcome in result.rule_outcomes)
+            == expected["not_evaluated"]
+        )
+        if "not_evaluated_roots" in expected:
+            assert {
+                outcome.rule_id: list(outcome.root_blocking_finding_ids)
+                for outcome in result.rule_outcomes
+                if outcome.status == "not_evaluated"
+            } == expected["not_evaluated_roots"]
+        assert canonical == serialize_validation_result_json(result)
+        if result.provenance.compatibility_fingerprint == MANIFEST["certified_fingerprint"]:
+            assert _hash(canonical) == expected["json_sha256"]
+            assert canonical == (ROOT / expected["json"]).read_bytes()
+
+        artifact = tmp_path / "findings.gpkg"
+        write_findings_geopackage(result, artifact)
+        logical = json.loads((ROOT / expected["findings"]).read_text())
+        assert _artifact_rows(artifact) == logical["rows"]
+        if result.provenance.compatibility_fingerprint == MANIFEST["certified_fingerprint"]:
+            assert inspect_findings(artifact)["result"][0][4] == logical["result_sha256"]
+    else:
+        failure_type = (
+            ContractValidationError
+            if expected["family"] == "contract_validation_failure"
+            else TechnicalFailure
+        )
+        with pytest.raises(failure_type) as error:
+            validate_delivery_package(
+                package,
+                contract,
+                resource_budget=budget,
+                execution_control=ExecutionControl(10),
+            )
+        assert isinstance(error.value, ContractValidationError | TechnicalFailure)
+        assert error.value.code == expected["code"]
+        cli = CliRunner().invoke(
+            click_cli,
+            [
+                "validate",
+                str(package_path),
+                "--contract",
+                str(contract_path),
+                "--error-format",
+                "json",
+                *options,
+            ],
+        )
+        assert cli.exit_code == expected["exit_code"]
+        assert cli.stdout_bytes == b""
+        diagnostic = json.loads(cli.stderr_bytes)
+        assert diagnostic["code"] == expected["code"]
+        assert diagnostic["kind"] == expected["family"]
+        assert diagnostic == json.loads((ROOT / expected["diagnostic"]).read_text())
+        assert _hash((ROOT / expected["diagnostic"]).read_bytes()) == expected["diagnostic_sha256"]
+
+
+@pytest.mark.parametrize("case_id", ["baseline_gpkg", "endpoint_strict"])
+def test_real_cli_publishes_both_artifacts_from_corpus_case(case_id: str, tmp_path: Path) -> None:
+    case = next(item for item in MANIFEST["cases"] if item["id"] == case_id)
+    expected = case["expected"]
+    json_path = tmp_path / "result.json"
+    findings_path = tmp_path / "findings.gpkg"
+
+    cli = CliRunner().invoke(
+        click_cli,
+        [
+            "validate",
+            str(ROOT / case["package"]["path"]),
+            "--contract",
+            str(ROOT / case["contract"]["path"]),
+            "--json",
+            str(json_path),
+            "--findings",
+            str(findings_path),
+        ],
+    )
+
+    assert cli.exit_code == expected["exit_code"]
+    assert cli.stdout_bytes == cli.stderr_bytes == b""
+    assert json_path.read_bytes() == (ROOT / expected["json"]).read_bytes()
+    assert (
+        _artifact_rows(findings_path)
+        == json.loads((ROOT / expected["findings"]).read_text())["rows"]
+    )
+
+
+def test_sufficient_budget_changes_and_repeat_runs_preserve_canonical_result() -> None:
+    case = next(item for item in MANIFEST["cases"] if item["id"] == "endpoint_strict")
+    package = (ROOT / case["package"]["path"]).read_bytes()
+    contract = (ROOT / case["contract"]["path"]).read_bytes()
+    default = ResourceBudget.phase01_local_v1()
+    smaller = replace(default, max_source_bytes=len(package), max_findings=4)
+    outcomes = [
+        serialize_validation_result_json(
+            validate_delivery_package(
+                package,
+                contract,
+                resource_budget=budget,
+                execution_control=ExecutionControl(10),
+            )
+        )
+        for budget in (default, smaller, default)
+    ]
+    assert outcomes[0] == outcomes[1] == outcomes[2]
+
+
+def test_committed_generators_reproduce_inputs_on_certified_stack() -> None:
+    case = MANIFEST["cases"][0]
+    result = validate_delivery_package(
+        (ROOT / case["package"]["path"]).read_bytes(),
+        (ROOT / case["contract"]["path"]).read_bytes(),
+        resource_budget=ResourceBudget.phase01_local_v1(),
+        execution_control=ExecutionControl(10),
+    )
+    if result.provenance.compatibility_fingerprint != MANIFEST["certified_fingerprint"]:
+        pytest.skip("Byte-exact generator reproduction is certified on the locked Linux stack.")
+    for generator in ("build_packages.py", "build_contracts.py"):
+        completed = run(
+            [executable, str(ROOT / "generators" / generator), "--check"],
+            capture_output=True,
+            check=False,
+        )
+        assert completed.returncode == 0, completed.stderr.decode()

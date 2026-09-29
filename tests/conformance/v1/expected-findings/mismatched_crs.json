@@ -1,0 +1,20 @@
+{
+  "result_sha256": "sha256:0da6423e54fbe34bb5070f8042e671ab6eabdb7807bc4a0f0da2284bdf918566",
+  "rows": [
+    {
+      "finding_id": "F000001",
+      "rule_id": "lines_crs_matches",
+      "severity": "error",
+      "target": {
+        "kind": "layer",
+        "layer": "lines"
+      },
+      "details": {
+        "actual_crs": "EPSG:4326",
+        "expected_crs": "EPSG:2180",
+        "layer": "lines"
+      },
+      "point": null
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "result_sha256": "sha256:aca66bc428fd1f708dba7b2d4b46421e2694c21935c3c42a6fb40b5668441ae3",
+  "rows": [
+    {
+      "finding_id": "F000001",
+      "rule_id": "lines_within_boundary",
+      "severity": "error",
+      "target": {
+        "feature_ref": {
+          "index": 1
+        },
+        "kind": "feature",
+        "layer": "lines"
+      },
+      "details": {
+        "layer": "lines",
+        "reason": "outside_boundary"
+      },
+      "point": [
+        0.0,
+        10.0
+      ]
+    }
+  ]
+}

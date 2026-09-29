@@ -1,0 +1,18 @@
+{
+  "result_sha256": "sha256:ec8af0ba1bca32c6e3aed4ab75a3783806070fa3f45693b5ea4f08ba75fd5cca",
+  "rows": [
+    {
+      "finding_id": "F000001",
+      "rule_id": "absent_layer",
+      "severity": "warning",
+      "target": {
+        "kind": "layer",
+        "layer": "absent"
+      },
+      "details": {
+        "layer": "absent"
+      },
+      "point": null
+    }
+  ]
+}

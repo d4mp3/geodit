@@ -1,0 +1,19 @@
+{
+  "result_sha256": "sha256:a2c4d60a9d127de7c64126d39e3fee34ac7a149a549d8b608eb329e3c94ecb95",
+  "rows": [
+    {
+      "finding_id": "F000001",
+      "rule_id": "lines_crs_present",
+      "severity": "error",
+      "target": {
+        "kind": "layer",
+        "layer": "lines"
+      },
+      "details": {
+        "layer": "lines",
+        "reason": "missing"
+      },
+      "point": null
+    }
+  ]
+}

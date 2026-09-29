@@ -103,6 +103,9 @@ engine release and compatibility fingerprint, the conformance corpus version, an
 the Execution Profile. The result schema governs the JSON representation; there
 is no separate JSON artifact version. Exact Linux x86-64 examples and their
 certified engine fingerprint live in [the JSON corpus](tests/corpus/json_v1/README.md).
+The [Phase 01 conformance corpus](tests/conformance/v1/README.md) adds the
+industry-neutral lines-and-points contract, both Delivery Package formats,
+Rule and failure cases, CLI adapter matrix, and reviewed artifact expectations.
 
 Call `geolint_core.write_findings_geopackage(result, destination)` to publish
 the optional GeoPackage from a completed result. The `replace=True` argument

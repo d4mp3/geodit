@@ -9,7 +9,7 @@ repos:
       - id: check-yaml
       - id: detect-private-key
       - id: end-of-file-fixer
-        exclude: ^tests/corpus/json_v1/(pass|nonblocking|fail|not_evaluated)\.json$
+        exclude: ^tests/(corpus/json_v1/(pass|nonblocking|fail|not_evaluated)|conformance/v1/expected-json/[^/]+)\.json$
       - id: mixed-line-ending
       - id: trailing-whitespace
 

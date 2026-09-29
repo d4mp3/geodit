@@ -1,0 +1,15 @@
+schema_version: 1
+contract_id: geolint-phase01-reference
+contract_version: 1.0.0
+expected_crs: EPSG:2180
+rules:
+  - rule_id: absent_column
+    type: required_columns
+    severity: error
+    suggested_action: Add the absent field.
+    config: {layer: lines, columns: [absent]}
+  - rule_id: required_layers
+    type: required_layers
+    severity: error
+    suggested_action: Add lines.
+    config: {layers: [lines]}

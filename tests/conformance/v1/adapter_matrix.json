@@ -1,0 +1,29 @@
+{
+  "adapter_matrix_version": 1,
+  "scenarios": [
+    {"id": "path_geopackage", "case": "baseline_gpkg", "transport": "path", "command": "validate", "output": "stdout"},
+    {"id": "stdin_geopackage", "case": "baseline_gpkg", "transport": "stdin", "command": "validate", "output": "stdout"},
+    {"id": "renamed_zip", "case": "baseline_zip", "transport": "renamed", "command": "validate", "output": "stdout"},
+    {"id": "alias_v", "case": "duplicate_id", "transport": "path", "command": "v", "output": "stdout"},
+    {"id": "json_file", "case": "endpoint_strict", "transport": "path", "command": "validate", "output": "file"},
+    {"id": "empty_findings", "case": "baseline_gpkg", "transport": "path", "command": "validate", "output": "file", "findings": true},
+    {"id": "populated_findings", "case": "endpoint_strict", "transport": "path", "command": "validate", "output": "file", "findings": true},
+    {"id": "bounded_status", "case": "missing_layer_warning", "transport": "path", "command": "validate", "output": "stdout", "status": "always"}
+  ],
+  "exit_codes": {
+    "0": "baseline_gpkg",
+    "1": "endpoint_strict",
+    "2": "source_limit",
+    "3": "invalid_contract",
+    "4": "unsupported",
+    "5": "tests/test_cli_artifact_publication.py::test_existing_json_requires_replace_and_is_replaced_atomically",
+    "64": "tests/test_cli_presentation.py::test_structured_configuration_diagnostic",
+    "130": "tests/test_execution_control.py::test_cli_interrupt_exits_without_json"
+  },
+  "additional_policies": {
+    "output_collision_and_replacement": "tests/test_cli_artifact_publication.py",
+    "custom_profiles_and_overrides": "tests/test_cli_execution_profile.py",
+    "safe_presentation_and_structured_errors": "tests/test_cli_presentation.py",
+    "cooperative_interruption": "tests/test_execution_control.py"
+  }
+}

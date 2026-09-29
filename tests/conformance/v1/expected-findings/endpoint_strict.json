@@ -1,0 +1,113 @@
+{
+  "result_sha256": "sha256:dc319c6620f57a2a5a7dcd83fe4fdbe89fee10632aa9108c3990e46b0d88ed35",
+  "rows": [
+    {
+      "finding_id": "F000001",
+      "rule_id": "endpoints_near_points",
+      "severity": "error",
+      "target": {
+        "feature_ref": {
+          "index": 0
+        },
+        "kind": "feature",
+        "layer": "lines"
+      },
+      "details": {
+        "distance_m": 1,
+        "endpoint": [
+          0,
+          0
+        ],
+        "max_distance_m": 0.5,
+        "nearest_target_feature_ref": {
+          "index": 0
+        }
+      },
+      "point": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "finding_id": "F000002",
+      "rule_id": "endpoints_near_points",
+      "severity": "error",
+      "target": {
+        "feature_ref": {
+          "index": 0
+        },
+        "kind": "feature",
+        "layer": "lines"
+      },
+      "details": {
+        "distance_m": 1,
+        "endpoint": [
+          10,
+          0
+        ],
+        "max_distance_m": 0.5,
+        "nearest_target_feature_ref": {
+          "index": 1
+        }
+      },
+      "point": [
+        10.0,
+        0.0
+      ]
+    },
+    {
+      "finding_id": "F000003",
+      "rule_id": "endpoints_near_points",
+      "severity": "error",
+      "target": {
+        "feature_ref": {
+          "index": 1
+        },
+        "kind": "feature",
+        "layer": "lines"
+      },
+      "details": {
+        "distance_m": 1,
+        "endpoint": [
+          0,
+          10
+        ],
+        "max_distance_m": 0.5,
+        "nearest_target_feature_ref": {
+          "index": 2
+        }
+      },
+      "point": [
+        0.0,
+        10.0
+      ]
+    },
+    {
+      "finding_id": "F000004",
+      "rule_id": "endpoints_near_points",
+      "severity": "error",
+      "target": {
+        "feature_ref": {
+          "index": 1
+        },
+        "kind": "feature",
+        "layer": "lines"
+      },
+      "details": {
+        "distance_m": 1,
+        "endpoint": [
+          10,
+          10
+        ],
+        "max_distance_m": 0.5,
+        "nearest_target_feature_ref": {
+          "index": 3
+        }
+      },
+      "point": [
+        10.0,
+        10.0
+      ]
+    }
+  ]
+}

@@ -1,0 +1,923 @@
+{
+  "corpus_version": 1,
+  "canonical_json_profile": "RFC 8785",
+  "certified_fingerprint": "9c4be60427a9f5570faa7f3442da91411c16486e8296e567619888c869199b7b",
+  "rule_types": [
+    "required_layers",
+    "required_columns",
+    "field_types",
+    "unique_values",
+    "crs_present",
+    "crs_matches",
+    "geometry_not_empty",
+    "geometry_valid",
+    "coordinate_range",
+    "within_boundary",
+    "endpoint_near_feature"
+  ],
+  "cases": [
+    {
+      "id": "baseline_gpkg",
+      "purpose": "The generic lines-and-points reference passes as a GeoPackage",
+      "coverage": [
+        "format:geopackage",
+        "rule:required_layers:pass",
+        "rule:required_columns:pass",
+        "rule:field_types:pass",
+        "rule:unique_values:pass",
+        "rule:crs_present:pass",
+        "rule:crs_matches:pass",
+        "rule:geometry_not_empty:pass",
+        "rule:geometry_valid:pass",
+        "rule:coordinate_range:pass",
+        "rule:within_boundary:pass",
+        "rule:endpoint_near_feature:pass",
+        "verdict:pass",
+        "artifact:empty",
+        "boundary:bbox"
+      ],
+      "package": {
+        "path": "packages/baseline.gpkg",
+        "sha256": "sha256:cca39e34ce9e72703cd9335f3b22e1f016dadb6d28edf54226913c53d0a4b5de"
+      },
+      "contract": {
+        "path": "contracts/reference.yml",
+        "sha256": "sha256:1f0e792337578c1f5ffbdef344c6363df1b1fa9af254f1c151199bc95e17d72e"
+      },
+      "surfaces": [
+        "core",
+        "cli"
+      ],
+      "expected": {
+        "family": "result",
+        "exit_code": 0,
+        "verdict": "pass",
+        "finding_rule_ids": [],
+        "target_kinds": [],
+        "severities": [],
+        "not_evaluated": 0,
+        "json": "expected-json/baseline_gpkg.json",
+        "json_sha256": "sha256:b246149866f90ba3faff806182b2683d16b2bcdcaf12eae80bdbb3732f982ee0",
+        "findings": "expected-findings/baseline_gpkg.json"
+      }
+    },
+    {
+      "id": "baseline_zip",
+      "purpose": "Equivalent Shapefile ZIP passes the reference",
+      "coverage": [
+        "format:shapefile_zip",
+        "rule:required_layers:pass",
+        "rule:required_columns:pass",
+        "rule:field_types:pass",
+        "rule:unique_values:pass",
+        "rule:crs_present:pass",
+        "rule:crs_matches:pass",
+        "rule:geometry_not_empty:pass",
+        "rule:geometry_valid:pass",
+        "rule:coordinate_range:pass",
+        "rule:within_boundary:pass",
+        "rule:endpoint_near_feature:pass",
+        "verdict:pass",
+        "artifact:empty"
+      ],
+      "package": {
+        "path": "packages/baseline.zip",
+        "sha256": "sha256:6a7030b23c64f7963c89999389398614479a05a5d72a02db856f92f92b2e03ee"
+      },
+      "contract": {
+        "path": "contracts/reference.yml",
+        "sha256": "sha256:1f0e792337578c1f5ffbdef344c6363df1b1fa9af254f1c151199bc95e17d72e"
+      },
+      "surfaces": [
+        "core",
+        "cli"
+      ],
+      "expected": {
+        "family": "result",
+        "exit_code": 0,
+        "verdict": "pass",
+        "finding_rule_ids": [],
+        "target_kinds": [],
+        "severities": [],
+        "not_evaluated": 0,
+        "json": "expected-json/baseline_zip.json",
+        "json_sha256": "sha256:d7cde9dc28d8d722908ffbbc4a93b47c72b639d9e95d4e41ba0ca84699587a89",
+        "findings": "expected-findings/baseline_zip.json"
+      }
+    },
+    {
+      "id": "duplicate_id",
+      "purpose": "Duplicate line IDs produce feature Findings",
+      "coverage": [
+        "rule:unique_values:finding",
+        "target:feature",
+        "artifact:point",
+        "severity:error"
+      ],
+      "package": {
+        "path": "packages/duplicate_id.gpkg",
+        "sha256": "sha256:6a29c733bdf2d1b010579be855a7f4a454b209c4ad5b82d4b4d60fde28826369"
+      },
+      "contract": {
+        "path": "contracts/reference.yml",
+        "sha256": "sha256:1f0e792337578c1f5ffbdef344c6363df1b1fa9af254f1c151199bc95e17d72e"
+      },
+      "surfaces": [
+        "core",
+        "cli"
+      ],
+      "expected": {
+        "family": "result",
+        "exit_code": 1,
+        "verdict": "fail",
+        "finding_rule_ids": [
+          "line_ids_unique",
+          "line_ids_unique"
+        ],
+        "target_kinds": [
+          "feature",
+          "feature"
+        ],
+        "severities": [
+          "error",
+          "error"
+        ],
+        "not_evaluated": 0,
+        "json": "expected-json/duplicate_id.json",
+        "json_sha256": "sha256:4e516e4918cf6080396db9be3fd98f2ef2b2d10a12e7e36dcaa012c2fa779b30",
+        "findings": "expected-findings/duplicate_id.json"
+      }
+    },
+    {
+      "id": "null_line",
+      "purpose": "Null line geometry fails while its peer remains eligible",
+      "coverage": [
+        "rule:geometry_not_empty:finding",
+        "eligibility:feature_local",
+        "artifact:null"
+      ],
+      "package": {
+        "path": "packages/null_line.gpkg",
+        "sha256": "sha256:a6148c93d7f400325bdc6904f79e323dc447cdb8bd787f10dc0213a4bdccbba8"
+      },
+      "contract": {
+        "path": "contracts/reference.yml",
+        "sha256": "sha256:1f0e792337578c1f5ffbdef344c6363df1b1fa9af254f1c151199bc95e17d72e"
+      },
+      "surfaces": [
+        "core",
+        "cli"
+      ],
+      "expected": {
+        "family": "result",
+        "exit_code": 1,
+        "verdict": "fail",
+        "finding_rule_ids": [
+          "lines_geometry_not_empty"
+        ],
+        "target_kinds": [
+          "feature"
+        ],
+        "severities": [
+          "error"
+        ],
+        "not_evaluated": 0,
+        "json": "expected-json/null_line.json",
+        "json_sha256": "sha256:096bf9493a858c26a9d71131c62a24d90c5ef2f244580e945a562fab95c4a0b6",
+        "findings": "expected-findings/null_line.json"
+      }
+    },
+    {
+      "id": "invalid_line",
+      "purpose": "Invalid line geometry fails without input rejection",
+      "coverage": [
+        "rule:geometry_valid:finding",
+        "eligibility:feature_local"
+      ],
+      "package": {
+        "path": "packages/invalid_line.gpkg",
+        "sha256": "sha256:8323a4d99b242b0c005ef62b8fff4444c210c95cd1599fc33492ff1b081c6763"
+      },
+      "contract": {
+        "path": "contracts/reference.yml",
+        "sha256": "sha256:1f0e792337578c1f5ffbdef344c6363df1b1fa9af254f1c151199bc95e17d72e"
+      },
+      "surfaces": [
+        "core",
+        "cli"
+      ],
+      "expected": {
+        "family": "result",
+        "exit_code": 1,
+        "verdict": "fail",
+        "finding_rule_ids": [
+          "lines_geometry_valid"
+        ],
+        "target_kinds": [
+          "feature"
+        ],
+        "severities": [
+          "error"
+        ],
+        "not_evaluated": 0,
+        "json": "expected-json/invalid_line.json",
+        "json_sha256": "sha256:7416b864baa75f3c145cbe909ac6e30c72cd6ad4cb9d7503a49dae1e8388462e",
+        "findings": "expected-findings/invalid_line.json"
+      }
+    },
+    {
+      "id": "mismatched_crs",
+      "purpose": "Mismatched CRS is representable nonconformance",
+      "coverage": [
+        "rule:crs_matches:finding",
+        "outcome:not_evaluated"
+      ],
+      "package": {
+        "path": "packages/mismatched_crs.gpkg",
+        "sha256": "sha256:e8b2e0d90a2cdee8d882bf7e5281fdef30c469d8d205f13d80869233d7939cae"
+      },
+      "contract": {
+        "path": "contracts/reference.yml",
+        "sha256": "sha256:1f0e792337578c1f5ffbdef344c6363df1b1fa9af254f1c151199bc95e17d72e"
+      },
+      "surfaces": [
+        "core",
+        "cli"
+      ],
+      "expected": {
+        "family": "result",
+        "exit_code": 1,
+        "verdict": "fail",
+        "finding_rule_ids": [
+          "lines_crs_matches"
+        ],
+        "target_kinds": [
+          "layer"
+        ],
+        "severities": [
+          "error"
+        ],
+        "not_evaluated": 3,
+        "json": "expected-json/mismatched_crs.json",
+        "json_sha256": "sha256:0da6423e54fbe34bb5070f8042e671ab6eabdb7807bc4a0f0da2284bdf918566",
+        "findings": "expected-findings/mismatched_crs.json",
+        "not_evaluated_roots": {
+          "endpoints_near_points": [
+            "F000001"
+          ],
+          "lines_within_boundary": [
+            "F000001"
+          ],
+          "lines_coordinate_range": [
+            "F000001"
+          ]
+        }
+      }
+    },
+    {
+      "id": "missing_line_crs",
+      "purpose": "Missing Shapefile CRS reaches the CRS Rule",
+      "coverage": [
+        "rule:crs_present:finding",
+        "outcome:not_evaluated",
+        "format:shapefile_zip"
+      ],
+      "package": {
+        "path": "packages/missing_line_crs.zip",
+        "sha256": "sha256:0b1bd606470e74549c98b5ac8e43b6b0b2bf909702c46f9e6c3964e3ae927f32"
+      },
+      "contract": {
+        "path": "contracts/reference.yml",
+        "sha256": "sha256:1f0e792337578c1f5ffbdef344c6363df1b1fa9af254f1c151199bc95e17d72e"
+      },
+      "surfaces": [
+        "core",
+        "cli"
+      ],
+      "expected": {
+        "family": "result",
+        "exit_code": 1,
+        "verdict": "fail",
+        "finding_rule_ids": [
+          "lines_crs_present"
+        ],
+        "target_kinds": [
+          "layer"
+        ],
+        "severities": [
+          "error"
+        ],
+        "not_evaluated": 4,
+        "json": "expected-json/missing_line_crs.json",
+        "json_sha256": "sha256:a2c4d60a9d127de7c64126d39e3fee34ac7a149a549d8b608eb329e3c94ecb95",
+        "findings": "expected-findings/missing_line_crs.json",
+        "not_evaluated_roots": {
+          "endpoints_near_points": [
+            "F000001"
+          ],
+          "lines_within_boundary": [
+            "F000001"
+          ],
+          "lines_coordinate_range": [
+            "F000001"
+          ],
+          "lines_crs_matches": [
+            "F000001"
+          ]
+        }
+      }
+    },
+    {
+      "id": "endpoint_strict",
+      "purpose": "Endpoint threshold below one metre fails",
+      "coverage": [
+        "rule:endpoint_near_feature:finding",
+        "artifact:point"
+      ],
+      "package": {
+        "path": "packages/baseline.gpkg",
+        "sha256": "sha256:cca39e34ce9e72703cd9335f3b22e1f016dadb6d28edf54226913c53d0a4b5de"
+      },
+      "contract": {
+        "path": "contracts/endpoint_strict.yml",
+        "sha256": "sha256:f743b417026dd8229b39dcd5d10e49b64033f76f4ecf01ff96e0d216fb4e408b"
+      },
+      "surfaces": [
+        "core",
+        "cli"
+      ],
+      "expected": {
+        "family": "result",
+        "exit_code": 1,
+        "verdict": "fail",
+        "finding_rule_ids": [
+          "endpoints_near_points",
+          "endpoints_near_points",
+          "endpoints_near_points",
+          "endpoints_near_points"
+        ],
+        "target_kinds": [
+          "feature",
+          "feature",
+          "feature",
+          "feature"
+        ],
+        "severities": [
+          "error",
+          "error",
+          "error",
+          "error"
+        ],
+        "not_evaluated": 0,
+        "json": "expected-json/endpoint_strict.json",
+        "json_sha256": "sha256:dc319c6620f57a2a5a7dcd83fe4fdbe89fee10632aa9108c3990e46b0d88ed35",
+        "findings": "expected-findings/endpoint_strict.json"
+      }
+    },
+    {
+      "id": "boundary_narrow",
+      "purpose": "Boundary BBOX rejects out-of-range vertices",
+      "coverage": [
+        "rule:coordinate_range:finding",
+        "boundary:bbox"
+      ],
+      "package": {
+        "path": "packages/baseline.gpkg",
+        "sha256": "sha256:cca39e34ce9e72703cd9335f3b22e1f016dadb6d28edf54226913c53d0a4b5de"
+      },
+      "contract": {
+        "path": "contracts/boundary_narrow.yml",
+        "sha256": "sha256:cd41f5738031d9f43c05b150c8e2b949f5ad85f1c493d80dff90f276351e8f92"
+      },
+      "surfaces": [
+        "core",
+        "cli"
+      ],
+      "expected": {
+        "family": "result",
+        "exit_code": 1,
+        "verdict": "fail",
+        "finding_rule_ids": [
+          "lines_coordinate_range",
+          "lines_coordinate_range"
+        ],
+        "target_kinds": [
+          "feature",
+          "feature"
+        ],
+        "severities": [
+          "error",
+          "error"
+        ],
+        "not_evaluated": 0,
+        "json": "expected-json/boundary_narrow.json",
+        "json_sha256": "sha256:a37e317d8bfa00e11ce4c0d5f7ce1baa4ec981de952ff20ab8aaea556faacce8",
+        "findings": "expected-findings/boundary_narrow.json"
+      }
+    },
+    {
+      "id": "boundary_wkt",
+      "purpose": "WKT Boundary rejects a line outside the polygon",
+      "coverage": [
+        "rule:within_boundary:finding",
+        "boundary:wkt"
+      ],
+      "package": {
+        "path": "packages/baseline.gpkg",
+        "sha256": "sha256:cca39e34ce9e72703cd9335f3b22e1f016dadb6d28edf54226913c53d0a4b5de"
+      },
+      "contract": {
+        "path": "contracts/boundary_wkt.yml",
+        "sha256": "sha256:f3cae6624b58ecb0c0d774fc2cfa71bcd363714220caf85f91cbbcffbcf8c806"
+      },
+      "surfaces": [
+        "core",
+        "cli"
+      ],
+      "expected": {
+        "family": "result",
+        "exit_code": 1,
+        "verdict": "fail",
+        "finding_rule_ids": [
+          "lines_within_boundary"
+        ],
+        "target_kinds": [
+          "feature"
+        ],
+        "severities": [
+          "error"
+        ],
+        "not_evaluated": 0,
+        "json": "expected-json/boundary_wkt.json",
+        "json_sha256": "sha256:aca66bc428fd1f708dba7b2d4b46421e2694c21935c3c42a6fb40b5668441ae3",
+        "findings": "expected-findings/boundary_wkt.json"
+      }
+    },
+    {
+      "id": "field_type_mismatch",
+      "purpose": "A declared scalar type mismatch targets a field",
+      "coverage": [
+        "rule:field_types:finding",
+        "target:field"
+      ],
+      "package": {
+        "path": "packages/baseline.gpkg",
+        "sha256": "sha256:cca39e34ce9e72703cd9335f3b22e1f016dadb6d28edf54226913c53d0a4b5de"
+      },
+      "contract": {
+        "path": "contracts/field_type_mismatch.yml",
+        "sha256": "sha256:be889700921dadae12c16b61c7307e928b3a863166477f1aa2c93da033fd7180"
+      },
+      "surfaces": [
+        "core",
+        "cli"
+      ],
+      "expected": {
+        "family": "result",
+        "exit_code": 1,
+        "verdict": "fail",
+        "finding_rule_ids": [
+          "line_id_type"
+        ],
+        "target_kinds": [
+          "field"
+        ],
+        "severities": [
+          "error"
+        ],
+        "not_evaluated": 0,
+        "json": "expected-json/field_type_mismatch.json",
+        "json_sha256": "sha256:4bffab47420e2fa11681fee40808b0eee2e5fa0be1ddb6f55e04653af6e5d2b2",
+        "findings": "expected-findings/field_type_mismatch.json"
+      }
+    },
+    {
+      "id": "missing_column",
+      "purpose": "A missing required field targets a field",
+      "coverage": [
+        "rule:required_columns:finding",
+        "target:field"
+      ],
+      "package": {
+        "path": "packages/baseline.gpkg",
+        "sha256": "sha256:cca39e34ce9e72703cd9335f3b22e1f016dadb6d28edf54226913c53d0a4b5de"
+      },
+      "contract": {
+        "path": "contracts/missing_column.yml",
+        "sha256": "sha256:3680c0d560982e2cb0753cdae38cddb3a94f5914e0ad110cfabd92edd6d5d13f"
+      },
+      "surfaces": [
+        "core",
+        "cli"
+      ],
+      "expected": {
+        "family": "result",
+        "exit_code": 1,
+        "verdict": "fail",
+        "finding_rule_ids": [
+          "absent_column"
+        ],
+        "target_kinds": [
+          "field"
+        ],
+        "severities": [
+          "error"
+        ],
+        "not_evaluated": 0,
+        "json": "expected-json/missing_column.json",
+        "json_sha256": "sha256:31ba814c7e99f36288e666bc4f21f98ffbb556be8cece7f38b98a483a93282c6",
+        "findings": "expected-findings/missing_column.json"
+      }
+    },
+    {
+      "id": "missing_layer_info",
+      "purpose": "An informational missing layer leaves PASS",
+      "coverage": [
+        "rule:required_layers:finding",
+        "severity:info",
+        "target:layer",
+        "verdict:pass"
+      ],
+      "package": {
+        "path": "packages/baseline.gpkg",
+        "sha256": "sha256:cca39e34ce9e72703cd9335f3b22e1f016dadb6d28edf54226913c53d0a4b5de"
+      },
+      "contract": {
+        "path": "contracts/missing_layer_info.yml",
+        "sha256": "sha256:80dd6d536a0caf18491424e2eb6d34a2659c67c94722c250c7add8c4bbac24e9"
+      },
+      "surfaces": [
+        "core",
+        "cli"
+      ],
+      "expected": {
+        "family": "result",
+        "exit_code": 0,
+        "verdict": "pass",
+        "finding_rule_ids": [
+          "absent_layer"
+        ],
+        "target_kinds": [
+          "layer"
+        ],
+        "severities": [
+          "info"
+        ],
+        "not_evaluated": 0,
+        "json": "expected-json/missing_layer_info.json",
+        "json_sha256": "sha256:d0973461e4ee3b7ba69c7e19971d5be727116da004fa0c02cd420ab524b083b9",
+        "findings": "expected-findings/missing_layer_info.json"
+      }
+    },
+    {
+      "id": "missing_layer_warning",
+      "purpose": "A warning missing layer leaves PASS",
+      "coverage": [
+        "rule:required_layers:finding",
+        "severity:warning",
+        "target:layer",
+        "verdict:pass"
+      ],
+      "package": {
+        "path": "packages/baseline.gpkg",
+        "sha256": "sha256:cca39e34ce9e72703cd9335f3b22e1f016dadb6d28edf54226913c53d0a4b5de"
+      },
+      "contract": {
+        "path": "contracts/missing_layer_warning.yml",
+        "sha256": "sha256:d07248f89ba4c246e159fe2c5566441117483ed57c7e4ebe7e31f1ace089a1dc"
+      },
+      "surfaces": [
+        "core",
+        "cli"
+      ],
+      "expected": {
+        "family": "result",
+        "exit_code": 0,
+        "verdict": "pass",
+        "finding_rule_ids": [
+          "absent_layer"
+        ],
+        "target_kinds": [
+          "layer"
+        ],
+        "severities": [
+          "warning"
+        ],
+        "not_evaluated": 0,
+        "json": "expected-json/missing_layer_warning.json",
+        "json_sha256": "sha256:ec8af0ba1bca32c6e3aed4ab75a3783806070fa3f45693b5ea4f08ba75fd5cca",
+        "findings": "expected-findings/missing_layer_warning.json"
+      }
+    },
+    {
+      "id": "missing_layer_critical",
+      "purpose": "A critical missing layer makes FAIL",
+      "coverage": [
+        "rule:required_layers:finding",
+        "severity:critical",
+        "target:layer",
+        "verdict:fail"
+      ],
+      "package": {
+        "path": "packages/baseline.gpkg",
+        "sha256": "sha256:cca39e34ce9e72703cd9335f3b22e1f016dadb6d28edf54226913c53d0a4b5de"
+      },
+      "contract": {
+        "path": "contracts/missing_layer_critical.yml",
+        "sha256": "sha256:bf2b54da2e0a70b6e54543a7c7383fdc51a64d681b331e7bcf35ad175e1cb31e"
+      },
+      "surfaces": [
+        "core",
+        "cli"
+      ],
+      "expected": {
+        "family": "result",
+        "exit_code": 1,
+        "verdict": "fail",
+        "finding_rule_ids": [
+          "absent_layer"
+        ],
+        "target_kinds": [
+          "layer"
+        ],
+        "severities": [
+          "critical"
+        ],
+        "not_evaluated": 0,
+        "json": "expected-json/missing_layer_critical.json",
+        "json_sha256": "sha256:c753c929dd785a0aae333e5cadf7bbdc7bf97d459acb8c87badcb702223ae513",
+        "findings": "expected-findings/missing_layer_critical.json"
+      }
+    },
+    {
+      "id": "invalid_contract",
+      "purpose": "Invalid contract bytes fail before ingestion",
+      "coverage": [
+        "failure:contract_validation"
+      ],
+      "package": {
+        "path": "packages/baseline.gpkg",
+        "sha256": "sha256:cca39e34ce9e72703cd9335f3b22e1f016dadb6d28edf54226913c53d0a4b5de"
+      },
+      "contract": {
+        "path": "contracts/invalid.yml",
+        "sha256": "sha256:01d97dcb72647c2c3748e2202e9ba6cf8686fdda5c0f9e46caf18ce1724c10b9"
+      },
+      "surfaces": [
+        "core",
+        "cli"
+      ],
+      "expected": {
+        "family": "contract_validation_failure",
+        "exit_code": 3,
+        "code": "contract_validation_failed",
+        "diagnostic": "expected-errors/invalid_contract.json",
+        "diagnostic_sha256": "sha256:65b41b40de1c3f5bdf04352245a07966beadbaf43dc5313c7b9825dd4c233569"
+      }
+    },
+    {
+      "id": "contract_first",
+      "purpose": "Invalid contract takes precedence over unsupported content",
+      "coverage": [
+        "precedence:contract_first"
+      ],
+      "package": {
+        "path": "packages/unsupported.bin",
+        "sha256": "sha256:b8c9d089328e9ab663b24ed8881486e69e0774ca091ea356e12712a0c7885fb6"
+      },
+      "contract": {
+        "path": "contracts/invalid.yml",
+        "sha256": "sha256:01d97dcb72647c2c3748e2202e9ba6cf8686fdda5c0f9e46caf18ce1724c10b9"
+      },
+      "surfaces": [
+        "core",
+        "cli"
+      ],
+      "expected": {
+        "family": "contract_validation_failure",
+        "exit_code": 3,
+        "code": "contract_validation_failed",
+        "diagnostic": "expected-errors/contract_first.json",
+        "diagnostic_sha256": "sha256:65b41b40de1c3f5bdf04352245a07966beadbaf43dc5313c7b9825dd4c233569"
+      }
+    },
+    {
+      "id": "unsupported",
+      "purpose": "Unknown package content is unsupported",
+      "coverage": [
+        "failure:unsupported"
+      ],
+      "package": {
+        "path": "packages/unsupported.bin",
+        "sha256": "sha256:b8c9d089328e9ab663b24ed8881486e69e0774ca091ea356e12712a0c7885fb6"
+      },
+      "contract": {
+        "path": "contracts/reference.yml",
+        "sha256": "sha256:1f0e792337578c1f5ffbdef344c6363df1b1fa9af254f1c151199bc95e17d72e"
+      },
+      "surfaces": [
+        "core",
+        "cli"
+      ],
+      "expected": {
+        "family": "technical_failure",
+        "exit_code": 4,
+        "code": "unsupported_package_format",
+        "diagnostic": "expected-errors/unsupported.json",
+        "diagnostic_sha256": "sha256:d2fb67427d2a5f39abf6038e089c6d8db0e690cc7c737b712dcb9cd8e0a3c0b5"
+      }
+    },
+    {
+      "id": "malformed",
+      "purpose": "Truncated GeoPackage fails atomically",
+      "coverage": [
+        "failure:malformed"
+      ],
+      "package": {
+        "path": "packages/malformed.gpkg",
+        "sha256": "sha256:de0bc98db6618a548c47f7e442c70e657c7b8310f6473abdf94f13540fb25937"
+      },
+      "contract": {
+        "path": "contracts/reference.yml",
+        "sha256": "sha256:1f0e792337578c1f5ffbdef344c6363df1b1fa9af254f1c151199bc95e17d72e"
+      },
+      "surfaces": [
+        "core",
+        "cli"
+      ],
+      "expected": {
+        "family": "technical_failure",
+        "exit_code": 2,
+        "code": "delivery_package_unreadable",
+        "diagnostic": "expected-errors/malformed.json",
+        "diagnostic_sha256": "sha256:6230f5c1be2463a7825da4a85fb3a70fbbe74f69e7e0a378dcad3032a79cc1f2"
+      }
+    },
+    {
+      "id": "incomplete",
+      "purpose": "Incomplete Shapefile components fail atomically",
+      "coverage": [
+        "failure:incomplete"
+      ],
+      "package": {
+        "path": "packages/incomplete.zip",
+        "sha256": "sha256:293919a580e4249bb96d81f742b9ba4817f88d46112c2bfb2c52f207aa821844"
+      },
+      "contract": {
+        "path": "contracts/reference.yml",
+        "sha256": "sha256:1f0e792337578c1f5ffbdef344c6363df1b1fa9af254f1c151199bc95e17d72e"
+      },
+      "surfaces": [
+        "core",
+        "cli"
+      ],
+      "expected": {
+        "family": "technical_failure",
+        "exit_code": 2,
+        "code": "delivery_package_unreadable",
+        "diagnostic": "expected-errors/incomplete.json",
+        "diagnostic_sha256": "sha256:6230f5c1be2463a7825da4a85fb3a70fbbe74f69e7e0a378dcad3032a79cc1f2"
+      }
+    },
+    {
+      "id": "unsafe",
+      "purpose": "Parent-traversing ZIP member fails atomically",
+      "coverage": [
+        "failure:unsafe"
+      ],
+      "package": {
+        "path": "packages/unsafe.zip",
+        "sha256": "sha256:f8f2179a3d5ea437f85f9adeba81e0f6140f7cfbcb25e9f94fd7cfb8421c091b"
+      },
+      "contract": {
+        "path": "contracts/reference.yml",
+        "sha256": "sha256:1f0e792337578c1f5ffbdef344c6363df1b1fa9af254f1c151199bc95e17d72e"
+      },
+      "surfaces": [
+        "core",
+        "cli"
+      ],
+      "expected": {
+        "family": "technical_failure",
+        "exit_code": 2,
+        "code": "delivery_package_unreadable",
+        "diagnostic": "expected-errors/unsafe.json",
+        "diagnostic_sha256": "sha256:6230f5c1be2463a7825da4a85fb3a70fbbe74f69e7e0a378dcad3032a79cc1f2"
+      }
+    },
+    {
+      "id": "source_limit",
+      "purpose": "Source byte budget rejects the first byte over its limit",
+      "coverage": [
+        "budget:above_limit"
+      ],
+      "package": {
+        "path": "packages/baseline.gpkg",
+        "sha256": "sha256:cca39e34ce9e72703cd9335f3b22e1f016dadb6d28edf54226913c53d0a4b5de"
+      },
+      "contract": {
+        "path": "contracts/reference.yml",
+        "sha256": "sha256:1f0e792337578c1f5ffbdef344c6363df1b1fa9af254f1c151199bc95e17d72e"
+      },
+      "surfaces": [
+        "core",
+        "cli"
+      ],
+      "budget_overrides": {
+        "max_source_bytes": 77823
+      },
+      "expected": {
+        "family": "technical_failure",
+        "exit_code": 2,
+        "code": "validation_work_limit_exceeded",
+        "diagnostic": "expected-errors/source_limit.json",
+        "diagnostic_sha256": "sha256:ced297804737ba1ff803682d9edfc767d2a1842d130f0e0ca6fab1242490ad67"
+      }
+    },
+    {
+      "id": "source_exact",
+      "purpose": "Source byte budget admits equality",
+      "coverage": [
+        "budget:exact_limit",
+        "verdict:pass"
+      ],
+      "package": {
+        "path": "packages/baseline.gpkg",
+        "sha256": "sha256:cca39e34ce9e72703cd9335f3b22e1f016dadb6d28edf54226913c53d0a4b5de"
+      },
+      "contract": {
+        "path": "contracts/reference.yml",
+        "sha256": "sha256:1f0e792337578c1f5ffbdef344c6363df1b1fa9af254f1c151199bc95e17d72e"
+      },
+      "surfaces": [
+        "core",
+        "cli"
+      ],
+      "budget_overrides": {
+        "max_source_bytes": 77824
+      },
+      "expected": {
+        "family": "result",
+        "exit_code": 0,
+        "verdict": "pass",
+        "finding_rule_ids": [],
+        "target_kinds": [],
+        "severities": [],
+        "not_evaluated": 0,
+        "json": "expected-json/source_exact.json",
+        "json_sha256": "sha256:b246149866f90ba3faff806182b2683d16b2bcdcaf12eae80bdbb3732f982ee0",
+        "findings": "expected-findings/source_exact.json"
+      }
+    }
+  ],
+  "supplemental_evidence": {
+    "package_target_schema": [
+      "tests/test_findings_geopackage.py"
+    ],
+    "contract_yaml_and_fixed_safeguards": [
+      "tests/test_validation_contract_loading.py",
+      "tests/test_boundary_validation.py"
+    ],
+    "dependency_roots_and_eligibility": [
+      "tests/test_rule_dependency_planning.py"
+    ],
+    "crs_equivalence_and_unusable_crs": [
+      "tests/test_crs_validation.py",
+      "tests/test_endpoint_near_feature.py"
+    ],
+    "geometry_z_m_null_empty_invalid": [
+      "tests/test_geometry_validation.py"
+    ],
+    "boundary_contact_and_polygon_holes": [
+      "tests/test_boundary_validation.py"
+    ],
+    "endpoint_equality_ties_and_batching": [
+      "tests/test_endpoint_near_feature.py"
+    ],
+    "archive_ambiguity_and_unreadable_layers": [
+      "tests/test_shapefile_zip_ingestion.py",
+      "tests/test_geopackage_ingestion.py"
+    ],
+    "resource_budget_all_limits": [
+      "tests/test_resource_budgets.py",
+      "tests/test_endpoint_near_feature.py"
+    ],
+    "deadline_and_cancellation": [
+      "tests/test_execution_control.py"
+    ],
+    "invalid_request_and_artifact_failure": [
+      "tests/test_public_validation_boundary.py",
+      "tests/test_findings_geopackage.py"
+    ],
+    "unicode_binary64_negative_zero_and_order": [
+      "tests/test_result_determinism.py",
+      "tests/test_endpoint_near_feature.py",
+      "tests/test_canonical_json.py"
+    ],
+    "cli_exits_profiles_outputs_presentation": [
+      "tests/test_cli_execution_profile.py",
+      "tests/test_cli_artifact_publication.py",
+      "tests/test_cli_presentation.py"
+    ]
+  }
+}

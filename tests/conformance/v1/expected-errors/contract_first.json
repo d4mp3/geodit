@@ -1,0 +1,53 @@
+{
+  "cli_error_schema_version": 1,
+  "exit_code": 3,
+  "kind": "contract_validation_failure",
+  "code": "contract_validation_failed",
+  "message": "Validation Contract is structurally or semantically invalid.",
+  "suggested_action": "Correct the Validation Contract.",
+  "details": {
+    "schema_version": 1,
+    "diagnostics": [
+      {
+        "code": "invalid_contract_id",
+        "path": "$.contract_id",
+        "message": "Validation Contract contract_id must be a lowercase slug."
+      },
+      {
+        "code": "invalid_contract_version",
+        "path": "$.contract_version",
+        "message": "Validation Contract contract_version must be SemVer major.minor.patch."
+      },
+      {
+        "code": "missing_required_field",
+        "path": "$.contract_version",
+        "message": "Validation Contract is missing a required field."
+      },
+      {
+        "code": "invalid_expected_crs",
+        "path": "$.expected_crs",
+        "message": "Validation Contract expected_crs must be canonical EPSG:<positive-integer>."
+      },
+      {
+        "code": "missing_required_field",
+        "path": "$.expected_crs",
+        "message": "Validation Contract is missing a required field."
+      },
+      {
+        "code": "missing_required_field",
+        "path": "$.rules",
+        "message": "Validation Contract is missing a required field."
+      },
+      {
+        "code": "missing_rules",
+        "path": "$.rules",
+        "message": "Validation Contract rules must be a non-empty ordered sequence."
+      },
+      {
+        "code": "unknown_field",
+        "path": "$.<field>",
+        "message": "Validation Contract contains an unknown field."
+      }
+    ]
+  }
+}

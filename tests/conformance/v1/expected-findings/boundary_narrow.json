@@ -1,0 +1,45 @@
+{
+  "result_sha256": "sha256:a37e317d8bfa00e11ce4c0d5f7ce1baa4ec981de952ff20ab8aaea556faacce8",
+  "rows": [
+    {
+      "finding_id": "F000001",
+      "rule_id": "lines_coordinate_range",
+      "severity": "error",
+      "target": {
+        "feature_ref": {
+          "index": 0
+        },
+        "kind": "feature",
+        "layer": "lines"
+      },
+      "details": {
+        "layer": "lines",
+        "reason": "out_of_range"
+      },
+      "point": [
+        10.0,
+        0.0
+      ]
+    },
+    {
+      "finding_id": "F000002",
+      "rule_id": "lines_coordinate_range",
+      "severity": "error",
+      "target": {
+        "feature_ref": {
+          "index": 1
+        },
+        "kind": "feature",
+        "layer": "lines"
+      },
+      "details": {
+        "layer": "lines",
+        "reason": "out_of_range"
+      },
+      "point": [
+        10.0,
+        10.0
+      ]
+    }
+  ]
+}

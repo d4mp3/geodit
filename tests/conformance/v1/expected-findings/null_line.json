@@ -1,0 +1,22 @@
+{
+  "result_sha256": "sha256:096bf9493a858c26a9d71131c62a24d90c5ef2f244580e945a562fab95c4a0b6",
+  "rows": [
+    {
+      "finding_id": "F000001",
+      "rule_id": "lines_geometry_not_empty",
+      "severity": "error",
+      "target": {
+        "feature_ref": {
+          "index": 1
+        },
+        "kind": "feature",
+        "layer": "lines"
+      },
+      "details": {
+        "layer": "lines",
+        "reason": "null"
+      },
+      "point": null
+    }
+  ]
+}

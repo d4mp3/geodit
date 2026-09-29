@@ -1,0 +1,25 @@
+{
+  "result_sha256": "sha256:7416b864baa75f3c145cbe909ac6e30c72cd6ad4cb9d7503a49dae1e8388462e",
+  "rows": [
+    {
+      "finding_id": "F000001",
+      "rule_id": "lines_geometry_valid",
+      "severity": "error",
+      "target": {
+        "feature_ref": {
+          "index": 1
+        },
+        "kind": "feature",
+        "layer": "lines"
+      },
+      "details": {
+        "geometry_type": "Polygon",
+        "has_m": false,
+        "has_z": false,
+        "layer": "lines",
+        "reason": "invalid"
+      },
+      "point": null
+    }
+  ]
+}
