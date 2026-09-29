@@ -170,6 +170,25 @@ def test_same_feature_findings_use_canonical_details_tie_breaker(tmp_path: Path)
     ]
 
 
+def test_details_tie_breaker_uses_canonical_binary64_spelling(tmp_path: Path) -> None:
+    package = _package(
+        tmp_path / "number-order.gpkg",
+        [LineString([(0.000001, 0), (0.9, 0)])],
+        [Point(0, 0)],
+    )
+
+    contract = _contract(max_distance_m=0.0000001).replace(
+        b"max_distance_m: 1e-07", b"max_distance_m: 0.0000001"
+    )
+    result = _validate(package, contract)
+    near_findings = [finding for finding in result.findings if finding.rule_id == "near"]
+
+    assert [(finding.finding_id, finding.details["endpoint"]) for finding in near_findings] == [
+        ("F000001", (0.000001, 0.0)),
+        ("F000002", (0.9, 0.0)),
+    ]
+
+
 def test_exact_nearest_tie_uses_smallest_target_feature_index(tmp_path: Path) -> None:
     package = _package(
         tmp_path / "ties.gpkg",
