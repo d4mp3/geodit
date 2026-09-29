@@ -39,13 +39,16 @@ uv sync --group dev
 
 ### CLI Validation
 
-Validate a local GeoPackage against an explicitly supplied YAML Validation Contract. A completed validation writes canonical JSON to standard output without prose or a trailing newline.
+Validate a local GeoPackage or ZIP containing Shapefiles against an explicitly supplied YAML Validation Contract. Use `-` to read the Delivery Package from stdin. A completed validation writes canonical JSON to standard output without prose or a trailing newline.
 
 ```bash
 uv run geolint validate <path_to_geopackage> --contract <path_to_yaml>
 
 # Short form for interactive use
 uv run geolint v <path_to_geopackage> -c <path_to_yaml>
+
+# Read the Delivery Package from stdin
+cat delivery.gpkg | uv run geolint validate - -c contract.yml
 
 # Request a GIS-readable Findings artifact, including for a clean PASS
 uv run geolint validate <path_to_geopackage> --contract <path_to_yaml> \
@@ -90,7 +93,16 @@ manifest are in `tests/gpkg_inspector.py` and `tests/corpus/gpkg_v1.json`.
 ### Execution controls
 
 The public core API requires a positive finite `ExecutionControl.max_elapsed_seconds` and accepts
-an optional cancellation token with `is_cancelled()`. The CLI uses a 600-second deadline and treats
+an optional cancellation token with `is_cancelled()`. The CLI uses the immutable
+`phase01-local-v1` budget and a 600-second deadline by default. A complete custom JSON profile
+can be selected with `--execution-profile profile.json`. It must contain exactly
+`execution_profile_schema_version: 1`, a `resource_budget` object with every limit, and an
+`execution_control` object with `max_elapsed_seconds`. Profile field names match the core
+`ResourceBudget` fields except that JSON uses `max_archive_uncompressed_bytes` for the core's
+`max_expanded_archive_bytes`. Use repeatable `--limit FIELD=POSITIVE_INTEGER` and
+`--max-elapsed-seconds NUMBER` to override the selected baseline. Invalid or duplicate fields,
+incomplete profiles, non-positive values, and inconsistent per-item and total limits exit with
+code `64` before reading the Validation Contract or Delivery Package. The CLI treats
 Ctrl+C as cooperative cancellation. Deadline expiry takes precedence if both signals are observed
 at one check. Either condition before completion raises a typed Technical Failure and produces no
 Validation Result or CLI JSON. Checks run between bounded Python work and after native calls;

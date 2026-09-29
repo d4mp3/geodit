@@ -142,15 +142,24 @@ def test_cli_interrupt_exits_without_json(
     contract_path = tmp_path / "contract.yml"
     package_path.write_bytes(_package_bytes(tmp_path))
     contract_path.write_bytes(valid_contract_bytes)
-    original_read_bytes = Path.read_bytes
+    original_get_stream = click.get_binary_stream
 
-    def read_and_interrupt(path: Path) -> bytes:
-        if path == package_path:
-            signal.raise_signal(signal.SIGINT)
-        return original_read_bytes(path)
+    def get_stream(name: Literal["stdin", "stdout", "stderr"]) -> BinaryIO:
+        stream = original_get_stream(name)
+        if name != "stdin":
+            return stream
 
-    monkeypatch.setattr(Path, "read_bytes", read_and_interrupt)
-    result = CliRunner().invoke(cli, ["validate", str(package_path), "-c", str(contract_path)])
+        class _InterruptingStream:
+            def read(self, size: int = -1) -> bytes:
+                signal.raise_signal(signal.SIGINT)
+                return stream.read(size)
+
+        return cast(BinaryIO, _InterruptingStream())
+
+    monkeypatch.setattr(click, "get_binary_stream", get_stream)
+    result = CliRunner().invoke(
+        cli, ["validate", "-", "-c", str(contract_path)], input=package_path.read_bytes()
+    )
     assert result.exit_code == 130
     assert result.stdout_bytes == b""
     assert result.stderr_bytes == b"Validation was cancelled.\n"

@@ -9,6 +9,7 @@ import click
 import typer
 from typer.core import TyperCommand, TyperGroup
 
+from geolint_cli._execution_profile import ExecutionProfileError, effective_execution_profile
 from geolint_cli._validation import (
     ContractAccessFailure,
     DeliveryPackageAccessFailure,
@@ -89,6 +90,18 @@ def validate(
         bool,
         typer.Option("--replace", help="Replace an existing Findings GeoPackage."),
     ] = False,
+    execution_profile: Annotated[
+        Path | None,
+        typer.Option("--execution-profile", help="Complete JSON Execution Profile."),
+    ] = None,
+    limit: Annotated[
+        list[str] | None,
+        typer.Option("--limit", help="Override one Resource Budget field."),
+    ] = None,
+    max_elapsed_seconds: Annotated[
+        str | None,
+        typer.Option("--max-elapsed-seconds", help="Override the cooperative deadline."),
+    ] = None,
 ) -> None:
     """Validate a local Delivery Package."""
 
@@ -99,15 +112,28 @@ def validate(
 
     previous_handler = signal.signal(signal.SIGINT, record_interrupt)
     try:
+        try:
+            resource_budget, execution_control = effective_execution_profile(
+                execution_profile, limit or [], max_elapsed_seconds
+            )
+        except ExecutionProfileError as error:
+            typer.echo(str(error), err=True)
+            raise typer.Exit(64) from error
         if findings_path is not None and (
             findings_path.is_dir()
             or findings_path.is_symlink()
-            or findings_path.resolve() in {delivery_package.resolve(), contract_path.resolve()}
+            or findings_path.resolve()
+            in {
+                path.resolve()
+                for path in (delivery_package, contract_path, execution_profile)
+                if path is not None
+            }
             or (
                 findings_path.exists()
                 and any(
                     input_path.exists() and findings_path.samefile(input_path)
-                    for input_path in (delivery_package, contract_path)
+                    for input_path in (delivery_package, contract_path, execution_profile)
+                    if input_path is not None
                 )
             )
             or (findings_path.exists() and not replace)
@@ -119,6 +145,8 @@ def validate(
             result, canonical_json = run_local_validation(
                 delivery_package,
                 contract_path,
+                resource_budget=resource_budget,
+                execution_control=execution_control,
                 cancellation_token=cancellation_token,
             )
         except ContractAccessFailure as error:
