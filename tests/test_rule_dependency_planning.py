@@ -7,9 +7,9 @@ from pathlib import Path
 import numpy as np
 import pyogrio.raw
 import pytest
-from typer.testing import CliRunner
+from click.testing import CliRunner
 
-from geolint_cli.main import cli
+from geolint_cli.main import click_cli as cli
 from geolint_core import (
     ContractValidationError,
     ExecutionControl,
