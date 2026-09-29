@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
+from math import copysign
 from pathlib import Path
 from typing import cast
 
@@ -123,14 +124,49 @@ def test_merged_multiline_uses_sorted_distinct_outer_endpoints(tmp_path: Path) -
 
     result = _validate(package, _contract())
 
-    assert [finding.details["endpoint"] for finding in result.findings] == [
+    assert sorted(
+        cast(tuple[float, float], finding.details["endpoint"]) for finding in result.findings
+    ) == [
         (0.0, 0.0),
         (5.0, 5.0),
         (10.0, 0.0),
     ]
-    assert [finding.diagnostic_geometry for finding in result.findings] == [
-        {"type": "Point", "coordinates": endpoint}
-        for endpoint in ((0.0, 0.0), (5.0, 5.0), (10.0, 0.0))
+    assert all(
+        finding.diagnostic_geometry == {"type": "Point", "coordinates": finding.details["endpoint"]}
+        for finding in result.findings
+    )
+
+
+def test_negative_zero_is_normalized_in_completed_result(tmp_path: Path) -> None:
+    package = _package(
+        tmp_path / "negative-zero.gpkg",
+        [LineString([(-0.0, -0.0), (10, 0)])],
+        [Point(100, 100)],
+    )
+
+    result = _validate(package, _contract())
+
+    first = next(finding for finding in result.findings if finding.details["endpoint"] == (0, 0))
+    assert first.details["endpoint"] == (0.0, 0.0)
+    assert first.diagnostic_geometry is not None
+    assert first.diagnostic_geometry["coordinates"] == (0.0, 0.0)
+    assert all(copysign(1.0, value) == 1.0 for value in first.details["endpoint"])
+    assert all(copysign(1.0, value) == 1.0 for value in first.diagnostic_geometry["coordinates"])
+
+
+def test_same_feature_findings_use_canonical_details_tie_breaker(tmp_path: Path) -> None:
+    package = _package(
+        tmp_path / "detail-order.gpkg",
+        [LineString([(0, 0), (10, 0)])],
+        [Point(0, 9)],
+    )
+
+    result = _validate(package, _contract())
+    near_findings = [finding for finding in result.findings if finding.rule_id == "near"]
+
+    assert [(finding.finding_id, finding.details["endpoint"]) for finding in near_findings] == [
+        ("F000001", (10.0, 0.0)),
+        ("F000002", (0.0, 0.0)),
     ]
 
 
@@ -144,8 +180,11 @@ def test_exact_nearest_tie_uses_smallest_target_feature_index(tmp_path: Path) ->
     result = _validate(package, _contract())
 
     assert len(result.findings) == 2
-    assert result.findings[0].details["nearest_target_feature_ref"] == {"index": 0}
-    assert result.findings[0].details["distance_m"] == 6.0
+    near_endpoint = next(
+        finding for finding in result.findings if finding.details["endpoint"] == (0, 0)
+    )
+    assert near_endpoint.details["nearest_target_feature_ref"] == {"index": 0}
+    assert near_endpoint.details["distance_m"] == 6.0
 
 
 def test_projected_foot_units_are_converted_to_metres(tmp_path: Path) -> None:
@@ -303,7 +342,7 @@ def test_total_candidate_limit_accumulates_across_rules(tmp_path: Path) -> None:
 
 def test_endpoint_batches_preserve_sorted_findings_and_exact_pair_count(tmp_path: Path) -> None:
     lines = [LineString([(position * 10, 0), (position * 10 + 1, 0)]) for position in range(40)]
-    package = _package(tmp_path / "many-endpoints.gpkg", lines, [Point(-100, 0)])
+    package = _package(tmp_path / "many-endpoints.gpkg", lines, [Point(-100, 0), Point(-101, 0)])
     budget = replace(
         ResourceBudget.phase01_local_v1(),
         max_spatial_candidate_pairs_per_rule=80,

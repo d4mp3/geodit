@@ -143,7 +143,10 @@ def test_public_values_are_immutable_through_supported_interfaces() -> None:
     provenance = ResultProvenance(
         delivery_package_sha256="0" * 64,
         validation_contract_sha256="1" * 64,
+        engine_name="geolint_core",
         engine_version="0.1.0",
+        engine_build_sha256="3" * 64,
+        compatibility_manifest={"engine": {"version": "0.1.0"}},
         compatibility_fingerprint="2" * 64,
         details={"contract_id": "reference"},
     )
@@ -154,7 +157,7 @@ def test_public_values_are_immutable_through_supported_interfaces() -> None:
         message="Layer 'lines' is missing.",
         suggested_action="Add the missing layer.",
         target={"kind": "layer", "name": "lines"},
-        details={"layer": "lines"},
+        details={"layer": "lines", "observed_value": {"display": "example"}},
     )
     outcome = RuleOutcome(
         rule_id="required_layers",
@@ -179,6 +182,12 @@ def test_public_values_are_immutable_through_supported_interfaces() -> None:
         cast(MutableMapping[str, int], result.summary)["error"] = 2
     with pytest.raises(TypeError):
         cast(MutableMapping[str, object], finding.details)["layer"] = "points"
+    with pytest.raises(TypeError):
+        cast(MutableMapping[str, object], finding.details["observed_value"])["display"] = "changed"
+    with pytest.raises(TypeError):
+        cast(MutableMapping[str, object], provenance.compatibility_manifest["engine"])[
+            "version"
+        ] = "changed"
 
     assert isinstance(result.summary, Mapping)
     assert result.rule_outcomes == (outcome,)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from hashlib import sha256
 from math import isfinite
@@ -42,9 +43,9 @@ from geolint_core._ingestion import (
     _FieldSnapshot,
     _LayerSnapshot,
 )
+from geolint_core._provenance import engine_compatibility
 from geolint_core._rule_plan import _Fact, _FactKind, _PlannedRule, _RulePlan
 
-_ENGINE_COMPATIBILITY_FINGERPRINT = sha256(f"geolint_core:{__version__}".encode()).hexdigest()
 _OBSERVED_VALUE_DISPLAY_BYTES = 512
 
 _LOGICAL_FIELD_TYPES = {
@@ -364,12 +365,7 @@ def evaluate_rule_plan(
             )
         outcome_drafts[planned_rule.declaration_index] = _OutcomeDraft(RuleOutcomeStatus.COMPLETED)
 
-    finding_drafts.sort(
-        key=lambda draft: (
-            draft.declaration_index,
-            draft.sort_key,
-        )
-    )
+    finding_drafts.sort(key=_finding_order_key)
     finding_ids = {
         draft.reference: f"F{index:06d}" for index, draft in enumerate(finding_drafts, start=1)
     }
@@ -406,14 +402,25 @@ def evaluate_rule_plan(
         outcome.status is RuleOutcomeStatus.NOT_EVALUATED for outcome in rule_outcomes
     )
 
+    try:
+        engine_build_sha256, compatibility_manifest, compatibility_fingerprint = (
+            engine_compatibility()
+        )
+    except OSError as error:
+        raise TechnicalFailure(
+            "validation_engine_failed", "The validation engine build could not be identified."
+        ) from error
     result = ValidationResult(
         result_schema_version=1,
         verdict=Verdict.PASS if blocking_count == 0 else Verdict.FAIL,
         provenance=ResultProvenance(
             delivery_package_sha256=f"sha256:{sha256(delivery_package_bytes).hexdigest()}",
             validation_contract_sha256=f"sha256:{sha256(validation_contract_bytes).hexdigest()}",
+            engine_name="geolint_core",
             engine_version=__version__,
-            compatibility_fingerprint=_ENGINE_COMPATIBILITY_FINGERPRINT,
+            engine_build_sha256=engine_build_sha256,
+            compatibility_manifest=compatibility_manifest,
+            compatibility_fingerprint=compatibility_fingerprint,
             details={
                 "delivery_package_format": package_snapshot.format,
                 "validation_contract_schema_version": contract.schema_version,
@@ -1292,9 +1299,49 @@ def _finalize_outcome(
         rule_id=rule.declaration.rule_id,
         status=draft.status,
         root_blocking_finding_ids=tuple(
-            finding_ids[reference] for reference in draft.root_references
+            sorted(
+                {finding_ids[reference] for reference in draft.root_references},
+                key=lambda finding_id: int(finding_id[1:]),
+            )
         ),
     )
+
+
+def _finding_order_key(draft: _FindingDraft) -> tuple[object, ...]:
+    target = draft.target
+    kind = cast(str, target["kind"])
+    kind_order = {"package": 0, "layer": 1, "field": 2, "feature": 3}
+    feature_ref = cast(dict[str, int], target["feature_ref"]) if kind == "feature" else None
+    details = json.dumps(
+        _normalized_json_value(draft.details),
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return (
+        draft.declaration_index,
+        kind_order[kind],
+        cast(str, target.get("layer", "")).encode("utf-8"),
+        cast(str, target.get("field", "")).encode("utf-8"),
+        feature_ref["index"] if feature_ref is not None else -1,
+        details,
+        draft.message.encode("utf-8"),
+        draft.sort_key,
+    )
+
+
+def _normalized_json_value(value: object) -> object:
+    if isinstance(value, dict):
+        return {key: _normalized_json_value(item) for key, item in value.items()}
+    if isinstance(value, tuple | list):
+        return [_normalized_json_value(item) for item in value]
+    if isinstance(value, float):
+        if not isfinite(value):
+            raise TechnicalFailure(
+                "validation_engine_failed", "The validation engine produced a non-finite value."
+            )
+        return 0.0 if value == 0.0 else value
+    return value
 
 
 def _rule_type(rule: _PlannedRule) -> str:

@@ -52,13 +52,20 @@ def test_validate_emits_canonical_json_for_pass(tmp_path: Path) -> None:
         cli,
         ["validate", str(delivery_path), "-c", str(contract_path)],
     )
+    provenance = geolint_core.validate_delivery_package(
+        delivery_path.read_bytes(),
+        contract_bytes,
+        resource_budget=geolint_core.ResourceBudget.phase01_local_v1(),
+        execution_control=geolint_core.ExecutionControl(max_elapsed_seconds=10),
+    ).provenance
 
     expected_document = {
         "findings": [],
         "provenance": {
-            "compatibility_fingerprint": sha256(
-                f"geolint_core:{geolint_core.__version__}".encode()
-            ).hexdigest(),
+            "compatibility_fingerprint": provenance.compatibility_fingerprint,
+            "compatibility_manifest": json.loads(
+                json.dumps(dict(provenance.compatibility_manifest), default=dict)
+            ),
             "delivery_package_sha256": f"sha256:{sha256(delivery_path.read_bytes()).hexdigest()}",
             "details": {
                 "delivery_package_format": "geopackage",
@@ -67,7 +74,9 @@ def test_validate_emits_canonical_json_for_pass(tmp_path: Path) -> None:
                 "validation_contract_schema_version": 1,
                 "validation_contract_version": "1.0.0",
             },
+            "engine_name": "geolint_core",
             "engine_version": geolint_core.__version__,
+            "engine_build_sha256": provenance.engine_build_sha256,
             "validation_contract_sha256": f"sha256:{sha256(contract_bytes).hexdigest()}",
         },
         "result_schema_version": 1,

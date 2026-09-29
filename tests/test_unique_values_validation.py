@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import warnings
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from hashlib import sha256
 from pathlib import Path
 
@@ -189,7 +189,7 @@ def test_duplicate_diagnostics_preserve_source_scalar_type(
     )
 
     observed = result.findings[0].details["observed_value"]
-    assert isinstance(observed, dict)
+    assert isinstance(observed, Mapping)
     assert observed["type"] == value_type
     assert observed["display"] == display
 
@@ -242,7 +242,7 @@ def test_observed_value_display_is_utf8_bounded_and_retains_complete_identity(
     )
 
     observed = result.findings[0].details["observed_value"]
-    assert isinstance(observed, dict)
+    assert isinstance(observed, Mapping)
     assert observed == {
         "type": "string",
         "display": "\N{EURO SIGN}" * 170,

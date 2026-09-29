@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from pathlib import Path
 
 from geolint_core import (
@@ -61,9 +62,12 @@ def _canonical_json_bytes(result: ValidationResult) -> bytes:
         "provenance": {
             "delivery_package_sha256": result.provenance.delivery_package_sha256,
             "validation_contract_sha256": result.provenance.validation_contract_sha256,
+            "engine_name": result.provenance.engine_name,
             "engine_version": result.provenance.engine_version,
+            "engine_build_sha256": result.provenance.engine_build_sha256,
+            "compatibility_manifest": _json_value(result.provenance.compatibility_manifest),
             "compatibility_fingerprint": result.provenance.compatibility_fingerprint,
-            "details": dict(result.provenance.details),
+            "details": _json_value(result.provenance.details),
         },
         "rule_outcomes": [_rule_outcome_document(outcome) for outcome in result.rule_outcomes],
         "findings": [_finding_document(finding) for finding in result.findings],
@@ -93,9 +97,19 @@ def _finding_document(finding: Finding) -> dict[str, object]:
         "severity": finding.severity.value,
         "message": finding.message,
         "suggested_action": finding.suggested_action,
-        "target": dict(finding.target),
-        "details": dict(finding.details),
+        "target": _json_value(finding.target),
+        "details": _json_value(finding.details),
         "diagnostic_geometry": (
-            dict(finding.diagnostic_geometry) if finding.diagnostic_geometry is not None else None
+            _json_value(finding.diagnostic_geometry)
+            if finding.diagnostic_geometry is not None
+            else None
         ),
     }
+
+
+def _json_value(value: object) -> object:
+    if isinstance(value, Mapping):
+        return {key: _json_value(item) for key, item in value.items()}
+    if isinstance(value, tuple):
+        return [_json_value(item) for item in value]
+    return value

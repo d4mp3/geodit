@@ -218,12 +218,18 @@ class ResultProvenance:
 
     delivery_package_sha256: str
     validation_contract_sha256: str
+    engine_name: str
     engine_version: str
+    engine_build_sha256: str
+    compatibility_manifest: Mapping[str, object]
     compatibility_fingerprint: str
     details: Mapping[str, object]
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "details", MappingProxyType(dict(self.details)))
+        object.__setattr__(
+            self, "compatibility_manifest", _freeze_mapping(self.compatibility_manifest)
+        )
+        object.__setattr__(self, "details", _freeze_mapping(self.details))
 
 
 @dataclass(frozen=True)
@@ -240,13 +246,13 @@ class Finding:
     diagnostic_geometry: Mapping[str, object] | None = None
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "target", MappingProxyType(dict(self.target)))
-        object.__setattr__(self, "details", MappingProxyType(dict(self.details)))
+        object.__setattr__(self, "target", _freeze_mapping(self.target))
+        object.__setattr__(self, "details", _freeze_mapping(self.details))
         if self.diagnostic_geometry is not None:
             object.__setattr__(
                 self,
                 "diagnostic_geometry",
-                MappingProxyType(dict(self.diagnostic_geometry)),
+                _freeze_mapping(self.diagnostic_geometry),
             )
 
 
@@ -292,6 +298,24 @@ class ValidationResult:
         object.__setattr__(self, "rule_outcomes", tuple(self.rule_outcomes))
         object.__setattr__(self, "findings", tuple(self.findings))
         object.__setattr__(self, "summary", MappingProxyType(dict(self.summary)))
+
+
+def _freeze_mapping(value: Mapping[str, object]) -> Mapping[str, object]:
+    return MappingProxyType({key: _freeze_value(item) for key, item in value.items()})
+
+
+def _freeze_value(value: object) -> object:
+    if isinstance(value, Mapping):
+        return _freeze_mapping(value)
+    if isinstance(value, tuple | list):
+        return tuple(_freeze_value(item) for item in value)
+    if isinstance(value, float):
+        if not isfinite(value):
+            raise InvalidValidationRequestError(
+                "invalid_result_value", "Validation Result values must be finite."
+            )
+        return 0.0 if value == 0.0 else value
+    return value
 
 
 def validate_delivery_package(
