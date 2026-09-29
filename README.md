@@ -72,6 +72,14 @@ canonical JSON written to the selected destination. Artifact generation happens 
 validation and cannot change the completed Verdict. A writer failure exits with
 code `5` and reports the completed Verdict on standard error.
 
+Human status goes to stderr. `--status auto` (the default) displays a start line
+and a bounded final report when stderr is a terminal. Use `--status always` to
+show it with redirected stderr, or `--status never` to suppress non-error status.
+The report shows totals and at most ten Findings, with a pointer to the complete
+canonical JSON. Errors always appear on stderr. `--error-format json` emits one
+newline-terminated typed diagnostic for runtime and configuration failures;
+parser-level usage errors remain plain text.
+
 #### Exit Codes:
 * `0` - **PASS**: The completed Validation Result has no blocking Findings.
 * `1` - **FAIL**: The completed Validation Result has at least one blocking Finding.
