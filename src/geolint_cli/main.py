@@ -29,7 +29,7 @@ class _InterruptToken:
         return self.cancelled
 
 
-class _UsageErrorExitCodeMixin(click.Command):
+class _UsageErrorCommand(click.Command):
     def make_context(
         self,
         info_name: str | None,
@@ -44,7 +44,7 @@ class _UsageErrorExitCodeMixin(click.Command):
             raise
 
 
-class _UsageErrorGroup(_UsageErrorExitCodeMixin, click.Group):
+class _UsageErrorGroup(_UsageErrorCommand, click.Group):
     def resolve_command(
         self, ctx: click.Context, args: list[str]
     ) -> tuple[str | None, click.Command | None, list[str]]:
@@ -60,7 +60,7 @@ def click_cli() -> None:
     """GeoLint spatial data validation tools."""
 
 
-@click.command(name="validate", cls=_UsageErrorExitCodeMixin)
+@click.command(name="validate", cls=_UsageErrorCommand)
 @click.argument("delivery_package", type=click.Path(path_type=Path))
 @click.option(
     "--contract",
@@ -82,8 +82,8 @@ def click_cli() -> None:
     type=click.Path(path_type=Path),
     help="Complete JSON Execution Profile.",
 )
-@click.option("--limit", multiple=True, help="Override one Resource Budget field.")
-@click.option("--max-elapsed-seconds", help="Override the cooperative deadline.")
+@click.option("--limit", type=str, multiple=True, help="Override one Resource Budget field.")
+@click.option("--max-elapsed-seconds", type=str, help="Override the cooperative deadline.")
 def click_validate(
     delivery_package: Path,
     contract_path: Path,
@@ -118,7 +118,7 @@ def _invoke_validation(
     findings_path: Path | None,
     replace: bool,
     execution_profile: Path | None,
-    limit: list[str] | None,
+    limit: list[str],
     max_elapsed_seconds: str | None,
 ) -> None:
 
@@ -131,7 +131,7 @@ def _invoke_validation(
     try:
         try:
             resource_budget, execution_control = effective_execution_profile(
-                execution_profile, limit or [], max_elapsed_seconds
+                execution_profile, limit, max_elapsed_seconds
             )
         except ExecutionProfileError as error:
             click.echo(str(error), err=True)

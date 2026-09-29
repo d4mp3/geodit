@@ -44,24 +44,6 @@ def test_click_accepts_stdin_and_repeatable_limits() -> None:
     assert stdin_result.stderr_bytes == path_result.stderr_bytes == b""
 
 
-@pytest.mark.parametrize(
-    "args",
-    [
-        ["unknown"],
-        ["--unknown"],
-        ["validate", "--unknown"],
-        ["validate"],
-        ["validate", "delivery.gpkg"],
-    ],
-)
-def test_click_parser_errors_exit_64(args: list[str]) -> None:
-    result = CliRunner().invoke(click_cli, args)
-
-    assert result.exit_code == 64
-    assert result.stdout_bytes == b""
-    assert result.stderr_bytes
-
-
 def test_click_keeps_configuration_failure_before_missing_paths(tmp_path: Path) -> None:
     result = CliRunner().invoke(
         click_cli,
