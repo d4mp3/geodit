@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 from typer.testing import CliRunner
 
 import geolint_core
@@ -27,3 +28,39 @@ def test_cli_validate_help_uses_subcommand_contract() -> None:
     assert "DELIVERY_PACKAGE" in result.output
     assert "-c" in result.output
     assert "--contract" in result.output
+    for option in (
+        "--findings",
+        "--replace",
+        "--execution-profile",
+        "--limit",
+        "--max-elapsed-seconds",
+    ):
+        assert option in result.output
+
+
+@pytest.mark.parametrize("command", ["validate", "v"])
+def test_cli_aliases_have_the_same_validation_help(command: str) -> None:
+    result = CliRunner().invoke(cli, [command, "--help"])
+
+    assert result.exit_code == 0
+    assert "DELIVERY_PACKAGE" in result.output
+    assert "--contract" in result.output
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--unknown"],
+        ["validate", "--unknown"],
+        ["validate"],
+        ["validate", "delivery.gpkg"],
+        ["validate", "delivery.gpkg", "-c", "contract.yml", "extra"],
+        ["validate", "delivery.gpkg", "-c"],
+    ],
+)
+def test_cli_parser_errors_exit_with_usage_status(args: list[str]) -> None:
+    result = CliRunner().invoke(cli, args)
+
+    assert result.exit_code == 64
+    assert result.stdout_bytes == b""
+    assert result.stderr_bytes
