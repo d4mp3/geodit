@@ -8,6 +8,8 @@ from types import MappingProxyType
 from typing import cast
 
 import yaml
+from pyproj import CRS
+from pyproj.exceptions import CRSError
 from shapely import get_coordinates, wkt
 from shapely.errors import ShapelyError
 from shapely.geometry import GeometryCollection, MultiPolygon, Polygon, box
@@ -561,6 +563,10 @@ def _validate_root_mapping(document: dict[object, object]) -> list[_Diagnostic]:
         )
     else:
         diagnostics.extend(_validate_rules(rules, text_values, identifier_values))
+        if any(
+            isinstance(rule, dict) and rule.get("type") == "endpoint_near_feature" for rule in rules
+        ):
+            diagnostics.extend(_validate_endpoint_crs(expected_crs))
         if "boundary" not in document and _rules_require_boundary(rules):
             diagnostics.append(
                 _Diagnostic(
@@ -936,6 +942,36 @@ def _validate_endpoint_near_feature_config(
             )
         )
     return diagnostics
+
+
+def _validate_endpoint_crs(expected_crs: object) -> list[_Diagnostic]:
+    if not isinstance(expected_crs, str):
+        return []
+    try:
+        crs = CRS.from_user_input(expected_crs)
+        axes = crs.axis_info[:2]
+        conversions = [axis.unit_conversion_factor for axis in axes]
+        valid = (
+            crs.is_projected
+            and len(axes) == 2
+            and all(
+                isinstance(conversion, int | float) and isfinite(conversion) and conversion > 0
+                for conversion in conversions
+            )
+            and conversions[0] == conversions[1]
+        )
+    except CRSError:
+        valid = False
+    if valid:
+        return []
+    return [
+        _Diagnostic(
+            "invalid_endpoint_crs",
+            "$.expected_crs",
+            "endpoint_near_feature requires a projected CRS with compatible "
+            "known metre conversions.",
+        )
+    ]
 
 
 def _validate_config_fields(
