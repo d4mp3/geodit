@@ -408,7 +408,11 @@ def test_fixed_document_safeguards_accept_exact_boundaries() -> None:
         )
     )
 
-    exact_wkt_points = [f"{index} {index}" for index in range(9_999)] + ["0 0"]
+    exact_wkt_points = (
+        [f"{index} 0" for index in range(4_999)]
+        + [f"{index} 1" for index in range(4_998, -1, -1)]
+        + ["0 0.5", "0 0"]
+    )
     exact_wkt = "POLYGON ((" + ", ".join(exact_wkt_points) + "))"
     _assert_contract_loads(
         b"""

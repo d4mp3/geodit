@@ -8,9 +8,9 @@ from types import MappingProxyType
 from typing import cast
 
 import yaml
-from shapely import wkt
+from shapely import get_coordinates, wkt
 from shapely.errors import ShapelyError
-from shapely.geometry import GeometryCollection, MultiPolygon, Polygon
+from shapely.geometry import GeometryCollection, MultiPolygon, Polygon, box
 from shapely.geometry.base import BaseGeometry
 from yaml.events import AliasEvent, CollectionEndEvent, CollectionStartEvent, NodeEvent
 from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
@@ -152,11 +152,18 @@ _RuleDeclaration = (
 
 
 @dataclass(frozen=True)
+class _Boundary:
+    bbox: tuple[float, float, float, float]
+    geometry: BaseGeometry
+
+
+@dataclass(frozen=True)
 class _ValidationContract:
     schema_version: int
     contract_id: str
     contract_version: str
     expected_crs: str
+    boundary: _Boundary | None
     rules: tuple[_RuleDeclaration, ...]
 
 
@@ -286,11 +293,23 @@ def _build_validation_contract(document: dict[object, object]) -> _ValidationCon
                     layer=cast(str, config["layer"]),
                 )
             )
+    boundary = None
+    if "boundary" in document:
+        definition = cast(dict[str, object], document["boundary"])
+        if "bbox" in definition:
+            bbox_values = cast(list[int | float], definition["bbox"])
+            bbox = tuple(float(value) for value in bbox_values)
+            geometry = box(*bbox)
+        else:
+            geometry = wkt.loads(cast(str, definition["wkt"]))
+            bbox = tuple(float(value) for value in geometry.bounds)
+        boundary = _Boundary(cast(tuple[float, float, float, float], bbox), geometry)
     return _ValidationContract(
         schema_version=cast(int, document["schema_version"]),
         contract_id=cast(str, document["contract_id"]),
         contract_version=cast(str, document["contract_version"]),
         expected_crs=cast(str, document["expected_crs"]),
+        boundary=boundary,
         rules=tuple(rules),
     )
 
@@ -1062,6 +1081,20 @@ def _validate_boundary_wkt(boundary_wkt: str) -> list[_Diagnostic]:
                 "boundary_too_large",
                 "$.boundary.wkt",
                 "Boundary WKT exceeds the coordinate-position limit.",
+            )
+        ]
+    if (
+        geometry.is_empty
+        or not geometry.is_valid
+        or geometry.has_z
+        or geometry.has_m
+        or not all(isfinite(float(value)) for point in get_coordinates(geometry) for value in point)
+    ):
+        return [
+            _Diagnostic(
+                "invalid_boundary",
+                "$.boundary.wkt",
+                "Boundary WKT must be a valid two-dimensional Polygon or MultiPolygon.",
             )
         ]
     return []

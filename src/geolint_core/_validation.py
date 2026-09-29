@@ -8,7 +8,7 @@ from typing import SupportsFloat, SupportsInt, cast
 import numpy as np
 from pyproj import CRS, Transformer
 from pyproj.exceptions import CRSError, ProjError
-from shapely import from_wkb
+from shapely import from_wkb, get_coordinates
 from shapely.errors import ShapelyError
 from shapely.geometry.base import BaseGeometry
 
@@ -25,6 +25,7 @@ from geolint_core import (
     __version__,
 )
 from geolint_core._contracts import (
+    _Boundary,
     _EndpointNearFeatureRule,
     _FieldTypesRule,
     _LayerRule,
@@ -307,6 +308,30 @@ def evaluate_rule_plan(
                 planned_rule,
                 rule,
                 available_layers[rule.layer],
+                max_findings=resource_budget.max_findings,
+            )
+        elif isinstance(rule, _LayerRule) and rule.rule_type == "coordinate_range":
+            if contract.boundary is None:
+                raise AssertionError("coordinate_range requires a Boundary")
+            _evaluate_coordinate_range(
+                context,
+                finding_drafts,
+                planned_rule,
+                rule,
+                available_layers[rule.layer],
+                contract.boundary,
+                max_findings=resource_budget.max_findings,
+            )
+        elif isinstance(rule, _LayerRule) and rule.rule_type == "within_boundary":
+            if contract.boundary is None:
+                raise AssertionError("within_boundary requires a Boundary")
+            _evaluate_within_boundary(
+                context,
+                finding_drafts,
+                planned_rule,
+                rule,
+                available_layers[rule.layer],
+                contract.boundary,
                 max_findings=resource_budget.max_findings,
             )
         else:
@@ -628,6 +653,130 @@ def _evaluate_geometry_valid(
         _Fact(_FactKind.GEOMETRY_VALID, (rule.layer,)),
         _FactAvailability(excluded_feature_indexes=tuple(excluded)),
     )
+
+
+def _evaluate_coordinate_range(
+    context: _ExecutionContext,
+    finding_drafts: list[_FindingDraft],
+    planned_rule: _PlannedRule,
+    rule: _LayerRule,
+    layer_snapshot: _LayerSnapshot,
+    boundary: _Boundary,
+    *,
+    max_findings: int,
+) -> None:
+    geometry_column = layer_snapshot.geometry
+    if geometry_column is None:
+        raise AssertionError("coordinate_range requires usable geometry")
+    min_x, min_y, max_x, max_y = boundary.bbox
+    excluded: list[int] = []
+    for feature_index in context.eligible_feature_indexes(
+        planned_rule.requires, layer=rule.layer, feature_count=layer_snapshot.feature_count
+    ):
+        geometry = cast(BaseGeometry, from_wkb(geometry_column.values[feature_index]))
+        out_of_range = next(
+            (
+                (float(x), float(y))
+                for x, y in get_coordinates(geometry)
+                if not (min_x <= x <= max_x and min_y <= y <= max_y)
+            ),
+            None,
+        )
+        if out_of_range is None:
+            continue
+        excluded.append(feature_index)
+        _append_finding_draft(
+            finding_drafts,
+            _FindingDraft(
+                declaration_index=planned_rule.declaration_index,
+                reference=f"{planned_rule.declaration_index}:feature:{feature_index}",
+                rule_id=rule.rule_id,
+                severity=rule.severity,
+                suggested_action=rule.suggested_action,
+                sort_key=(rule.layer.encode("utf-8"), feature_index.to_bytes(8, "big")),
+                message=(
+                    f"Feature {feature_index} in layer '{rule.layer}' has coordinates "
+                    "outside the Boundary BBOX."
+                ),
+                target={
+                    "kind": "feature",
+                    "layer": rule.layer,
+                    "feature_ref": {"index": feature_index},
+                },
+                details={"layer": rule.layer, "reason": "out_of_range"},
+                diagnostic_geometry=(
+                    {"type": "Point", "coordinates": out_of_range}
+                    if all(isfinite(value) for value in out_of_range)
+                    else None
+                ),
+            ),
+            max_findings=max_findings,
+        )
+    context.record(
+        _Fact(_FactKind.COORDINATE_IN_RANGE, (rule.layer,)),
+        _FactAvailability(excluded_feature_indexes=tuple(excluded)),
+    )
+
+
+def _evaluate_within_boundary(
+    context: _ExecutionContext,
+    finding_drafts: list[_FindingDraft],
+    planned_rule: _PlannedRule,
+    rule: _LayerRule,
+    layer_snapshot: _LayerSnapshot,
+    boundary: _Boundary,
+    *,
+    max_findings: int,
+) -> None:
+    geometry_column = layer_snapshot.geometry
+    if geometry_column is None:
+        raise AssertionError("within_boundary requires usable geometry")
+    for feature_index in context.eligible_feature_indexes(
+        planned_rule.requires + planned_rule.optional_requires,
+        layer=rule.layer,
+        feature_count=layer_snapshot.feature_count,
+    ):
+        geometry = cast(BaseGeometry, from_wkb(geometry_column.values[feature_index]))
+        try:
+            covered = boundary.geometry.covers(geometry)
+        except ShapelyError as error:
+            raise TechnicalFailure(
+                "validation_engine_failed",
+                "The validation engine could not evaluate Boundary containment.",
+            ) from error
+        if covered:
+            continue
+        diagnostic: dict[str, object] | None = None
+        try:
+            outside = geometry.difference(boundary.geometry)
+            if not outside.is_empty:
+                point = outside.representative_point()
+                if isfinite(point.x) and isfinite(point.y):
+                    diagnostic = {"type": "Point", "coordinates": (point.x, point.y)}
+        except ShapelyError:
+            pass
+        _append_finding_draft(
+            finding_drafts,
+            _FindingDraft(
+                declaration_index=planned_rule.declaration_index,
+                reference=f"{planned_rule.declaration_index}:feature:{feature_index}",
+                rule_id=rule.rule_id,
+                severity=rule.severity,
+                suggested_action=rule.suggested_action,
+                sort_key=(rule.layer.encode("utf-8"), feature_index.to_bytes(8, "big")),
+                message=(
+                    f"Feature {feature_index} in layer '{rule.layer}' extends outside the Boundary."
+                ),
+                target={
+                    "kind": "feature",
+                    "layer": rule.layer,
+                    "feature_ref": {"index": feature_index},
+                },
+                details={"layer": rule.layer, "reason": "outside_boundary"},
+                diagnostic_geometry=diagnostic,
+            ),
+            max_findings=max_findings,
+        )
 
 
 def _evaluate_unique_values(
