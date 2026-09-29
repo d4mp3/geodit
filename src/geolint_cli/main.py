@@ -267,8 +267,8 @@ def _invoke_validation(
         signal.signal(signal.SIGINT, previous_handler)
 
 
-cli = app
+cli = click_cli
 
 
 if __name__ == "__main__":
-    app()
+    cli()
