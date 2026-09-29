@@ -1,0 +1,472 @@
+{
+  "artifact_schema_version": 1,
+  "cases": {
+    "fail": {
+      "findings": [
+        {
+          "details": {
+            "layer": "café"
+          },
+          "finding_id": "F000001",
+          "point": null,
+          "rule_id": "missing_cafe",
+          "severity": "error",
+          "target": {
+            "kind": "layer",
+            "layer": "café"
+          }
+        }
+      ],
+      "result_sha256": "sha256:f23a2d0c19263808cd177145feb5fad53c5c20621cac05c66393ece109ebb40b"
+    },
+    "nonblocking": {
+      "findings": [
+        {
+          "details": {
+            "layer": "café"
+          },
+          "finding_id": "F000001",
+          "point": null,
+          "rule_id": "missing_cafe",
+          "severity": "warning",
+          "target": {
+            "kind": "layer",
+            "layer": "café"
+          }
+        }
+      ],
+      "result_sha256": "sha256:84c3bb63e1608e0262a8f1b65309a3ec34dc81ae583120fb1cff9cc6e0def20f"
+    },
+    "not_evaluated": {
+      "findings": [
+        {
+          "details": {
+            "layer": "missing"
+          },
+          "finding_id": "F000001",
+          "point": null,
+          "rule_id": "missing_layer",
+          "severity": "error",
+          "target": {
+            "kind": "layer",
+            "layer": "missing"
+          }
+        }
+      ],
+      "result_sha256": "sha256:36a052a7038762bd8f0951e23b3842615b0ec10dd1b330a3d9c95adcb3256ed3"
+    },
+    "pass": {
+      "findings": [],
+      "result_sha256": "sha256:bf117c5cbcc961812af1b73c97842de6780fbde3e1732f70c74f2891a6f35718"
+    }
+  },
+  "columns": {
+    "findings": [
+      [
+        "fid",
+        "INTEGER",
+        0,
+        null,
+        1
+      ],
+      [
+        "finding_id",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "rule_id",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "severity",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "message",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "suggested_action",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "target_kind",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "layer_name",
+        "TEXT",
+        0,
+        null,
+        0
+      ],
+      [
+        "field_name",
+        "TEXT",
+        0,
+        null,
+        0
+      ],
+      [
+        "feature_index",
+        "INTEGER",
+        0,
+        null,
+        0
+      ],
+      [
+        "target_json",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "details_json",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "geom",
+        "POINT",
+        0,
+        null,
+        0
+      ]
+    ],
+    "gpkg_contents": [
+      [
+        "table_name",
+        "TEXT",
+        1,
+        null,
+        1
+      ],
+      [
+        "data_type",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "identifier",
+        "TEXT",
+        0,
+        null,
+        0
+      ],
+      [
+        "description",
+        "TEXT",
+        0,
+        "''",
+        0
+      ],
+      [
+        "last_change",
+        "DATETIME",
+        1,
+        "strftime('%Y-%m-%dT%H:%M:%fZ','now')",
+        0
+      ],
+      [
+        "min_x",
+        "DOUBLE",
+        0,
+        null,
+        0
+      ],
+      [
+        "min_y",
+        "DOUBLE",
+        0,
+        null,
+        0
+      ],
+      [
+        "max_x",
+        "DOUBLE",
+        0,
+        null,
+        0
+      ],
+      [
+        "max_y",
+        "DOUBLE",
+        0,
+        null,
+        0
+      ],
+      [
+        "srs_id",
+        "INTEGER",
+        0,
+        null,
+        0
+      ]
+    ],
+    "gpkg_geometry_columns": [
+      [
+        "table_name",
+        "TEXT",
+        1,
+        null,
+        1
+      ],
+      [
+        "column_name",
+        "TEXT",
+        1,
+        null,
+        2
+      ],
+      [
+        "geometry_type_name",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "srs_id",
+        "INTEGER",
+        1,
+        null,
+        0
+      ],
+      [
+        "z",
+        "TINYINT",
+        1,
+        null,
+        0
+      ],
+      [
+        "m",
+        "TINYINT",
+        1,
+        null,
+        0
+      ]
+    ],
+    "gpkg_spatial_ref_sys": [
+      [
+        "srs_name",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "srs_id",
+        "INTEGER",
+        1,
+        null,
+        1
+      ],
+      [
+        "organization",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "organization_coordsys_id",
+        "INTEGER",
+        1,
+        null,
+        0
+      ],
+      [
+        "definition",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "description",
+        "TEXT",
+        0,
+        null,
+        0
+      ]
+    ],
+    "validation_result": [
+      [
+        "id",
+        "INTEGER",
+        0,
+        null,
+        1
+      ],
+      [
+        "artifact_schema_version",
+        "INTEGER",
+        1,
+        null,
+        0
+      ],
+      [
+        "result_schema_version",
+        "INTEGER",
+        1,
+        null,
+        0
+      ],
+      [
+        "verdict",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "result_sha256",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "delivery_package_sha256",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "validation_contract_sha256",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "validation_contract_id",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "validation_contract_version",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "compatibility_fingerprint",
+        "TEXT",
+        1,
+        null,
+        0
+      ],
+      [
+        "provenance_json",
+        "TEXT",
+        1,
+        null,
+        0
+      ]
+    ]
+  },
+  "constraints": {
+    "findings": {
+      "checks": [
+        "severity IN('info','warning','error','critical')",
+        "target_kind IN('package','layer','field','feature')"
+      ],
+      "foreign_keys": [],
+      "unique_columns": [
+        [
+          "finding_id"
+        ]
+      ]
+    },
+    "gpkg_contents": {
+      "checks": [],
+      "foreign_keys": [
+        [
+          "gpkg_spatial_ref_sys",
+          "srs_id",
+          "srs_id",
+          "NO ACTION",
+          "NO ACTION",
+          "NONE"
+        ]
+      ],
+      "unique_columns": [
+        [
+          "identifier"
+        ]
+      ]
+    },
+    "gpkg_geometry_columns": {
+      "checks": [],
+      "foreign_keys": [
+        [
+          "gpkg_contents",
+          "table_name",
+          "table_name",
+          "NO ACTION",
+          "NO ACTION",
+          "NONE"
+        ],
+        [
+          "gpkg_spatial_ref_sys",
+          "srs_id",
+          "srs_id",
+          "NO ACTION",
+          "NO ACTION",
+          "NONE"
+        ]
+      ],
+      "unique_columns": []
+    },
+    "gpkg_spatial_ref_sys": {
+      "checks": [],
+      "foreign_keys": [],
+      "unique_columns": []
+    },
+    "validation_result": {
+      "checks": [
+        "artifact_schema_version=1",
+        "id=1",
+        "verdict IN('pass','fail')"
+      ],
+      "foreign_keys": [],
+      "unique_columns": []
+    }
+  },
+  "table_names": [
+    "findings",
+    "gpkg_contents",
+    "gpkg_geometry_columns",
+    "gpkg_spatial_ref_sys",
+    "validation_result"
+  ]
+}

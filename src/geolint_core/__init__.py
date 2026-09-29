@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from enum import StrEnum
 from math import isfinite
+from pathlib import Path
 from types import MappingProxyType
 from typing import Literal, Protocol
 
@@ -411,6 +412,22 @@ def serialize_validation_result_json(result: ValidationResult) -> bytes:
     return serialize(result)
 
 
+def write_findings_geopackage(
+    result: ValidationResult, destination: str | Path, *, replace: bool = False
+) -> None:
+    """Atomically publish a GeoPackage projection of a completed Validation Result."""
+
+    from geolint_core._findings_geopackage import write_findings_geopackage as write
+
+    if not isinstance(destination, str | Path):
+        raise ArtifactGenerationError(
+            "invalid_artifact_request",
+            "The GeoPackage destination is invalid.",
+            artifact_kind="findings_geopackage",
+        )
+    write(result, Path(destination), replace=replace)
+
+
 __all__ = [
     "ArtifactGenerationError",
     "CancellationToken",
@@ -430,4 +447,5 @@ __all__ = [
     "__version__",
     "serialize_validation_result_json",
     "validate_delivery_package",
+    "write_findings_geopackage",
 ]

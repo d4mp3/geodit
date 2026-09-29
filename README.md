@@ -46,13 +46,25 @@ uv run geolint validate <path_to_geopackage> --contract <path_to_yaml>
 
 # Short form for interactive use
 uv run geolint v <path_to_geopackage> -c <path_to_yaml>
+
+# Request a GIS-readable Findings artifact, including for a clean PASS
+uv run geolint validate <path_to_geopackage> --contract <path_to_yaml> \
+  --findings findings.gpkg
 ```
+
+`--findings` is optional. Existing destinations are protected unless `--replace` is supplied.
+The GeoPackage contains a one-row result/provenance table and a Point-or-null
+Findings table in the contract's expected CRS. Its result hash identifies the
+canonical JSON emitted on standard output. Artifact generation happens after
+validation and cannot change the completed Verdict. A writer failure exits with
+code `5` and reports the completed Verdict on standard error.
 
 #### Exit Codes:
 * `0` - **PASS**: The completed Validation Result has no blocking Findings.
 * `1` - **FAIL**: The completed Validation Result has at least one blocking Finding.
 * `2` - **Technical Failure**: The Delivery Package could not be read or validation could not complete.
 * `3` - **Contract Validation Failure**: The Validation Contract could not be read or is invalid.
+* `5` - **Artifact Failure**: The requested Findings GeoPackage could not be published.
 * `64` - **Usage Error**: Command-line arguments are missing or invalid.
 * `130` - **Cancellation**: An interrupt was observed before validation completed.
 
@@ -69,6 +81,11 @@ engine release and compatibility fingerprint, the conformance corpus version, an
 the Execution Profile. The result schema governs the JSON representation; there
 is no separate JSON artifact version. Exact Linux x86-64 examples and their
 certified engine fingerprint live in [the JSON corpus](tests/corpus/json_v1/README.md).
+
+Call `geolint_core.write_findings_geopackage(result, destination)` to publish
+the optional GeoPackage from a completed result. The `replace=True` argument
+permits atomic replacement. The independent test inspector and versioned logical
+manifest are in `tests/gpkg_inspector.py` and `tests/corpus/gpkg_v1.json`.
 
 ### Execution controls
 

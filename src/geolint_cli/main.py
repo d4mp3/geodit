@@ -14,7 +14,13 @@ from geolint_cli._validation import (
     DeliveryPackageAccessFailure,
     run_local_validation,
 )
-from geolint_core import ContractValidationError, TechnicalFailure, Verdict
+from geolint_core import (
+    ArtifactGenerationError,
+    ContractValidationError,
+    TechnicalFailure,
+    Verdict,
+    write_findings_geopackage,
+)
 
 
 class _InterruptToken:
@@ -75,6 +81,14 @@ def validate(
             help="Path to the Validation Contract YAML.",
         ),
     ],
+    findings_path: Annotated[
+        Path | None,
+        typer.Option("--findings", help="Write the Findings GeoPackage to this path."),
+    ] = None,
+    replace: Annotated[
+        bool,
+        typer.Option("--replace", help="Replace an existing Findings GeoPackage."),
+    ] = False,
 ) -> None:
     """Validate a local Delivery Package."""
 
@@ -85,6 +99,22 @@ def validate(
 
     previous_handler = signal.signal(signal.SIGINT, record_interrupt)
     try:
+        if findings_path is not None and (
+            findings_path.is_dir()
+            or findings_path.is_symlink()
+            or findings_path.resolve() in {delivery_package.resolve(), contract_path.resolve()}
+            or (
+                findings_path.exists()
+                and any(
+                    input_path.exists() and findings_path.samefile(input_path)
+                    for input_path in (delivery_package, contract_path)
+                )
+            )
+            or (findings_path.exists() and not replace)
+            or not findings_path.parent.is_dir()
+        ):
+            typer.echo("The Findings GeoPackage destination is unsafe or already exists.", err=True)
+            raise typer.Exit(5)
         try:
             result, canonical_json = run_local_validation(
                 delivery_package,
@@ -104,6 +134,15 @@ def validate(
             typer.echo(error.message, err=True)
             raise typer.Exit(130 if error.code == "validation_cancelled" else 2) from error
         click.get_binary_stream("stdout").write(canonical_json)
+        if findings_path is not None:
+            try:
+                write_findings_geopackage(result, findings_path, replace=replace)
+            except ArtifactGenerationError as error:
+                typer.echo(
+                    f"{error.message} Completed Verdict: {result.verdict.value.upper()}.",
+                    err=True,
+                )
+                raise typer.Exit(5) from error
         if result.verdict is Verdict.FAIL:
             raise typer.Exit(1)
     finally:
