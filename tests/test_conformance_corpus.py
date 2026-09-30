@@ -39,7 +39,7 @@ from geolint_core import (
 from gpkg_inspector import inspect_findings
 
 ROOT = Path(__file__).parent / "conformance" / "v1"
-MANIFEST: dict[str, Any] = json.loads((ROOT / "cases.json").read_text())
+MANIFEST: dict[str, Any] = json.loads((ROOT / "cases.json").read_text(encoding="utf-8"))
 RULE_TYPES = {
     "required_layers",
     "required_columns",
@@ -61,7 +61,7 @@ def _hash(data: bytes) -> str:
 
 def _assert_artifact(path: Path, result: ValidationResult, expected_path: Path) -> None:
     actual = json.loads(json.dumps(inspect_findings(path)))
-    golden = json.loads(expected_path.read_text())
+    golden = json.loads(expected_path.read_text(encoding="utf-8"))
     assert actual["application_id"] == golden["application_id"]
     assert actual["user_version"] == golden["user_version"]
     assert actual["integrity"] == golden["integrity"] == "ok"
@@ -103,7 +103,7 @@ def test_corpus_manifest_declares_every_built_in_rule_and_pinned_input() -> None
     for node_ids in MANIFEST["supplemental_evidence"].values():
         for node_id in node_ids:
             path, test_name = node_id.split("::")
-            source = (ROOT.parent.parent.parent / path).read_text()
+            source = (ROOT.parent.parent.parent / path).read_text(encoding="utf-8")
             assert f"def {test_name}(" in source
     for case in cases:
         assert case["surfaces"] == ["core", "cli"]
@@ -240,7 +240,7 @@ def test_normative_case_through_public_core_and_real_cli(
         diagnostic = json.loads(cli.stderr_bytes)
         assert diagnostic["code"] == expected["code"]
         assert diagnostic["kind"] == expected["family"]
-        assert diagnostic == json.loads((ROOT / expected["diagnostic"]).read_text())
+        assert diagnostic == json.loads((ROOT / expected["diagnostic"]).read_text(encoding="utf-8"))
         assert _hash((ROOT / expected["diagnostic"]).read_bytes()) == expected["diagnostic_sha256"]
 
 

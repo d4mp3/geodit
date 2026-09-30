@@ -47,6 +47,8 @@ jobs:
           assert platform.system() == '${{ matrix.os_family }}';
           assert platform.machine() == '${{ matrix.machine }}';
           assert sys.byteorder == 'little'"
+      - name: Prepare report directory
+        run: uv run --locked python -c "from pathlib import Path; Path('reports').mkdir(exist_ok=True)"
       - name: Bounded core and installed CLI conformance
         run: >-
           uv run --locked pytest -q

@@ -83,11 +83,12 @@ Python, the operating system, architecture, byte order, and every native-stack
 version reported by the engine. `.gitattributes` preserves LF source and
 contract bytes on Windows while keeping Delivery Package inputs binary.
 
+The workflow creates the parent report directory before pytest initializes
+its temporary directory. Corpus text is decoded explicitly as UTF-8, including
+supplemental Python sources, independently of the runner's locale.
+
 Both checks must be configured as required in the `main` branch rules before
 claiming required-check acceptance. Job failure is blocking in the workflow;
-it does not by itself enforce merge protection. At implementation time, GitHub
-returns HTTP 403 for branch protection and rulesets on this private repository
-with the message: "Upgrade to GitHub Pro or make this repository public to
-enable this feature." Required-check enforcement remains unavailable until
-the repository has a plan or visibility supporting that feature. Successful
+it does not by itself enforce merge protection. Require pull requests and apply
+the protection to administrators when configuring these rules. Successful
 macOS and Windows runs must be recorded separately from local Linux evidence.
