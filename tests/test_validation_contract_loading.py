@@ -4,6 +4,7 @@ from collections.abc import Mapping
 
 import pytest
 
+from conformance_surfaces import validate_through_core_and_cli
 from geolint_core import (
     ContractValidationError,
     ExecutionControl,
@@ -53,7 +54,7 @@ def _assert_contract_error(
     expected_codes: set[str],
 ) -> ContractValidationError:
     with pytest.raises(ContractValidationError) as error:
-        validate_delivery_package(
+        validate_through_core_and_cli(
             b"not a supported package yet",
             contract_bytes,
             resource_budget=_budget(),
@@ -320,13 +321,14 @@ def test_fixed_document_safeguards_reject_excess(
 
 
 def _assert_contract_loads(contract_bytes: bytes) -> None:
-    with pytest.raises(TechnicalFailure):
-        validate_delivery_package(
+    with pytest.raises(TechnicalFailure) as error:
+        validate_through_core_and_cli(
             b"not a supported package yet",
             contract_bytes,
             resource_budget=_budget(),
             execution_control=_control(),
         )
+    assert error.value.code == "unsupported_package_format"
 
 
 def test_fixed_document_safeguards_accept_exact_boundaries() -> None:

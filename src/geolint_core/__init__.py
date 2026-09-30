@@ -368,31 +368,48 @@ def validate_delivery_package(
             details={"field": "execution_control"},
         )
 
-    # Lazy internal imports keep the public entrypoint lightweight and isolate C-extension modules.
-    from geolint_core._contracts import load_validation_contract
-    from geolint_core._execution import _ExecutionGuard
-    from geolint_core._ingestion import ingest_delivery_package
-    from geolint_core._rule_plan import compile_rule_plan
-    from geolint_core._validation import evaluate_rule_plan
+    try:
+        # Lazy imports keep the public entrypoint lightweight and isolate C-extension modules.
+        from geolint_core._contracts import load_validation_contract
+        from geolint_core._execution import _ExecutionGuard
+        from geolint_core._ingestion import ingest_delivery_package
+        from geolint_core._rule_plan import compile_rule_plan
+        from geolint_core._validation import evaluate_rule_plan
 
-    guard = _ExecutionGuard(execution_control)
-    guard.check()
-    contract = load_validation_contract(validation_contract_bytes)
-    guard.check()
-    plan = compile_rule_plan(contract)
-    guard.check()
-    package_snapshot = ingest_delivery_package(delivery_package_bytes, resource_budget, guard=guard)
-    guard.check()
+        guard = _ExecutionGuard(execution_control)
+        guard.check()
+        contract = load_validation_contract(validation_contract_bytes)
+        guard.check()
+        plan = compile_rule_plan(contract)
+        guard.check()
+        package_snapshot = ingest_delivery_package(
+            delivery_package_bytes, resource_budget, guard=guard
+        )
+        guard.check()
 
-    return evaluate_rule_plan(
-        plan,
-        contract,
-        package_snapshot,
-        delivery_package_bytes=delivery_package_bytes,
-        validation_contract_bytes=validation_contract_bytes,
-        resource_budget=resource_budget,
-        guard=guard,
-    )
+        return evaluate_rule_plan(
+            plan,
+            contract,
+            package_snapshot,
+            delivery_package_bytes=delivery_package_bytes,
+            validation_contract_bytes=validation_contract_bytes,
+            resource_budget=resource_budget,
+            guard=guard,
+        )
+    except ContractValidationError, TechnicalFailure:
+        raise
+    except MemoryError as error:
+        code = "engine_resource_exhausted"
+        message = "Validation engine resources were exhausted."
+        raise TechnicalFailure(
+            code, message, diagnostic=TechnicalFailureDiagnostic(code, message, {})
+        ) from error
+    except Exception as error:
+        code = "engine_internal_error"
+        message = "Validation engine could not complete."
+        raise TechnicalFailure(
+            code, message, diagnostic=TechnicalFailureDiagnostic(code, message, {})
+        ) from error
 
 
 def _validate_request_bytes(value: bytes, *, field_name: str, code: str) -> None:

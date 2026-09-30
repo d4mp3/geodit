@@ -10,11 +10,16 @@ from subprocess import run
 from sys import executable
 from typing import Any
 
+import numpy as np
+import pyogrio.raw
 import pytest
 import yaml
 from click.testing import CliRunner
 from pyproj import CRS
+from shapely import to_wkb
+from shapely.geometry import LineString, Point
 
+from conformance_surfaces import validate_through_core_and_cli
 from geolint_cli.main import click_cli
 from geolint_core import (
     ContractValidationError,
@@ -296,6 +301,39 @@ def test_baseline_formats_have_equivalent_rule_outcomes_and_findings() -> None:
     assert results[0].rule_outcomes == results[1].rule_outcomes
     assert results[0].findings == results[1].findings
     assert results[0].summary == results[1].summary
+
+
+def test_reference_boundary_rejects_escape_inside_its_bbox_through_both_surfaces(
+    tmp_path: Path,
+) -> None:
+    package_path = tmp_path / "notch.gpkg"
+    for layer, geometries, field, values in (
+        ("lines", [LineString([(0, 5), (10, 5)])], "line_id", ["A"]),
+        ("points", [Point(0, 5), Point(10, 5)], "point_id", ["P1", "P2"]),
+    ):
+        pyogrio.raw.write(
+            package_path,
+            np.asarray([to_wkb(geometry) for geometry in geometries], dtype=object),
+            [np.asarray(values, dtype=object)],
+            [field],
+            layer=layer,
+            driver="GPKG",
+            geometry_type="Unknown",
+            crs="EPSG:2180",
+            append=package_path.exists(),
+            layer_options={"SPATIAL_INDEX": "NO"},
+        )
+
+    result = validate_through_core_and_cli(
+        package_path.read_bytes(),
+        (ROOT / "contracts" / "reference.yml").read_bytes(),
+        resource_budget=ResourceBudget.phase01_local_v1(),
+        execution_control=ExecutionControl(10),
+    )
+
+    assert result.verdict is Verdict.FAIL
+    assert [finding.rule_id for finding in result.findings] == ["lines_within_boundary"]
+    assert all(outcome.status == "completed" for outcome in result.rule_outcomes)
 
 
 def test_public_artifact_projection_supports_package_finding_target(tmp_path: Path) -> None:

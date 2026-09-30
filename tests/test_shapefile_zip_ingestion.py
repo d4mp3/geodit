@@ -15,6 +15,7 @@ from click.testing import CliRunner
 from shapely import to_wkb
 from shapely.geometry import Point
 
+from conformance_surfaces import validate_through_core_and_cli
 from geolint_cli.main import click_cli as cli
 from geolint_core import (
     ExecutionControl,
@@ -22,7 +23,6 @@ from geolint_core import (
     TechnicalFailure,
     ValidationResult,
     Verdict,
-    validate_delivery_package,
 )
 
 
@@ -87,7 +87,7 @@ def _mark_zip_encrypted(source: bytes) -> bytes:
 
 
 def _validate(package_bytes: bytes, contract_bytes: bytes) -> ValidationResult:
-    return validate_delivery_package(
+    return validate_through_core_and_cli(
         package_bytes,
         contract_bytes,
         resource_budget=ResourceBudget.phase01_local_v1(),
@@ -289,7 +289,7 @@ def test_public_validation_accepts_archive_limits_at_equality(
         max_expanded_archive_bytes=sum(map(len, shapefile_members.values())),
     )
 
-    result = validate_delivery_package(
+    result = validate_through_core_and_cli(
         package,
         valid_contract_bytes,
         resource_budget=budget,
@@ -320,7 +320,7 @@ def test_public_validation_rejects_archives_over_resource_limits(
     )
 
     with pytest.raises(TechnicalFailure) as error:
-        validate_delivery_package(
+        validate_through_core_and_cli(
             package,
             valid_contract_bytes,
             resource_budget=budget,

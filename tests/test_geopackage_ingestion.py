@@ -10,12 +10,12 @@ import pytest
 from shapely import from_wkt, to_wkb
 from shapely.geometry import LineString, Point, Polygon
 
+from conformance_surfaces import validate_through_core_and_cli
 from geolint_core import (
     ExecutionControl,
     ResourceBudget,
     TechnicalFailure,
     Verdict,
-    validate_delivery_package,
 )
 from geolint_core._ingestion import ingest_delivery_package
 
@@ -101,7 +101,7 @@ def test_public_validation_accepts_geopackage_content_without_a_filename(
 ) -> None:
     package_bytes = _geopackage_bytes(tmp_path / "source.gpkg")
 
-    result = validate_delivery_package(
+    result = validate_through_core_and_cli(
         package_bytes,
         valid_contract_bytes,
         resource_budget=ResourceBudget.phase01_local_v1(),
@@ -122,7 +122,7 @@ def test_public_validation_accepts_legacy_geopackage_application_ids(
     package_bytes = _geopackage_bytes(tmp_path / "source.gpkg")
     legacy_package_bytes = package_bytes[:68] + application_id + package_bytes[72:]
 
-    result = validate_delivery_package(
+    result = validate_through_core_and_cli(
         legacy_package_bytes,
         valid_contract_bytes,
         resource_budget=ResourceBudget.phase01_local_v1(),
@@ -246,7 +246,7 @@ def test_public_validation_rejects_an_unreadable_discovered_layer_atomically(
         )
 
     with pytest.raises(TechnicalFailure) as error:
-        validate_delivery_package(
+        validate_through_core_and_cli(
             package_path.read_bytes(),
             valid_contract_bytes,
             resource_budget=ResourceBudget.phase01_local_v1(),
@@ -273,7 +273,7 @@ def test_public_validation_rejects_a_conflicting_geometry_srs_id(
         )
 
     with pytest.raises(TechnicalFailure) as error:
-        validate_delivery_package(
+        validate_through_core_and_cli(
             package_path.read_bytes(),
             valid_contract_bytes,
             resource_budget=ResourceBudget.phase01_local_v1(),
@@ -302,7 +302,7 @@ def test_public_validation_rejects_reserved_geometry_header_flags(
         )
 
     with pytest.raises(TechnicalFailure) as error:
-        validate_delivery_package(
+        validate_through_core_and_cli(
             package_path.read_bytes(),
             valid_contract_bytes,
             resource_budget=ResourceBudget.phase01_local_v1(),

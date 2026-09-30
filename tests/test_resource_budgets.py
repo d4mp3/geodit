@@ -14,6 +14,7 @@ from click.testing import CliRunner
 from shapely import to_wkb
 from shapely.geometry import LineString
 
+from conformance_surfaces import validate_through_core_and_cli
 from geolint_cli.main import click_cli as cli
 from geolint_core import (
     ExecutionControl,
@@ -21,7 +22,6 @@ from geolint_core import (
     TechnicalFailure,
     ValidationResult,
     Verdict,
-    validate_delivery_package,
 )
 
 _WORKLOAD_LIMITS = {
@@ -116,7 +116,7 @@ def _validate(
     budget: ResourceBudget,
     contract_bytes: bytes | None = None,
 ) -> ValidationResult:
-    return validate_delivery_package(
+    return validate_through_core_and_cli(
         package_bytes,
         contract_bytes or _contract_bytes(),
         resource_budget=budget,

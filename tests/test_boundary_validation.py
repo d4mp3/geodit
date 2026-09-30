@@ -11,6 +11,7 @@ from click.testing import CliRunner
 from shapely import to_wkb
 from shapely.geometry import LineString, Point, Polygon
 
+from conformance_surfaces import validate_through_core_and_cli
 from geolint_cli.main import click_cli as cli
 from geolint_core import (
     ContractValidationError,
@@ -19,7 +20,6 @@ from geolint_core import (
     RuleOutcomeStatus,
     ValidationResult,
     Verdict,
-    validate_delivery_package,
 )
 
 
@@ -86,7 +86,7 @@ rules:
 
 
 def _validate(package: bytes, contract: bytes) -> ValidationResult:
-    return validate_delivery_package(
+    return validate_through_core_and_cli(
         package,
         contract,
         resource_budget=ResourceBudget.phase01_local_v1(),

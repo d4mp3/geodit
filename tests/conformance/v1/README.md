@@ -10,11 +10,16 @@ alias, output destinations, status, and the eight exit codes without repeating
 every Rule case across every CLI option.
 
 The accepted `geolint-phase01-reference` Validation Contract uses generic
-`lines` and `points` layers. It declares all eleven built-in Rules. The two
+`lines` and `points` layers and a non-rectangular EPSG:2180 WKT Boundary. It
+declares all eleven built-in Rules. The two
 baseline packages contain semantically equivalent features in GeoPackage and
 Shapefile ZIP form. Focused variants change one fact at a time; contract
 variants are derived from the reference. All committed inputs are immutable
 test data. The generators have `--check` modes and are never run as test setup.
+The package generator pins the reviewed SQLite producer-version header and DBF
+update date so local SQLite patch versions and the current day cannot change
+input identities. These metadata adjustments preserve source attributes and
+geometry and reproduce the committed bytes without regenerating goldens.
 
 On the certified Linux fingerprint, the suite compares exact canonical JSON
 bytes and hashes. On other supported stacks, it verifies Verdicts, Findings,
@@ -27,6 +32,11 @@ the committed manifests; it does not hash whole GeoPackage output files.
 safeguard, resource, spatial, signal, and CLI policy obligations. The full
 quality gate runs them with the normative corpus. Those generated or
 host-sensitive inputs stay outside the small committed normative binaries.
+Generated contract, package, spatial, and Resource Budget cases use
+`conformance_surfaces.py` to exercise the same inputs through the public core
+and CLI, comparing canonical results or typed failure families. Engine-fault
+cases inject failures at the native reader boundary while keeping the core and
+CLI real; process-control exceptions remain outside the engine error wrapper.
 The package target kind is accepted by the Findings GeoPackage schema; no
 Phase 01 built-in Rule currently emits a package-level Finding. The corpus
 therefore exercises layer, field, and feature Findings through core and CLI,

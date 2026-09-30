@@ -17,6 +17,9 @@ def _replace(source: bytes, old: bytes, new: bytes) -> bytes:
 
 def build_contracts() -> dict[str, bytes]:
     reference = (CONTRACT_DIR / "reference.yml").read_bytes()
+    reference_boundary = (
+        b"boundary: {wkt: 'POLYGON ((0 0, 10 0, 10 10, 0 10, 0 6, 2 5, 0 4, 0 0))'}"
+    )
     missing_layer_rule = b"""  - rule_id: absent_layer
     type: required_layers
     severity: SEVERITY
@@ -41,10 +44,12 @@ rules:
 """
     return {
         "endpoint_strict.yml": _replace(reference, b"max_distance_m: 1}", b"max_distance_m: 0.5}"),
-        "boundary_narrow.yml": _replace(reference, b"bbox: [0, 0, 10, 10]", b"bbox: [0, 0, 9, 10]"),
+        "boundary_narrow.yml": _replace(
+            reference, reference_boundary, b"boundary: {bbox: [0, 0, 9, 10]}"
+        ),
         "boundary_wkt.yml": _replace(
             reference,
-            b"boundary: {bbox: [0, 0, 10, 10]}",
+            reference_boundary,
             b"boundary: {wkt: 'POLYGON ((0 0, 10 0, 0 10, 0 0))'}",
         ),
         "field_type_mismatch.yml": _replace(

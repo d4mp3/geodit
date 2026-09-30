@@ -72,6 +72,8 @@ def _gpkg(variant: str, directory: Path) -> bytes:
     # Both SQLite header counters describe the same final database state.
     data[24:28] = (1).to_bytes(4, "big")
     data[92:96] = (1).to_bytes(4, "big")
+    # Preserve the reviewed producer metadata across Python SQLite patch versions.
+    data[96:100] = (3053002).to_bytes(4, "big")
     return bytes(data)
 
 
@@ -88,7 +90,12 @@ def _zip(directory: Path, *, omit_line_crs: bool = False) -> bytes:
             member = ZipInfo(path.name, date_time=(2000, 1, 1, 0, 0, 0))
             member.compress_type = ZIP_DEFLATED
             member.external_attr = 0o100644 << 16
-            archive.writestr(member, path.read_bytes())
+            data = bytearray(path.read_bytes())
+            if path.suffix.lower() == ".dbf":
+                # DBF's update date is wall-clock metadata, not a source attribute.
+                # Keep the reviewed 2026-09-29 date (year since 1900, month, day).
+                data[1:4] = bytes((126, 9, 29))
+            archive.writestr(member, data)
     return buffer.getvalue()
 
 
