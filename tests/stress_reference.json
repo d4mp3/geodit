@@ -1,0 +1,34 @@
+{
+  "source": "https://github.com/d4mp3/geolint/issues/17#issuecomment-5804720209",
+  "prototype_commit": "52d08555122f422fbcb178ba218a58cb67c89028",
+  "profile_name": "phase01-local-v1",
+  "max_elapsed_seconds": 600,
+  "resource_budget": {
+    "max_source_bytes": 157286400,
+    "max_archive_entries": 256,
+    "max_expanded_archive_bytes": 629145600,
+    "max_layers": 32,
+    "max_fields_per_layer": 128,
+    "max_features_per_layer": 500000,
+    "max_total_features": 1000000,
+    "max_coordinates_per_feature": 250000,
+    "max_total_coordinates": 10000000,
+    "max_variable_width_value_bytes": 1048576,
+    "max_total_variable_width_bytes": 268435456,
+    "max_findings": 100000,
+    "max_spatial_candidate_pairs_per_rule": 2000000,
+    "max_total_spatial_candidate_pairs": 5000000
+  },
+  "reference_environment": {
+    "logical_cpu_count": 4,
+    "memory_bytes": 8589934592,
+    "storage": "local SSD",
+    "prototype_available_memory_bytes": 6041657344
+  },
+  "python": {"implementation": "CPython", "version": "3.14.5"},
+  "platform": {"byte_order": "little", "machine": "x86_64", "os_family": "Linux"},
+  "native_stack": {
+    "gdal": "3.12.4", "geos": "3.13.1", "numpy": "2.5.1", "proj": "9.5.1",
+    "pyogrio": "0.13.0", "pyproj": "3.7.2", "shapely": "2.1.2"
+  }
+}

@@ -139,3 +139,7 @@ You can run the test suite using `pytest`:
 ```bash
 uv run pytest
 ```
+
+[Scheduled stress and calibration](docs/stress-calibration.md) documents the
+weekly and release-candidate CI, full generated ceilings, local reproduction,
+and informational native-stack, wall-clock and RSS reports.

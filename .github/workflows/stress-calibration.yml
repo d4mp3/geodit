@@ -1,0 +1,82 @@
+name: Stress and calibration
+
+on:
+  schedule:
+    - cron: '23 3 * * 1'
+  push:
+    tags:
+      - 'v*-rc*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stress-calibration-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  public-behavior:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+        with:
+          python-version: '3.14.5'
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Quality and compact public-surface evidence
+        env:
+          PYTEST_ADDOPTS: --junitxml=reports/compact.xml
+        run: uv run pre-commit run --all-files
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compact-public-behavior
+          path: reports/
+          if-no-files-found: error
+          retention-days: 30
+
+  full-ceilings:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        ceiling:
+          - max_source_bytes
+          - max_archive_entries
+          - max_expanded_archive_bytes
+          - max_layers
+          - max_fields_per_layer
+          - max_features_per_layer
+          - max_total_features
+          - max_coordinates_per_feature
+          - max_total_coordinates
+          - max_variable_width_value_bytes
+          - max_total_variable_width_bytes
+          - max_findings
+          - max_spatial_candidate_pairs_per_rule
+          - max_total_spatial_candidate_pairs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+        with:
+          python-version: '3.14.5'
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Blocking logical ceiling; informational calibration and drift
+        env:
+          CEILING: ${{ matrix.ceiling }}
+        run: >-
+          uv run python tests/stress_runner.py --tier full --case "$CEILING"
+          --output "reports/$CEILING.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stress-${{ matrix.ceiling }}
+          path: reports/
+          if-no-files-found: error
+          retention-days: 30
