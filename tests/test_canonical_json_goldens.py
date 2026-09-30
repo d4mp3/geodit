@@ -36,6 +36,7 @@ def test_canonical_json_goldens_through_public_core_and_real_cli(
     exit_code: int,
     finding_count: int,
     not_evaluated: int,
+    pytestconfig: pytest.Config,
 ) -> None:
     manifest = json.loads((CORPUS / "manifest.json").read_text())
     package_path = CORPUS / "point.gpkg"
@@ -76,7 +77,7 @@ def test_canonical_json_goldens_through_public_core_and_real_cli(
 
     actual_manifest = result.provenance.compatibility_manifest
     certified_manifest = manifest["certified_manifest"]
-    if (
+    if pytestconfig.getoption("--require-linux-certification") or (
         all(
             actual_manifest[section] == certified_manifest[section]
             for section in ("python", "native_stack", "platform")

@@ -19,6 +19,11 @@ with the certified Python, native stack, platform, and engine release must
 match the reviewed fingerprint and every byte of the goldens. Other stacks
 still check core/CLI agreement and the case semantics.
 
+PR and scheduled/RC Linux quality jobs enforce the reviewed manifest and both
+corpus fingerprints before accepting golden evidence. They also require exact
+comparison with `--require-linux-certification`. See the
+[Linux gate and recertification procedure](../../../docs/linux-certification.md).
+
 When an intentional output-affecting change updates the engine build identity,
 review the changed result structure and values against the issue decisions,
 inspect every JSON diff, and explicitly update the certified manifest and

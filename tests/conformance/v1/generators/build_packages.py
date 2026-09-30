@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import argparse
 import sqlite3
+from binascii import crc32
 from io import BytesIO
 from pathlib import Path
+from struct import pack
+from subprocess import run
 from tempfile import TemporaryDirectory
-from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import numpy as np
 import pyogrio.raw
@@ -16,6 +19,7 @@ from shapely.geometry import LineString, Point, Polygon
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_DIR = ROOT / "packages"
+DEFLATER = ROOT.parents[2] / ".cache" / "corpus-producer" / "zlib-ng-2.3.3" / "minideflate"
 
 
 def _geometries(layer: str, variant: str) -> list[LineString | Point | Polygon | None]:
@@ -77,43 +81,113 @@ def _gpkg(variant: str, directory: Path) -> bytes:
     return bytes(data)
 
 
-def _zip(directory: Path, *, omit_line_crs: bool = False) -> bytes:
+def _zip_members(members: list[tuple[str, bytes]]) -> bytes:
+    if not DEFLATER.is_file():
+        raise SystemExit(
+            "Missing reviewed ZIP producer; run "
+            "bash tests/conformance/v1/generators/setup_zip_producer.sh"
+        )
     buffer = BytesIO()
-    for layer in ("lines", "points"):
-        _write_layer(directory / f"{layer}.shp", layer, "baseline", "ESRI Shapefile")
-    with ZipFile(buffer, "w", compression=ZIP_DEFLATED) as archive:
-        for path in sorted(directory.iterdir()):
-            if path.suffix.lower() not in {".shp", ".shx", ".dbf", ".prj", ".cpg"}:
-                continue
-            if omit_line_crs and path.name == "lines.prj":
-                continue
-            member = ZipInfo(path.name, date_time=(2000, 1, 1, 0, 0, 0))
-            member.compress_type = ZIP_DEFLATED
-            member.external_attr = 0o100644 << 16
-            data = bytearray(path.read_bytes())
-            if path.suffix.lower() == ".dbf":
-                # DBF's update date is wall-clock metadata, not a source attribute.
-                # Keep the reviewed 2026-09-29 date (year since 1900, month, day).
-                data[1:4] = bytes((126, 9, 29))
-            archive.writestr(member, data)
+    central_directory = BytesIO()
+    # zipfile cannot accept precompressed members. This small ASCII-only ZIP profile
+    # keeps the reviewed headers while making compression independent of Python's zlib.
+    dos_date = (2000 - 1980) << 9 | 1 << 5 | 1
+    for name, data in members:
+        filename = name.encode("ascii")
+        compressed = run(
+            [str(DEFLATER), "-c", "-6", "-m", "8", "-w", "-15"],
+            input=data,
+            capture_output=True,
+            check=True,
+        ).stdout
+        checksum = crc32(data)
+        offset = buffer.tell()
+        buffer.write(
+            pack(
+                "<4s5H3I2H",
+                b"PK\x03\x04",
+                20,
+                0,
+                ZIP_DEFLATED,
+                0,
+                dos_date,
+                checksum,
+                len(compressed),
+                len(data),
+                len(filename),
+                0,
+            )
+        )
+        buffer.write(filename)
+        buffer.write(compressed)
+        central_directory.write(
+            pack(
+                "<4s6H3I5H2I",
+                b"PK\x01\x02",
+                3 << 8 | 20,
+                20,
+                0,
+                ZIP_DEFLATED,
+                0,
+                dos_date,
+                checksum,
+                len(compressed),
+                len(data),
+                len(filename),
+                0,
+                0,
+                0,
+                0,
+                0o100644 << 16,
+                offset,
+            )
+        )
+        central_directory.write(filename)
+    central_offset = buffer.tell()
+    buffer.write(central_directory.getvalue())
+    buffer.write(
+        pack(
+            "<4s4H2IH",
+            b"PK\x05\x06",
+            0,
+            0,
+            len(members),
+            len(members),
+            central_directory.tell(),
+            central_offset,
+            0,
+        )
+    )
     return buffer.getvalue()
 
 
+def _zip(directory: Path, *, omit_line_crs: bool = False) -> bytes:
+    for layer in ("lines", "points"):
+        _write_layer(directory / f"{layer}.shp", layer, "baseline", "ESRI Shapefile")
+    members = []
+    for path in sorted(directory.iterdir()):
+        if path.suffix.lower() not in {".shp", ".shx", ".dbf", ".prj", ".cpg"}:
+            continue
+        if omit_line_crs and path.name == "lines.prj":
+            continue
+        data = bytearray(path.read_bytes())
+        if path.suffix.lower() == ".dbf":
+            # DBF's update date is wall-clock metadata, not a source attribute.
+            # Keep the reviewed 2026-09-29 date (year since 1900, month, day).
+            data[1:4] = bytes((126, 9, 29))
+        members.append((path.name, bytes(data)))
+    return _zip_members(members)
+
+
 def _rewrite_zip(source: bytes, *, omitted: str | None = None, unsafe: bool = False) -> bytes:
-    buffer = BytesIO()
-    with (
-        ZipFile(BytesIO(source)) as original,
-        ZipFile(buffer, "w", compression=ZIP_DEFLATED) as output,
-    ):
+    members = []
+    with ZipFile(BytesIO(source)) as original:
         for name in sorted(original.namelist()):
             if name == omitted:
                 continue
             member_name = "../lines.shp" if unsafe and name == "lines.shp" else name
-            member = ZipInfo(member_name, date_time=(2000, 1, 1, 0, 0, 0))
-            member.compress_type = ZIP_DEFLATED
-            member.external_attr = 0o100644 << 16
-            output.writestr(member, original.read(name))
-    return buffer.getvalue()
+            members.append((member_name, original.read(name)))
+    return _zip_members(members)
 
 
 def build_packages() -> dict[str, bytes]:

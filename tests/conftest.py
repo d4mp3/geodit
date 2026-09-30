@@ -3,6 +3,14 @@ from __future__ import annotations
 import pytest
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--require-linux-certification",
+        action="store_true",
+        help="Require reviewed Linux manifest, fingerprint and exact golden bytes.",
+    )
+
+
 @pytest.fixture
 def valid_contract_bytes() -> bytes:
     # Baseline valid contract used as canonical fixture across determinism and negative tests.

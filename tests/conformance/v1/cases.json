@@ -942,6 +942,12 @@
       "tests/test_cli_execution_profile.py::test_complete_custom_profile_and_explicit_overrides",
       "tests/test_cli_artifact_publication.py::test_existing_json_requires_replace_and_is_replaced_atomically",
       "tests/test_cli_presentation.py::test_status_previews_at_most_ten_blocking_findings"
+    ],
+    "per_call_isolation_and_environmental_determinism": [
+      "tests/test_validation_isolation.py::test_overlapping_calls_isolate_results_controls_and_temporary_resources",
+      "tests/test_environmental_determinism.py::test_native_candidate_permutations_preserve_findings_and_smallest_index_ties",
+      "tests/test_environmental_determinism.py::test_temporary_paths_and_native_layer_enumeration_preserve_completed_results",
+      "tests/test_environmental_determinism.py::test_installed_cli_is_identical_across_hash_seeds_locales_and_filesystem_creation_order"
     ]
   }
 }

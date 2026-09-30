@@ -9,11 +9,15 @@ entry point is the `geolint` executable with `validate` and `v`, not the Python
 identity of a prior Typer object.
 
 The other command, output, and exit decisions in #6 remain in force. This
-migration preserves the Local Validation behavior implemented so far. In
-particular, unsupported package content still exits 2; the future exit 4 and
-remaining output and presentation work belong to
+migration preserved the Local Validation behavior available at that point. At
+that point, unsupported package content exited 2; exit 4 and
+the remaining output and presentation work belonged to
 [#39](https://github.com/d4mp3/geolint/issues/39) and
 [#40](https://github.com/d4mp3/geolint/issues/40).
+
+Those tickets are now implemented: unsupported package content exits 4, as
+specified in the current README and conformance adapter matrix. This historical
+parser decision does not override the completed Phase 01 exit contract.
 
 Click parses paths without opening them or checking existence, so Execution
 Profile validation and output preflight retain their existing precedence over

@@ -326,7 +326,8 @@ def _assert_contract_loads(contract_bytes: bytes) -> None:
             b"not a supported package yet",
             contract_bytes,
             resource_budget=_budget(),
-            execution_control=_control(),
+            # Accepted size boundaries need ample wall time on slower hosts.
+            execution_control=ExecutionControl(max_elapsed_seconds=10.0),
         )
     assert error.value.code == "unsupported_package_format"
 

@@ -1,0 +1,49 @@
+name: Certified Linux quality
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-quality:
+    name: linux-certified-quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      UV_LOCKED: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+        with:
+          version: '0.11.23'
+          python-version: '3.14.5'
+          enable-cache: true
+      - name: Install the locked certified environment
+        run: uv sync --locked --python 3.14.5 --managed-python
+      - name: Verify reviewed Linux certification
+        run: uv run --locked python tests/check_linux_certification.py
+      - name: Provision required determinism locales
+        run: sudo locale-gen en_US.UTF-8
+      - name: Build the reviewed ZIP producer
+        run: bash tests/conformance/v1/generators/setup_zip_producer.sh
+      - name: Full quality and compact public-surface evidence
+        env:
+          PYTEST_ADDOPTS: --require-linux-certification --junitxml=reports/compact.xml
+        run: uv run --locked pre-commit run --all-files
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-certified-quality
+          path: reports/
+          if-no-files-found: error
+          retention-days: 30

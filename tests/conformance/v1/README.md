@@ -21,6 +21,32 @@ update date so local SQLite patch versions and the current day cannot change
 input identities. These metadata adjustments preserve source attributes and
 geometry and reproduce the committed bytes without regenerating goldens.
 
+Byte-exact input production is supported on Linux x86-64 with CPython 3.14.5
+and `uv sync --locked`. Before running the full suite or package generator,
+build the separate ZIP producer once (requires Bash, curl, SHA-256 utilities,
+tar, make, and a C compiler):
+
+```sh
+bash tests/conformance/v1/generators/setup_zip_producer.sh
+uv run python tests/conformance/v1/generators/build_packages.py --check
+```
+
+The setup verifies the zlib-ng 2.3.3 source checksum and builds its static
+`minideflate` tool with additional deflate strategies disabled. It installs
+only under the ignored `.cache/corpus-producer/` directory. The generator uses
+raw deflate at level 6, memory level 8, and window bits -15, with fixed classic
+ZIP headers, ASCII member names, Unix regular-file permissions, and no extras
+or comments. Both Shapefile ZIP variants and their derived archives use this
+producer, independently of Python's compression library. Setup does not alter
+reviewed inputs; generation in `--check` mode only compares bytes.
+
+The regression runs on Linux x86-64 even when the engine compatibility
+fingerprint changes: producer drift must fail, never silently skip. A missing
+producer also fails with the setup command. macOS/Windows smoke jobs consume
+the reviewed packages without claiming byte-exact regeneration. See the
+[producer diagnosis](../../../docs/phase01-package-producer.md) for the original
+failure, archive comparison, compatibility assumptions, and verification.
+
 On the certified Linux fingerprint, the suite compares exact canonical JSON
 bytes and hashes. On other supported stacks, it verifies Verdicts, Findings,
 Rule Outcomes, CLI agreement, artifact rows, and same-environment repeatability.
@@ -58,6 +84,12 @@ Execution Profile version evolve independently.
 
 ## Portability smoke CI
 
+The separate `linux-certified-quality` check runs the full locked quality gate
+on every PR and push to `main`, with blocking manifest/fingerprint certification
+and required exact goldens. The scheduled/RC Linux public-behavior job enforces
+the same certification. See the [Linux gate and recertification
+procedure](../../../docs/linux-certification.md) for its boundary and evidence.
+
 The `Portability smoke` workflow runs on every pull request and push to `main`,
 and can be dispatched manually. Its stable check names are
 `portability-macos-arm64` and `portability-windows-x86_64`. The pinned runner
@@ -87,7 +119,7 @@ The workflow creates the parent report directory before pytest initializes
 its temporary directory. Corpus text is decoded explicitly as UTF-8, including
 supplemental Python sources, independently of the runner's locale.
 
-Both checks must be configured as required in the `main` branch rules before
+All three checks must be configured as required in the `main` branch rules before
 claiming required-check acceptance. Job failure is blocking in the workflow;
 it does not by itself enforce merge protection. Require pull requests and apply
 the protection to administrators when configuring these rules. Successful

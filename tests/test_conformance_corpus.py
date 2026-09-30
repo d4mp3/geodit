@@ -59,7 +59,9 @@ def _hash(data: bytes) -> str:
     return f"sha256:{sha256(data).hexdigest()}"
 
 
-def _assert_artifact(path: Path, result: ValidationResult, expected_path: Path) -> None:
+def _assert_artifact(
+    path: Path, result: ValidationResult, expected_path: Path, pytestconfig: pytest.Config
+) -> None:
     actual = json.loads(json.dumps(inspect_findings(path)))
     golden = json.loads(expected_path.read_text(encoding="utf-8"))
     assert actual["application_id"] == golden["application_id"]
@@ -86,7 +88,10 @@ def _assert_artifact(path: Path, result: ValidationResult, expected_path: Path) 
             assert CRS.from_wkt(actual_crs[3]).equals(CRS.from_epsg(actual_crs[0]))
         else:
             assert actual_crs[3] == expected_crs[3]
-    if result.provenance.compatibility_fingerprint == MANIFEST["certified_fingerprint"]:
+    if (
+        pytestconfig.getoption("--require-linux-certification")
+        or result.provenance.compatibility_fingerprint == MANIFEST["certified_fingerprint"]
+    ):
         assert actual == golden
 
 
@@ -115,7 +120,7 @@ def test_corpus_manifest_declares_every_built_in_rule_and_pinned_input() -> None
 
 @pytest.mark.parametrize("case", MANIFEST["cases"], ids=lambda case: case["id"])
 def test_normative_case_through_public_core_and_real_cli(
-    case: dict[str, Any], tmp_path: Path
+    case: dict[str, Any], tmp_path: Path, pytestconfig: pytest.Config
 ) -> None:
     package = (ROOT / case["package"]["path"]).read_bytes()
     contract = (ROOT / case["contract"]["path"]).read_bytes()
@@ -201,13 +206,17 @@ def test_normative_case_through_public_core_and_real_cli(
         (tmp_path / "compatibility-manifest.json").write_bytes(
             json.dumps(compatibility, sort_keys=True, indent=2).encode("utf-8")
         )
-        if result.provenance.compatibility_fingerprint == MANIFEST["certified_fingerprint"]:
+        if (
+            pytestconfig.getoption("--require-linux-certification")
+            or result.provenance.compatibility_fingerprint == MANIFEST["certified_fingerprint"]
+        ):
+            assert result.provenance.compatibility_fingerprint == MANIFEST["certified_fingerprint"]
             assert _hash(canonical) == expected["json_sha256"]
             assert canonical == (ROOT / expected["json"]).read_bytes()
 
         artifact = tmp_path / "findings.gpkg"
         write_findings_geopackage(result, artifact)
-        _assert_artifact(artifact, result, ROOT / expected["findings"])
+        _assert_artifact(artifact, result, ROOT / expected["findings"], pytestconfig)
     else:
         failure_type = (
             ContractValidationError
@@ -247,7 +256,9 @@ def test_normative_case_through_public_core_and_real_cli(
 @pytest.mark.parametrize(
     "case_id", ["baseline_gpkg", "baseline_zip", "endpoint_strict", "mismatched_crs"]
 )
-def test_real_cli_publishes_both_artifacts_from_corpus_case(case_id: str, tmp_path: Path) -> None:
+def test_real_cli_publishes_both_artifacts_from_corpus_case(
+    case_id: str, tmp_path: Path, pytestconfig: pytest.Config
+) -> None:
     case = next(item for item in MANIFEST["cases"] if item["id"] == case_id)
     expected = case["expected"]
     result = validate_delivery_package(
@@ -285,9 +296,13 @@ def test_real_cli_publishes_both_artifacts_from_corpus_case(case_id: str, tmp_pa
         assert cli.returncode == expected["exit_code"], cli.stderr.decode()
         assert cli.stdout == cli.stderr == b""
         assert json_path.read_bytes() == canonical
-        if result.provenance.compatibility_fingerprint == MANIFEST["certified_fingerprint"]:
+        if (
+            pytestconfig.getoption("--require-linux-certification")
+            or result.provenance.compatibility_fingerprint == MANIFEST["certified_fingerprint"]
+        ):
+            assert result.provenance.compatibility_fingerprint == MANIFEST["certified_fingerprint"]
             assert json_path.read_bytes() == (ROOT / expected["json"]).read_bytes()
-        _assert_artifact(findings_path, result, ROOT / expected["findings"])
+        _assert_artifact(findings_path, result, ROOT / expected["findings"], pytestconfig)
 
 
 def test_sufficient_budget_changes_and_repeat_runs_preserve_canonical_result() -> None:
@@ -400,16 +415,11 @@ def test_public_artifact_projection_supports_package_finding_target(tmp_path: Pa
     assert row[-1] is None
 
 
+@pytest.mark.skipif(
+    platform.system() != "Linux" or platform.machine() != "x86_64",
+    reason="Byte-exact input production is supported on Linux x86-64.",
+)
 def test_committed_generators_reproduce_inputs_on_certified_stack() -> None:
-    case = MANIFEST["cases"][0]
-    result = validate_delivery_package(
-        (ROOT / case["package"]["path"]).read_bytes(),
-        (ROOT / case["contract"]["path"]).read_bytes(),
-        resource_budget=ResourceBudget.phase01_local_v1(),
-        execution_control=ExecutionControl(10),
-    )
-    if result.provenance.compatibility_fingerprint != MANIFEST["certified_fingerprint"]:
-        pytest.skip("Byte-exact generator reproduction is certified on the locked Linux stack.")
     for generator in ("build_packages.py", "build_contracts.py"):
         completed = run(
             [executable, str(ROOT / "generators" / generator), "--check"],

@@ -15,7 +15,7 @@
 
 * **Language:** Python 3.14
 * **CLI Framework:** Click 8.4.1
-* **GIS Core:** GDAL/OGR 3.13.1 (`pyogrio`), GEOS 3.14.1 (`Shapely`)
+* **Certified Linux GIS stack:** GDAL/OGR 3.12.4 (`pyogrio` 0.13.0), GEOS 3.13.1 (`Shapely` 2.1.2), PROJ 9.5.1 (`pyproj` 3.7.2). Other environments report their actual stack in Result Provenance.
 * **Package Manager & Build:** `uv` 0.11.23
 * **Linting & Type Checking:** Ruff 0.15.18, Mypy 2.1.0 (Strict mode)
 * **Testing:** Pytest 9.1.1
@@ -103,6 +103,11 @@ engine release and compatibility fingerprint, the conformance corpus version, an
 the Execution Profile. The result schema governs the JSON representation; there
 is no separate JSON artifact version. Exact Linux x86-64 examples and their
 certified engine fingerprint live in [the JSON corpus](tests/corpus/json_v1/README.md).
+
+Pull requests and pushes to `main` run the required `linux-certified-quality`
+check alongside macOS and Windows portability checks. Linux PR and scheduled/RC
+quality jobs block on the reviewed manifest/fingerprint and exact JSON goldens;
+see the [certification and recertification procedure](docs/linux-certification.md).
 The [Phase 01 conformance corpus](tests/conformance/v1/README.md) adds the
 industry-neutral lines-and-points contract, both Delivery Package formats,
 Rule and failure cases, CLI adapter matrix, and reviewed artifact expectations.
@@ -134,7 +139,22 @@ for a process must be enforced by its supervisor.
 
 ## Running Tests
 
-You can run the test suite using `pytest`:
+Linux compact tests require the `C` and `en_US.UTF-8` locales. On Ubuntu,
+provision the latter once with `sudo locale-gen en_US.UTF-8`. Missing locale
+setup fails the required environmental determinism probe. See
+[bounded isolation and determinism evidence](docs/determinism-evidence.md)
+for the tested perturbations and limitations.
+
+On Linux x86-64, first build the pinned corpus ZIP producer (requires a C
+compiler, make, curl, tar, and SHA-256 utilities):
+
+```bash
+bash tests/conformance/v1/generators/setup_zip_producer.sh
+```
+
+This is development tooling for byte-exact fixture regeneration. See the
+[producer requirements](tests/conformance/v1/README.md). You can then run the
+test suite using `pytest`:
 
 ```bash
 uv run pytest
@@ -143,3 +163,7 @@ uv run pytest
 [Scheduled stress and calibration](docs/stress-calibration.md) documents the
 weekly and release-candidate CI, full generated ceilings, local reproduction,
 and informational native-stack, wall-clock and RSS reports.
+
+[The Phase 01 acceptance audit](docs/phase01-acceptance.md) maps the accepted
+requirements to implementation and evidence, records release-gate discrepancies,
+and states the compatibility boundary for editable consumers.
