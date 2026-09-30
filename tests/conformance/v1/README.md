@@ -55,3 +55,39 @@ and checks package target support at the artifact schema boundary.
 Corpus version, Validation Contract schema version, Validation Result schema
 version, Findings GeoPackage artifact schema version, engine build, and
 Execution Profile version evolve independently.
+
+## Portability smoke CI
+
+The `Portability smoke` workflow runs on every pull request and push to `main`,
+and can be dispatched manually. Its stable check names are
+`portability-macos-arm64` and `portability-windows-x86_64`. The pinned runner
+images are `macos-15` (arm64) and `windows-2025` (x86-64); each job asserts the
+actual operating system, architecture, and byte order before testing. Both
+install Python 3.14.5 and use `uv sync --locked` with uv 0.11.23.
+
+The bounded selection runs public import/help checks, all small normative
+cases through core and the Click adapter, and the installed console script.
+The console script publishes both artifacts twice for the two format baselines,
+an endpoint FAIL, and a CRS FAIL with `not_evaluated` Rule Outcomes. Each
+execution's JSON must equal the local public core serialization. Corpus
+comparison checks complete ordered Findings and Rule Outcomes and logical
+GeoPackage schema, rows, CRS, geometry, and provenance. Whole JSON bytes are
+compared with Linux goldens only on the certified compatibility fingerprint;
+no cross-platform byte identity is claimed. Generated stress workloads and
+full-suite platform-specific process/signal tests are outside these smoke jobs.
+
+Each job uploads a JUnit report, observed `compatibility-manifest.json` files,
+and generated JSON/GeoPackage artifacts from the pytest temporary directories,
+including available evidence after a failure. The manifest assertions cover
+Python, the operating system, architecture, byte order, and every native-stack
+version reported by the engine. `.gitattributes` preserves LF source and
+contract bytes on Windows while keeping Delivery Package inputs binary.
+
+Both checks must be configured as required in the `main` branch rules before
+claiming required-check acceptance. Job failure is blocking in the workflow;
+it does not by itself enforce merge protection. At implementation time, GitHub
+returns HTTP 403 for branch protection and rulesets on this private repository
+with the message: "Upgrade to GitHub Pro or make this repository public to
+enable this feature." Required-check enforcement remains unavailable until
+the repository has a plan or visibility supporting that feature. Successful
+macOS and Windows runs must be recorded separately from local Linux evidence.

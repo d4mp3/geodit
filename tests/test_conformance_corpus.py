@@ -12,7 +12,9 @@ from typing import Any
 
 import numpy as np
 import pyogrio.raw
+import pyproj
 import pytest
+import shapely
 import yaml
 from click.testing import CliRunner
 from pyproj import CRS
@@ -187,6 +189,18 @@ def test_normative_case_through_public_core_and_real_cli(
             "implementation": platform.python_implementation(),
             "version": platform.python_version(),
         }
+        assert compatibility["native_stack"] == {
+            "numpy": np.__version__,
+            "pyogrio": pyogrio.__version__,
+            "gdal": ".".join(map(str, pyogrio.__gdal_version__)),
+            "shapely": shapely.__version__,
+            "geos": shapely.geos_version_string,
+            "pyproj": pyproj.__version__,
+            "proj": pyproj.proj_version_str,
+        }
+        (tmp_path / "compatibility-manifest.json").write_bytes(
+            json.dumps(compatibility, sort_keys=True, indent=2).encode("utf-8")
+        )
         if result.provenance.compatibility_fingerprint == MANIFEST["certified_fingerprint"]:
             assert _hash(canonical) == expected["json_sha256"]
             assert canonical == (ROOT / expected["json"]).read_bytes()
@@ -230,7 +244,9 @@ def test_normative_case_through_public_core_and_real_cli(
         assert _hash((ROOT / expected["diagnostic"]).read_bytes()) == expected["diagnostic_sha256"]
 
 
-@pytest.mark.parametrize("case_id", ["baseline_gpkg", "baseline_zip", "endpoint_strict"])
+@pytest.mark.parametrize(
+    "case_id", ["baseline_gpkg", "baseline_zip", "endpoint_strict", "mismatched_crs"]
+)
 def test_real_cli_publishes_both_artifacts_from_corpus_case(case_id: str, tmp_path: Path) -> None:
     case = next(item for item in MANIFEST["cases"] if item["id"] == case_id)
     expected = case["expected"]
@@ -240,29 +256,38 @@ def test_real_cli_publishes_both_artifacts_from_corpus_case(case_id: str, tmp_pa
         resource_budget=ResourceBudget.phase01_local_v1(),
         execution_control=ExecutionControl(10),
     )
-    json_path = tmp_path / "result.json"
-    findings_path = tmp_path / "findings.gpkg"
+    script = Path(executable).parent / ("geolint.exe" if sys.platform == "win32" else "geolint")
+    canonical = serialize_validation_result_json(result)
+    for execution in ("first", "repeated"):
+        directory = tmp_path / execution
+        directory.mkdir()
+        json_path = directory / "result.json"
+        findings_path = directory / "findings.gpkg"
+        cli = run(
+            [
+                str(script),
+                "validate",
+                str(ROOT / case["package"]["path"]),
+                "--contract",
+                str(ROOT / case["contract"]["path"]),
+                "--json",
+                str(json_path),
+                "--findings",
+                str(findings_path),
+                "--status",
+                "never",
+            ],
+            capture_output=True,
+            check=False,
+            timeout=30,
+        )
 
-    cli = CliRunner().invoke(
-        click_cli,
-        [
-            "validate",
-            str(ROOT / case["package"]["path"]),
-            "--contract",
-            str(ROOT / case["contract"]["path"]),
-            "--json",
-            str(json_path),
-            "--findings",
-            str(findings_path),
-        ],
-    )
-
-    assert cli.exit_code == expected["exit_code"]
-    assert cli.stdout_bytes == cli.stderr_bytes == b""
-    assert json_path.read_bytes() == serialize_validation_result_json(result)
-    if result.provenance.compatibility_fingerprint == MANIFEST["certified_fingerprint"]:
-        assert json_path.read_bytes() == (ROOT / expected["json"]).read_bytes()
-    _assert_artifact(findings_path, result, ROOT / expected["findings"])
+        assert cli.returncode == expected["exit_code"], cli.stderr.decode()
+        assert cli.stdout == cli.stderr == b""
+        assert json_path.read_bytes() == canonical
+        if result.provenance.compatibility_fingerprint == MANIFEST["certified_fingerprint"]:
+            assert json_path.read_bytes() == (ROOT / expected["json"]).read_bytes()
+        _assert_artifact(findings_path, result, ROOT / expected["findings"])
 
 
 def test_sufficient_budget_changes_and_repeat_runs_preserve_canonical_result() -> None:

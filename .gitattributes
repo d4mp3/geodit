@@ -1,0 +1,5 @@
+# Contract hashes and engine build identities use exact source bytes on every OS.
+* text=auto eol=lf
+*.gpkg binary
+*.zip binary
+*.bin binary

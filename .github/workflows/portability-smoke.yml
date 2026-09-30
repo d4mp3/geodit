@@ -1,0 +1,65 @@
+name: Portability smoke
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portability-smoke-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  portability:
+    name: portability-${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-arm64
+            runner: macos-15
+            os_family: Darwin
+            machine: arm64
+          - platform: windows-x86_64
+            runner: windows-2025
+            os_family: Windows
+            machine: AMD64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+        with:
+          version: '0.11.23'
+          python-version: '3.14.5'
+          enable-cache: true
+      - name: Install the locked environment
+        run: uv sync --locked
+      - name: Verify runner identity and public imports
+        run: >-
+          uv run --locked python -c
+          "import platform, sys, geolint_core, geolint_cli;
+          assert platform.system() == '${{ matrix.os_family }}';
+          assert platform.machine() == '${{ matrix.machine }}';
+          assert sys.byteorder == 'little'"
+      - name: Bounded core and installed CLI conformance
+        run: >-
+          uv run --locked pytest -q
+          tests/test_bootstrap.py tests/test_console_script.py
+          tests/test_conformance_corpus.py::test_corpus_manifest_declares_every_built_in_rule_and_pinned_input
+          tests/test_conformance_corpus.py::test_normative_case_through_public_core_and_real_cli
+          tests/test_conformance_corpus.py::test_real_cli_publishes_both_artifacts_from_corpus_case
+          tests/test_conformance_corpus.py::test_baseline_formats_have_equivalent_rule_outcomes_and_findings
+          --basetemp=reports/portability --junitxml=reports/smoke.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portability-${{ matrix.platform }}
+          path: reports/
+          if-no-files-found: error
+          retention-days: 30
