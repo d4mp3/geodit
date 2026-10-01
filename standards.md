@@ -41,6 +41,9 @@ belongs in `CONTEXT.md`; architectural decisions belong in `docs/adr/`.
   - `5` for JSON or Findings GeoPackage artifact failures,
   - `64` for usage and Execution Profile configuration errors,
   - `130` for cooperative cancellation.
+- Add a new exit code only when the caller must take a different action
+  (for example, retry a temporarily unavailable source). Otherwise reuse the
+  existing class and distinguish the cause by a stable diagnostic `code`.
 
 ## GIS and untrusted input
 
