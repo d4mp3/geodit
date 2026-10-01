@@ -40,6 +40,10 @@ _Avoid_: Finding, Technical Failure
 A configured check in a Validation Contract, identified by a unique rule identifier and backed by one built-in rule type. Multiple Rules may share a type while using different configurations.
 _Avoid_: Check, Validator, Finding
 
+**Rule Type**:
+A built-in kind of Rule that defines the configuration a Rule may declare, the data it requires, and the Findings it can emit. The engine build fixes the set of Rule Types, and a Validation Contract can only reference these.
+_Avoid_: Check type, Validator, Rule kind
+
 ### Running a validation
 
 **Local Validation**:
@@ -90,7 +94,7 @@ _Avoid_: Dataset Artifact
 
 **Contract Draft**:
 A mutable candidate definition being prepared for possible publication. It is not authorized for Formal Validation.
-_Avoid_: Validation Contract, Contract Publication
+_Avoid_: Validation Contract, Contract Publication, Ruleset
 
 **Contract Publication**:
 A controlled authorization of exactly one Validation Contract version for use in Formal Validation. It is either published or archived, and projects are assigned to the publication rather than directly to the Validation Contract.
