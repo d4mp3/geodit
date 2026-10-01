@@ -50,3 +50,9 @@ def test_loading_the_rule_type_registry_imports_no_native_geometry_or_projection
     )
 
     assert completed.stdout == "[]\n"
+
+
+def test_unique_values_is_defined_by_the_rule_type_registry() -> None:
+    rule_type = REGISTRY["unique_values"]
+
+    assert dict(rule_type.specifications).keys() == {"layer", "field", "null_policy"}

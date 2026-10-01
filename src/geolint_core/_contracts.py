@@ -51,7 +51,7 @@ REQUIRED_ROOT_FIELDS = {
 RULE_FIELDS = {"rule_id", "type", "severity", "suggested_action", "config"}
 REQUIRED_RULE_FIELDS = {"rule_id", "type", "severity", "suggested_action", "config"}
 # Rule Types not yet behind the registry keep their branches below until they migrate.
-_UNREGISTERED_RULE_TYPES = {"unique_values", "endpoint_near_feature"}
+_UNREGISTERED_RULE_TYPES = {"endpoint_near_feature"}
 RULE_TYPES = _UNREGISTERED_RULE_TYPES | set(REGISTRY)
 SEVERITIES = {"info", "warning", "error", "critical"}
 ALLOWED_NODE_TAGS = {
@@ -65,14 +65,6 @@ ALLOWED_NODE_TAGS = {
 
 
 @dataclass(frozen=True)
-class _UniqueValuesRule:
-    header: _RuleHeader
-    layer: str
-    field: str
-    null_policy: str
-
-
-@dataclass(frozen=True)
 class _EndpointNearFeatureRule:
     header: _RuleHeader
     line_layer: str
@@ -80,7 +72,7 @@ class _EndpointNearFeatureRule:
     max_distance_m: float
 
 
-_RuleDeclaration = _DeclaredRule[Any] | _UniqueValuesRule | _EndpointNearFeatureRule
+_RuleDeclaration = _DeclaredRule[Any] | _EndpointNearFeatureRule
 
 
 @dataclass(frozen=True)
@@ -167,15 +159,6 @@ def _build_validation_contract(document: dict[object, object]) -> _ValidationCon
         if rule_type in REGISTRY:
             registered = REGISTRY[rule_type]
             rules.append(_DeclaredRule(header, registered, build_configuration(registered, config)))
-        elif rule_type == "unique_values":
-            rules.append(
-                _UniqueValuesRule(
-                    header=header,
-                    layer=cast(str, config["layer"]),
-                    field=cast(str, config["field"]),
-                    null_policy=cast(str, config["null_policy"]),
-                )
-            )
         elif rule_type == "endpoint_near_feature":
             rules.append(
                 _EndpointNearFeatureRule(
@@ -596,41 +579,8 @@ def _validate_rules(
             diagnostics.extend(
                 diagnose_configuration(REGISTRY[rule_type], config, f"{path}.config", text_values)
             )
-        elif rule_type == "unique_values":
-            diagnostics.extend(_validate_unique_values_config(config, path, text_values))
         elif rule_type == "endpoint_near_feature":
             diagnostics.extend(_validate_endpoint_near_feature_config(config, path, text_values))
-    return diagnostics
-
-
-def _validate_unique_values_config(
-    config: dict[object, object],
-    rule_path: str,
-    text_values: list[tuple[str, object]],
-) -> list[_Diagnostic]:
-    config_path = f"{rule_path}.config"
-    diagnostics = _validate_config_fields(
-        config,
-        config_path=config_path,
-        rule_type="unique_values",
-        required=frozenset({"layer", "field", "null_policy"}),
-    )
-    diagnostics.extend(
-        _validate_name(config.get("layer"), f"{config_path}.layer", "layer", text_values)
-    )
-    diagnostics.extend(
-        _validate_name(config.get("field"), f"{config_path}.field", "field", text_values)
-    )
-    null_policy = config.get("null_policy")
-    text_values.append((f"{config_path}.null_policy", null_policy))
-    if null_policy not in {"reject", "ignore"}:
-        diagnostics.append(
-            _Diagnostic(
-                "invalid_null_policy",
-                f"{config_path}.null_policy",
-                "unique_values null_policy must be reject or ignore.",
-            )
-        )
     return diagnostics
 
 

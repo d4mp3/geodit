@@ -6,15 +6,12 @@ from dataclasses import dataclass
 from geolint_core._contracts import (
     _EndpointNearFeatureRule,
     _RuleDeclaration,
-    _UniqueValuesRule,
     _ValidationContract,
 )
 from geolint_core._diagnostics import _Diagnostic, _raise_contract_error
 from geolint_core._facts import (
     _coordinate_range_fact,
     _Fact,
-    _field_fact,
-    _layer_fact,
     _spatial_requirements,
 )
 from geolint_core._rule_types._rule_type import _DeclaredRule
@@ -138,8 +135,6 @@ def _semantic_selector(declaration: _RuleDeclaration) -> tuple[str, ...] | None:
         if rule_type.repeated_selector is None:
             return None
         return (rule_type.name, *rule_type.repeated_selector(declaration.configuration))
-    if isinstance(declaration, _UniqueValuesRule):
-        return ("unique_values", declaration.layer, declaration.field)
     if isinstance(declaration, _EndpointNearFeatureRule):
         return (
             "endpoint_near_feature",
@@ -160,14 +155,7 @@ def _plan_rule(index: int, declaration: _RuleDeclaration) -> _PlannedRule:
         return _PlannedRule(
             index, declaration, facts.requires, facts.optional_requires, facts.produces
         )
-    optional_requires: tuple[_Fact, ...] = ()
-    if isinstance(declaration, _UniqueValuesRule):
-        requires: tuple[_Fact, ...] = (
-            _layer_fact(declaration.layer),
-            _field_fact(declaration.layer, declaration.field),
-        )
-        produces: tuple[_Fact, ...] = ()
-    elif isinstance(declaration, _EndpointNearFeatureRule):
+    if isinstance(declaration, _EndpointNearFeatureRule):
         requires = tuple(
             fact
             for layer in (declaration.line_layer, declaration.target_layer)
@@ -177,10 +165,8 @@ def _plan_rule(index: int, declaration: _RuleDeclaration) -> _PlannedRule:
             _coordinate_range_fact(declaration.line_layer),
             _coordinate_range_fact(declaration.target_layer),
         )
-        produces = ()
-    else:
-        raise AssertionError("sealed Rule declaration type is unknown")
-    return _PlannedRule(index, declaration, requires, optional_requires, produces)
+        return _PlannedRule(index, declaration, requires, optional_requires, ())
+    raise AssertionError("sealed Rule declaration type is unknown")
 
 
 def _resolve_optional_requirements(

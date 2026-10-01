@@ -439,6 +439,117 @@ def _contract(rules: str, boundary: str = "") -> bytes:
             ),
             id="within_boundary-needs-boundary-even-with-invalid-config",
         ),
+        pytest.param(
+            _RULE.format(rule_id="a", rule_type="unique_values", config="{unexpected: 1}"),
+            (
+                (
+                    "invalid_field_name",
+                    "$.rules[0].config.field",
+                    "Rule field must be non-empty text.",
+                ),
+                (
+                    "missing_required_field",
+                    "$.rules[0].config.field",
+                    "unique_values config is missing field.",
+                ),
+                (
+                    "invalid_layer_name",
+                    "$.rules[0].config.layer",
+                    "Rule layer must be non-empty text.",
+                ),
+                (
+                    "missing_required_field",
+                    "$.rules[0].config.layer",
+                    "unique_values config is missing layer.",
+                ),
+                (
+                    "invalid_null_policy",
+                    "$.rules[0].config.null_policy",
+                    "unique_values null_policy must be reject or ignore.",
+                ),
+                (
+                    "missing_required_field",
+                    "$.rules[0].config.null_policy",
+                    "unique_values config is missing null_policy.",
+                ),
+                (
+                    "unknown_field",
+                    "$.rules[0].config.unexpected",
+                    "unique_values config contains an unknown field.",
+                ),
+            ),
+            id="unique_values-missing-fields-are-also-invalid",
+        ),
+        pytest.param(
+            _LINES_REQUIRED
+            + _LINE_ID_REQUIRED
+            + _RULE.format(
+                rule_id="c",
+                rule_type="unique_values",
+                config="{layer: lines, field: '', null_policy: " + "x" * 4097 + "}",
+            ),
+            (
+                (
+                    "invalid_field_name",
+                    "$.rules[2].config.field",
+                    "Rule field must be non-empty text.",
+                ),
+                (
+                    "invalid_null_policy",
+                    "$.rules[2].config.null_policy",
+                    "unique_values null_policy must be reject or ignore.",
+                ),
+                (
+                    "text_too_large",
+                    "$.rules[2].config.null_policy",
+                    "Validation Contract text exceeds the byte limit.",
+                ),
+            ),
+            id="unique_values-empty-field-and-oversized-null-policy",
+        ),
+        pytest.param(
+            _LINES_REQUIRED
+            + _LINE_ID_REQUIRED
+            + _RULE.format(
+                rule_id="c",
+                rule_type="unique_values",
+                config="{layer: lines, field: line_id, null_policy: reject}",
+            )
+            + _RULE.format(
+                rule_id="d",
+                rule_type="unique_values",
+                config="{layer: lines, field: line_id, null_policy: ignore}",
+            ),
+            (
+                (
+                    "repeated_rule_selector",
+                    "$.rules[2]",
+                    "Only one Rule of this type may use the same exact selector.",
+                ),
+                (
+                    "repeated_rule_selector",
+                    "$.rules[3]",
+                    "Only one Rule of this type may use the same exact selector.",
+                ),
+            ),
+            id="unique_values-repeated-selector",
+        ),
+        pytest.param(
+            _LINES_REQUIRED
+            + _RULE.format(
+                rule_id="b",
+                rule_type="unique_values",
+                config="{layer: lines, field: line_id, null_policy: reject}",
+            ),
+            (
+                (
+                    "missing_prerequisite_provider",
+                    "$.rules[1]",
+                    "No Rule provides the field_present prerequisite for 'lines', 'line_id'.",
+                ),
+            ),
+            id="unique_values-requires-a-field_present-provider",
+        ),
     ],
 )
 def test_rule_type_diagnostics_keep_their_exact_wording(

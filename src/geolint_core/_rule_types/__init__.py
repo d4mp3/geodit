@@ -15,6 +15,7 @@ from geolint_core._rule_types import (
     geometry_valid,
     required_columns,
     required_layers,
+    unique_values,
     within_boundary,
 )
 from geolint_core._rule_types._rule_type import _RuleType
@@ -27,6 +28,7 @@ REGISTRY: Mapping[str, _RuleType[Any]] = MappingProxyType(
             required_layers.RULE_TYPE,
             required_columns.RULE_TYPE,
             field_types.RULE_TYPE,
+            unique_values.RULE_TYPE,
             crs_present.RULE_TYPE,
             crs_matches.RULE_TYPE,
             geometry_not_empty.RULE_TYPE,
