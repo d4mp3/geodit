@@ -1,0 +1,38 @@
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from types import MappingProxyType
+
+from geolint_core import ContractValidationError
+
+
+@dataclass(frozen=True)
+class _Diagnostic:
+    code: str
+    path: str
+    message: str
+
+    def as_mapping(self) -> Mapping[str, object]:
+        return MappingProxyType(
+            {
+                "code": self.code,
+                "path": self.path,
+                "message": self.message,
+            }
+        )
+
+
+def _raise_contract_error(diagnostics: list[_Diagnostic]) -> None:
+    deterministic = tuple(
+        diagnostic.as_mapping()
+        for diagnostic in sorted(diagnostics, key=lambda item: (item.path, item.code))
+    )
+    raise ContractValidationError(
+        "contract_validation_failed",
+        "Validation Contract is structurally or semantically invalid.",
+        details={
+            "schema_version": 1,
+            "diagnostics": deterministic,
+        },
+    )

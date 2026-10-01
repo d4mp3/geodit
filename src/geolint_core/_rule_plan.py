@@ -2,36 +2,24 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
-from enum import StrEnum
 
 from geolint_core._contracts import (
-    _Diagnostic,
     _EndpointNearFeatureRule,
-    _FieldTypesRule,
     _LayerRule,
-    _raise_contract_error,
-    _RequiredColumnsRule,
-    _RequiredLayersRule,
     _RuleDeclaration,
     _UniqueValuesRule,
     _ValidationContract,
 )
-
-
-class _FactKind(StrEnum):
-    LAYER_PRESENT = "layer_present"
-    FIELD_PRESENT = "field_present"
-    CRS_PRESENT = "crs_present"
-    CRS_MATCHES = "crs_matches"
-    GEOMETRY_USABLE = "geometry_usable"
-    GEOMETRY_VALID = "geometry_valid"
-    COORDINATE_IN_RANGE = "coordinate_in_range"
-
-
-@dataclass(frozen=True, order=True)
-class _Fact:
-    kind: _FactKind
-    selectors: tuple[str, ...]
+from geolint_core._diagnostics import _Diagnostic, _raise_contract_error
+from geolint_core._facts import (
+    _coordinate_range_fact,
+    _Fact,
+    _FactKind,
+    _field_fact,
+    _layer_fact,
+    _spatial_requirements,
+)
+from geolint_core._rule_types._rule_type import _DeclaredRule
 
 
 @dataclass(frozen=True)
@@ -118,7 +106,7 @@ def _validate_plan(
                     )
                 )
             elif len(fact_providers) == 1 and not (
-                fact_providers[0].declaration.severity.is_blocking
+                fact_providers[0].declaration.header.severity.is_blocking
             ):
                 diagnostics.append(
                     _Diagnostic(
@@ -147,8 +135,11 @@ def _validate_plan(
 
 
 def _semantic_selector(declaration: _RuleDeclaration) -> tuple[str, ...] | None:
-    if isinstance(declaration, _FieldTypesRule):
-        return ("field_types", declaration.layer, declaration.field)
+    if isinstance(declaration, _DeclaredRule):
+        rule_type = declaration.rule_type
+        if rule_type.repeated_selector is None:
+            return None
+        return (rule_type.name, *rule_type.repeated_selector(declaration.configuration))
     if isinstance(declaration, _UniqueValuesRule):
         return ("unique_values", declaration.layer, declaration.field)
     if isinstance(declaration, _LayerRule):
@@ -168,19 +159,18 @@ def _fact_description(fact: _Fact) -> str:
 
 
 def _plan_rule(index: int, declaration: _RuleDeclaration) -> _PlannedRule:
+    if isinstance(declaration, _DeclaredRule):
+        facts = declaration.rule_type.facts(declaration.configuration)
+        return _PlannedRule(
+            index, declaration, facts.requires, facts.optional_requires, facts.produces
+        )
     optional_requires: tuple[_Fact, ...] = ()
-    if isinstance(declaration, _RequiredLayersRule):
-        requires: tuple[_Fact, ...] = ()
-        produces = tuple(_layer_fact(layer) for layer in declaration.layers)
-    elif isinstance(declaration, _RequiredColumnsRule):
-        requires = (_layer_fact(declaration.layer),)
-        produces = tuple(_field_fact(declaration.layer, column) for column in declaration.columns)
-    elif isinstance(declaration, _FieldTypesRule | _UniqueValuesRule):
-        requires = (
+    if isinstance(declaration, _UniqueValuesRule):
+        requires: tuple[_Fact, ...] = (
             _layer_fact(declaration.layer),
             _field_fact(declaration.layer, declaration.field),
         )
-        produces = ()
+        produces: tuple[_Fact, ...] = ()
     elif isinstance(declaration, _LayerRule):
         requires, optional_requires, produces = _plan_layer_rule(declaration)
     elif isinstance(declaration, _EndpointNearFeatureRule):
@@ -242,28 +232,7 @@ def _resolve_optional_requirements(
             fact
             for fact in rule.optional_requires
             if len(providers.get(fact, ())) == 1
-            and providers[fact][0].declaration.severity.is_blocking
+            and providers[fact][0].declaration.header.severity.is_blocking
         ),
         produces=rule.produces,
-    )
-
-
-def _layer_fact(layer: str) -> _Fact:
-    return _Fact(_FactKind.LAYER_PRESENT, (layer,))
-
-
-def _field_fact(layer: str, field: str) -> _Fact:
-    return _Fact(_FactKind.FIELD_PRESENT, (layer, field))
-
-
-def _coordinate_range_fact(layer: str) -> _Fact:
-    return _Fact(_FactKind.COORDINATE_IN_RANGE, (layer,))
-
-
-def _spatial_requirements(layer: str) -> tuple[_Fact, ...]:
-    return (
-        _layer_fact(layer),
-        _Fact(_FactKind.CRS_MATCHES, (layer,)),
-        _Fact(_FactKind.GEOMETRY_USABLE, (layer,)),
-        _Fact(_FactKind.GEOMETRY_VALID, (layer,)),
     )

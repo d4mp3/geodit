@@ -18,7 +18,7 @@ from geolint_core import (
     ValidationResult,
     validate_delivery_package,
 )
-from geolint_core._rule_plan import _Fact, _FactKind
+from geolint_core._facts import _Fact, _FactKind
 from geolint_core._validation import _ExecutionContext, _FactAvailability
 
 

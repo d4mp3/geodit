@@ -18,19 +18,18 @@ from geolint_core import ResourceBudget, RuleOutcomeStatus, TechnicalFailure
 from geolint_core._contracts import (
     _Boundary,
     _EndpointNearFeatureRule,
-    _FieldTypesRule,
     _LayerRule,
-    _RequiredColumnsRule,
-    _RequiredLayersRule,
     _UniqueValuesRule,
     _ValidationContract,
 )
 from geolint_core._execution import _ExecutionGuard
+from geolint_core._facts import _Fact, _FactKind
 from geolint_core._findings import (
     _FeatureTarget,
     _FieldTarget,
     _FindingHandle,
     _FindingsCollector,
+    _FindingTarget,
     _LayerTarget,
     _RuleFindings,
 )
@@ -40,37 +39,12 @@ from geolint_core._ingestion import (
     _FieldSnapshot,
     _LayerSnapshot,
 )
-from geolint_core._rule_plan import _Fact, _FactKind, _PlannedRule, _RulePlan
+from geolint_core._rule_plan import _PlannedRule, _RulePlan
+from geolint_core._rule_types._rule_type import _DeclaredRule
+from geolint_core._rule_types._run import _RuleRun, _RunState
 from geolint_core._validation_result import _OutcomeDraft, _RulePlanEvaluation
 
 _OBSERVED_VALUE_DISPLAY_BYTES = 512
-
-_LOGICAL_FIELD_TYPES = {
-    "boolean": frozenset({("OFTInteger", "OFSTBoolean")}),
-    "integer": frozenset(
-        {
-            ("OFTInteger", "OFSTNone"),
-            ("OFTInteger", "OFSTInt16"),
-            ("OFTInteger64", "OFSTNone"),
-        }
-    ),
-    "real": frozenset(
-        {
-            ("OFTReal", "OFSTNone"),
-            ("OFTReal", "OFSTFloat32"),
-        }
-    ),
-    "string": frozenset(
-        {
-            ("OFTString", "OFSTNone"),
-            ("OFTWideString", "OFSTNone"),
-        }
-    ),
-    "date": frozenset({("OFTDate", "OFSTNone")}),
-    "time": frozenset({("OFTTime", "OFSTNone")}),
-    "datetime": frozenset({("OFTDateTime", "OFSTNone")}),
-    "binary": frozenset({("OFTBinary", "OFSTNone")}),
-}
 
 
 @dataclass(frozen=True)
@@ -146,6 +120,7 @@ def evaluate_rule_plan(
 ) -> _RulePlanEvaluation:
     available_layers = {layer.name: layer for layer in package_snapshot.layers}
     context = _ExecutionContext(guard=guard)
+    run_state = _RunState()
     collector = _FindingsCollector(max_findings=resource_budget.max_findings)
     outcome_drafts: dict[int, _OutcomeDraft] = {}
 
@@ -164,17 +139,56 @@ def evaluate_rule_plan(
                 context.record(produced, _FactAvailability(root_references=roots))
             continue
 
-        _evaluate_rule(
-            context,
-            collector.for_rule(planned_rule),
-            planned_rule,
-            contract,
-            available_layers,
-            resource_budget=resource_budget,
-        )
+        declaration = planned_rule.declaration
+        if isinstance(declaration, _DeclaredRule):
+            run = _RuleRun(
+                rule_type=declaration.rule_type,
+                findings=collector.for_rule(planned_rule),
+                prerequisites=planned_rule.requires + planned_rule.optional_requires,
+                context=context,
+                state=run_state,
+                layers=available_layers,
+                expected_crs=contract.expected_crs,
+                boundary=contract.boundary,
+                resource_budget=resource_budget,
+            )
+            declaration.rule_type.evaluate(run, declaration.configuration)
+            for produced in planned_rule.produces:
+                context.record(produced, _settled_availability(produced, run.emitted))
+        else:
+            _evaluate_rule(
+                context,
+                collector.for_rule(planned_rule),
+                planned_rule,
+                contract,
+                available_layers,
+                resource_budget=resource_budget,
+            )
         outcome_drafts[planned_rule.declaration_index] = _OutcomeDraft(RuleOutcomeStatus.COMPLETED)
 
     return _RulePlanEvaluation(outcomes=outcome_drafts, collected_findings=collector.collect())
+
+
+def _settled_availability(
+    fact: _Fact,
+    emitted: tuple[tuple[_FindingTarget, _FindingHandle], ...],
+) -> _FactAvailability:
+    layer = fact.selectors[0]
+    fact_target: _FindingTarget = (
+        _FieldTarget(layer, fact.selectors[1])
+        if fact.kind is _FactKind.FIELD_PRESENT
+        else _LayerTarget(layer)
+    )
+    return _FactAvailability(
+        root_references=tuple(handle for target, handle in emitted if target == fact_target),
+        excluded_feature_indexes=tuple(
+            dict.fromkeys(
+                target.index
+                for target, _ in emitted
+                if isinstance(target, _FeatureTarget) and target.layer == layer
+            )
+        ),
+    )
 
 
 def _evaluate_rule(
@@ -187,53 +201,7 @@ def _evaluate_rule(
     resource_budget: ResourceBudget,
 ) -> None:
     rule = planned_rule.declaration
-    if isinstance(rule, _RequiredLayersRule):
-        for layer in rule.layers:
-            fact = _Fact(_FactKind.LAYER_PRESENT, (layer,))
-            if layer in available_layers:
-                context.record(fact, _FactAvailability())
-                continue
-            finding = rule_findings.emit(
-                _LayerTarget(layer),
-                f"Required layer '{layer}' is missing.",
-                {"layer": layer},
-            )
-            context.record(fact, _FactAvailability(root_references=(finding,)))
-    elif isinstance(rule, _RequiredColumnsRule):
-        available_fields = {field.name for field in available_layers[rule.layer].fields}
-        for column in rule.columns:
-            fact = _Fact(_FactKind.FIELD_PRESENT, (rule.layer, column))
-            if column in available_fields:
-                context.record(fact, _FactAvailability())
-                continue
-            finding = rule_findings.emit(
-                _FieldTarget(rule.layer, column),
-                f"Required column '{column}' is missing from layer '{rule.layer}'.",
-                {"layer": rule.layer, "field": column},
-            )
-            context.record(fact, _FactAvailability(root_references=(finding,)))
-    elif isinstance(rule, _FieldTypesRule):
-        field_snapshot = next(
-            field for field in available_layers[rule.layer].fields if field.name == rule.field
-        )
-        actual_type = (field_snapshot.ogr_type, field_snapshot.ogr_subtype)
-        if actual_type not in _LOGICAL_FIELD_TYPES[rule.expected_type]:
-            rule_findings.emit(
-                _FieldTarget(rule.layer, rule.field),
-                (
-                    f"Field '{rule.field}' in layer '{rule.layer}' has source type "
-                    f"'{field_snapshot.ogr_type}/{field_snapshot.ogr_subtype}', not "
-                    f"expected logical type '{rule.expected_type}'."
-                ),
-                {
-                    "layer": rule.layer,
-                    "field": rule.field,
-                    "expected_type": rule.expected_type,
-                    "actual_ogr_type": field_snapshot.ogr_type,
-                    "actual_ogr_subtype": field_snapshot.ogr_subtype,
-                },
-            )
-    elif isinstance(rule, _UniqueValuesRule):
+    if isinstance(rule, _UniqueValuesRule):
         _evaluate_unique_values(
             rule_findings,
             rule,
@@ -948,12 +916,8 @@ def _diagnostic_transformer(
 
 def _rule_type(rule: _PlannedRule) -> str:
     declaration = rule.declaration
-    if isinstance(declaration, _RequiredLayersRule):
-        return "required_layers"
-    if isinstance(declaration, _RequiredColumnsRule):
-        return "required_columns"
-    if isinstance(declaration, _FieldTypesRule):
-        return "field_types"
+    if isinstance(declaration, _DeclaredRule):
+        return declaration.rule_type.name
     if isinstance(declaration, _UniqueValuesRule):
         return "unique_values"
     if isinstance(declaration, _LayerRule):

@@ -3,11 +3,15 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from typing import assert_never, final
+from typing import TYPE_CHECKING, assert_never, final
 
 from geolint_core import Finding, Severity, TechnicalFailure
 from geolint_core._canonical_json import canonical_json_bytes
-from geolint_core._rule_plan import _PlannedRule
+
+# Rule Type modules import Finding targets from here, and planning pulls in contract
+# loading with Shapely and pyproj, so the plan is imported for typing only.
+if TYPE_CHECKING:
+    from geolint_core._rule_plan import _PlannedRule
 
 
 @dataclass(frozen=True)
@@ -120,13 +124,13 @@ class _RuleFindings:
         *,
         sort_key: tuple[bytes, ...] | None = None,
     ) -> _FindingHandle:
-        declaration = self._rule.declaration
+        header = self._rule.declaration.header
         return self._collector.add(
             _Draft(
                 declaration_index=self._rule.declaration_index,
-                rule_id=declaration.rule_id,
-                severity=declaration.severity,
-                suggested_action=declaration.suggested_action,
+                rule_id=header.rule_id,
+                severity=header.severity,
+                suggested_action=header.suggested_action,
                 target=target,
                 sort_key=_default_sort_key(target) if sort_key is None else sort_key,
                 message=message,

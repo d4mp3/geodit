@@ -74,12 +74,12 @@ def _finalize_outcome(
 ) -> RuleOutcome:
     if draft.status is RuleOutcomeStatus.COMPLETED:
         return RuleOutcome(
-            rule_id=rule.declaration.rule_id,
+            rule_id=rule.declaration.header.rule_id,
             status=draft.status,
             finding_count=collected.finding_count(rule.declaration_index),
         )
     return RuleOutcome(
-        rule_id=rule.declaration.rule_id,
+        rule_id=rule.declaration.header.rule_id,
         status=draft.status,
         root_blocking_finding_ids=collected.ids_of(draft.root_references),
     )
