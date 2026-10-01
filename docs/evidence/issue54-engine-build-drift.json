@@ -1,0 +1,1059 @@
+{
+  "certified_identity": {
+    "build_content_sha256": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+    "compatibility_fingerprint": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96"
+  },
+  "changes": [
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/corpus/json_v1/fail.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/corpus/json_v1/fail.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.provenance.compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/corpus/json_v1/fail.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5ade9ddf51034261553dcbe50cbc01fe6d9b73f2574ded72f8f972ce252e0d5c",
+      "field": "$.cases.fail.result_sha256",
+      "file": "/home/user/dev/geolint/tests/corpus/json_v1/manifest.json",
+      "observed": "sha256:768d47e3f191d9f9a5ff73a9fa7ca8d806bd02f964e9eef976f2cc55f23010f9"
+    },
+    {
+      "certified": "sha256:5ade9ddf51034261553dcbe50cbc01fe6d9b73f2574ded72f8f972ce252e0d5c",
+      "field": "$.cases.fail.result_sha256",
+      "file": "/home/user/dev/geolint/tests/corpus/gpkg_v1.json",
+      "observed": "sha256:768d47e3f191d9f9a5ff73a9fa7ca8d806bd02f964e9eef976f2cc55f23010f9"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/corpus/json_v1/nonblocking.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/corpus/json_v1/nonblocking.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.provenance.compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/corpus/json_v1/nonblocking.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:726afca520000af83dfc9b3a45ee490878420a38dce2046f60fdf952fb2247bb",
+      "field": "$.cases.nonblocking.result_sha256",
+      "file": "/home/user/dev/geolint/tests/corpus/json_v1/manifest.json",
+      "observed": "sha256:0a4e567f4f1b516883a7a069475e19cbf72dd7ebe3c8224e38f22cc5362afd6b"
+    },
+    {
+      "certified": "sha256:726afca520000af83dfc9b3a45ee490878420a38dce2046f60fdf952fb2247bb",
+      "field": "$.cases.nonblocking.result_sha256",
+      "file": "/home/user/dev/geolint/tests/corpus/gpkg_v1.json",
+      "observed": "sha256:0a4e567f4f1b516883a7a069475e19cbf72dd7ebe3c8224e38f22cc5362afd6b"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/corpus/json_v1/not_evaluated.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/corpus/json_v1/not_evaluated.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.provenance.compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/corpus/json_v1/not_evaluated.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:d9342c8be406c14168ec1b8196c284077c6b69722fc3e62c1352520e94a59976",
+      "field": "$.cases.not_evaluated.result_sha256",
+      "file": "/home/user/dev/geolint/tests/corpus/json_v1/manifest.json",
+      "observed": "sha256:55be883a64766666e98bf43dd3a23333dfb550ed0d0a0670411cfdec7414c43f"
+    },
+    {
+      "certified": "sha256:d9342c8be406c14168ec1b8196c284077c6b69722fc3e62c1352520e94a59976",
+      "field": "$.cases.not_evaluated.result_sha256",
+      "file": "/home/user/dev/geolint/tests/corpus/gpkg_v1.json",
+      "observed": "sha256:55be883a64766666e98bf43dd3a23333dfb550ed0d0a0670411cfdec7414c43f"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/corpus/json_v1/pass.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/corpus/json_v1/pass.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.provenance.compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/corpus/json_v1/pass.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:9978b3345b1891fd1a6fdf8ca26c50f69624e528f2a017eb2b83dd00a48a04f4",
+      "field": "$.cases.pass.result_sha256",
+      "file": "/home/user/dev/geolint/tests/corpus/json_v1/manifest.json",
+      "observed": "sha256:55e3a925aaff35780d93d22d9be456b6b997cad6188da93cd041c60a3d2ad226"
+    },
+    {
+      "certified": "sha256:9978b3345b1891fd1a6fdf8ca26c50f69624e528f2a017eb2b83dd00a48a04f4",
+      "field": "$.cases.pass.result_sha256",
+      "file": "/home/user/dev/geolint/tests/corpus/gpkg_v1.json",
+      "observed": "sha256:55e3a925aaff35780d93d22d9be456b6b997cad6188da93cd041c60a3d2ad226"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/baseline_gpkg.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/baseline_gpkg.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.provenance.compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/baseline_gpkg.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:fe041d9c4e160673819a008ef4828b48ba0e04f79c87cebb149b44a2937bd48d",
+      "field": "$.cases[baseline_gpkg].expected.json_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/cases.json",
+      "observed": "sha256:1af1a1ba491b9772ec294fef9a91554a4693024ed7584d242c358c7d450d42d7"
+    },
+    {
+      "certified": "sha256:fe041d9c4e160673819a008ef4828b48ba0e04f79c87cebb149b44a2937bd48d",
+      "field": "$.result[0][4]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/baseline_gpkg.json",
+      "observed": "sha256:1af1a1ba491b9772ec294fef9a91554a4693024ed7584d242c358c7d450d42d7"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][9]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/baseline_gpkg.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/baseline_gpkg.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/baseline_gpkg.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][10].compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/baseline_gpkg.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/baseline_zip.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/baseline_zip.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.provenance.compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/baseline_zip.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:6c843225f212673df2e7d51eb710e1c1aae7ce8f7e70952014858b7116c0c032",
+      "field": "$.cases[baseline_zip].expected.json_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/cases.json",
+      "observed": "sha256:a7b7b8822f8fe8bb26c829d3f2d3a2e9cce3adef7f03d783aa008333c5e3a0ff"
+    },
+    {
+      "certified": "sha256:6c843225f212673df2e7d51eb710e1c1aae7ce8f7e70952014858b7116c0c032",
+      "field": "$.result[0][4]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/baseline_zip.json",
+      "observed": "sha256:a7b7b8822f8fe8bb26c829d3f2d3a2e9cce3adef7f03d783aa008333c5e3a0ff"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][9]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/baseline_zip.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/baseline_zip.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/baseline_zip.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][10].compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/baseline_zip.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/duplicate_id.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/duplicate_id.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.provenance.compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/duplicate_id.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:4039b01aecaeecceea9075b57b3b4bc3a13943a6a17529505e42baac67cceb19",
+      "field": "$.cases[duplicate_id].expected.json_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/cases.json",
+      "observed": "sha256:80a0a694b7be2f34aa36cf1decd18bd3283b4b849bc503cda5f0834a3922bbab"
+    },
+    {
+      "certified": "sha256:4039b01aecaeecceea9075b57b3b4bc3a13943a6a17529505e42baac67cceb19",
+      "field": "$.result[0][4]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/duplicate_id.json",
+      "observed": "sha256:80a0a694b7be2f34aa36cf1decd18bd3283b4b849bc503cda5f0834a3922bbab"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][9]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/duplicate_id.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/duplicate_id.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/duplicate_id.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][10].compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/duplicate_id.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/null_line.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/null_line.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.provenance.compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/null_line.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:a348a003ef466c4cdd493409e492b3201cc7bb9a7dae654c1a673e23ec3fea0e",
+      "field": "$.cases[null_line].expected.json_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/cases.json",
+      "observed": "sha256:ef1e53e7a01c76b93073181da691b19f72a409802e67db45384b60d7f7fece41"
+    },
+    {
+      "certified": "sha256:a348a003ef466c4cdd493409e492b3201cc7bb9a7dae654c1a673e23ec3fea0e",
+      "field": "$.result[0][4]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/null_line.json",
+      "observed": "sha256:ef1e53e7a01c76b93073181da691b19f72a409802e67db45384b60d7f7fece41"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][9]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/null_line.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/null_line.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/null_line.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][10].compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/null_line.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/invalid_line.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/invalid_line.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.provenance.compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/invalid_line.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:9af091be3c0ab9aaa0a63994feccfe8f91f953c253747be36852d548b3a9d8a1",
+      "field": "$.cases[invalid_line].expected.json_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/cases.json",
+      "observed": "sha256:b1b391d4539d3ad3e1ed6158c77818137d3f29dc0b42c09486569546ba4942fb"
+    },
+    {
+      "certified": "sha256:9af091be3c0ab9aaa0a63994feccfe8f91f953c253747be36852d548b3a9d8a1",
+      "field": "$.result[0][4]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/invalid_line.json",
+      "observed": "sha256:b1b391d4539d3ad3e1ed6158c77818137d3f29dc0b42c09486569546ba4942fb"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][9]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/invalid_line.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/invalid_line.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/invalid_line.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][10].compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/invalid_line.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/mismatched_crs.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/mismatched_crs.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.provenance.compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/mismatched_crs.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:76f1d69de7566f94c8c99a959ee29e211d125415a0b9890b4080f6f778d855b6",
+      "field": "$.cases[mismatched_crs].expected.json_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/cases.json",
+      "observed": "sha256:0327752d3cd48bfedc01fa6dd1394691d621fefc4fc9c22982eddde87c327872"
+    },
+    {
+      "certified": "sha256:76f1d69de7566f94c8c99a959ee29e211d125415a0b9890b4080f6f778d855b6",
+      "field": "$.result[0][4]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/mismatched_crs.json",
+      "observed": "sha256:0327752d3cd48bfedc01fa6dd1394691d621fefc4fc9c22982eddde87c327872"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][9]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/mismatched_crs.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/mismatched_crs.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/mismatched_crs.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][10].compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/mismatched_crs.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/missing_line_crs.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/missing_line_crs.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.provenance.compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/missing_line_crs.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:7a836736f4a3c2a37cf4bb686d765f3afc90b82f2ce3cdd0fa518fee493ace21",
+      "field": "$.cases[missing_line_crs].expected.json_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/cases.json",
+      "observed": "sha256:8f32514a1f41e2764ad6b4276c1e260dc9a52bb82e35d26340565835679a8b69"
+    },
+    {
+      "certified": "sha256:7a836736f4a3c2a37cf4bb686d765f3afc90b82f2ce3cdd0fa518fee493ace21",
+      "field": "$.result[0][4]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_line_crs.json",
+      "observed": "sha256:8f32514a1f41e2764ad6b4276c1e260dc9a52bb82e35d26340565835679a8b69"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][9]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_line_crs.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_line_crs.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_line_crs.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][10].compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_line_crs.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/endpoint_strict.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/endpoint_strict.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.provenance.compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/endpoint_strict.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:ee27502b43f9bf6147a9a59a46ddffd8d82c227c2c1c23a371b4d37f3da2e6ba",
+      "field": "$.cases[endpoint_strict].expected.json_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/cases.json",
+      "observed": "sha256:be9714830967fcf347be19edcafa561a579339f10321742512418a1acf0e3f2b"
+    },
+    {
+      "certified": "sha256:ee27502b43f9bf6147a9a59a46ddffd8d82c227c2c1c23a371b4d37f3da2e6ba",
+      "field": "$.result[0][4]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/endpoint_strict.json",
+      "observed": "sha256:be9714830967fcf347be19edcafa561a579339f10321742512418a1acf0e3f2b"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][9]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/endpoint_strict.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/endpoint_strict.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/endpoint_strict.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][10].compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/endpoint_strict.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/boundary_narrow.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/boundary_narrow.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.provenance.compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/boundary_narrow.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:01b16080cb258fb7ddde6a7459108a47cca5f9d01da570db8297dc738bc50a10",
+      "field": "$.cases[boundary_narrow].expected.json_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/cases.json",
+      "observed": "sha256:3803b24f56c3dcb7ef708b206451c07562a860acd63f669674e6cd55a2cf0d9b"
+    },
+    {
+      "certified": "sha256:01b16080cb258fb7ddde6a7459108a47cca5f9d01da570db8297dc738bc50a10",
+      "field": "$.result[0][4]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/boundary_narrow.json",
+      "observed": "sha256:3803b24f56c3dcb7ef708b206451c07562a860acd63f669674e6cd55a2cf0d9b"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][9]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/boundary_narrow.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/boundary_narrow.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/boundary_narrow.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][10].compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/boundary_narrow.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/boundary_wkt.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/boundary_wkt.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.provenance.compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/boundary_wkt.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:3016bc4e94d0bc300859a1ee81a58e4d2a8537d4719f5cec79886a4fbeaf56fe",
+      "field": "$.cases[boundary_wkt].expected.json_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/cases.json",
+      "observed": "sha256:02b3ba649c60b4296fd3ece3a40c021399da8a7a401e988dcddb9068aea4ffc3"
+    },
+    {
+      "certified": "sha256:3016bc4e94d0bc300859a1ee81a58e4d2a8537d4719f5cec79886a4fbeaf56fe",
+      "field": "$.result[0][4]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/boundary_wkt.json",
+      "observed": "sha256:02b3ba649c60b4296fd3ece3a40c021399da8a7a401e988dcddb9068aea4ffc3"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][9]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/boundary_wkt.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/boundary_wkt.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/boundary_wkt.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][10].compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/boundary_wkt.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/field_type_mismatch.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/field_type_mismatch.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.provenance.compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/field_type_mismatch.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:8a3e9fc0a385edf4aed6f3a5e62e5f8d44fef45409881e298f08401ea5c7c463",
+      "field": "$.cases[field_type_mismatch].expected.json_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/cases.json",
+      "observed": "sha256:647ed31a6ae6247e1e2b0ebdfc5ceed5c5a68d526600ba4d1f86d386924cf15b"
+    },
+    {
+      "certified": "sha256:8a3e9fc0a385edf4aed6f3a5e62e5f8d44fef45409881e298f08401ea5c7c463",
+      "field": "$.result[0][4]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/field_type_mismatch.json",
+      "observed": "sha256:647ed31a6ae6247e1e2b0ebdfc5ceed5c5a68d526600ba4d1f86d386924cf15b"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][9]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/field_type_mismatch.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/field_type_mismatch.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/field_type_mismatch.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][10].compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/field_type_mismatch.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/missing_column.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/missing_column.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.provenance.compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/missing_column.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:267f8a0878720ac2606cd92034c3376e52af12a09f2a11c3483d9a2b46f1fc7d",
+      "field": "$.cases[missing_column].expected.json_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/cases.json",
+      "observed": "sha256:9b5eb9e71031413fe8a22e8636866c695a3ac44f241f8535412f547d16969ebc"
+    },
+    {
+      "certified": "sha256:267f8a0878720ac2606cd92034c3376e52af12a09f2a11c3483d9a2b46f1fc7d",
+      "field": "$.result[0][4]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_column.json",
+      "observed": "sha256:9b5eb9e71031413fe8a22e8636866c695a3ac44f241f8535412f547d16969ebc"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][9]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_column.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_column.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_column.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][10].compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_column.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/missing_layer_info.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/missing_layer_info.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.provenance.compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/missing_layer_info.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:b925802b0d7b4e85c47bf02f599fdd561ef2f3dc7aaf489579efe2690d371f49",
+      "field": "$.cases[missing_layer_info].expected.json_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/cases.json",
+      "observed": "sha256:84d82224d41d440781e75bed6ea73382e69c0fe772b586bd983da39d524332d0"
+    },
+    {
+      "certified": "sha256:b925802b0d7b4e85c47bf02f599fdd561ef2f3dc7aaf489579efe2690d371f49",
+      "field": "$.result[0][4]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_layer_info.json",
+      "observed": "sha256:84d82224d41d440781e75bed6ea73382e69c0fe772b586bd983da39d524332d0"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][9]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_layer_info.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_layer_info.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_layer_info.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][10].compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_layer_info.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/missing_layer_warning.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/missing_layer_warning.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.provenance.compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/missing_layer_warning.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5e7d3934f4df519e8fcf4a7bd96c3c3cf682c4a1db375b70815deb791b42555c",
+      "field": "$.cases[missing_layer_warning].expected.json_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/cases.json",
+      "observed": "sha256:d3959e8593bab382574973c54c5176eba88e5c8291b3a3022dfca8f559be1224"
+    },
+    {
+      "certified": "sha256:5e7d3934f4df519e8fcf4a7bd96c3c3cf682c4a1db375b70815deb791b42555c",
+      "field": "$.result[0][4]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_layer_warning.json",
+      "observed": "sha256:d3959e8593bab382574973c54c5176eba88e5c8291b3a3022dfca8f559be1224"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][9]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_layer_warning.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_layer_warning.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_layer_warning.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][10].compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_layer_warning.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/missing_layer_critical.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/missing_layer_critical.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.provenance.compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/missing_layer_critical.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:1ca09a3ce7ab614dc148a2599933516475eef1ff90cf72981a9685130b9aebc9",
+      "field": "$.cases[missing_layer_critical].expected.json_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/cases.json",
+      "observed": "sha256:b43c42fdaa2abe31ddbb82393c527b86c5cd8c1235d2ca5c16a53cde8a3bf5c5"
+    },
+    {
+      "certified": "sha256:1ca09a3ce7ab614dc148a2599933516475eef1ff90cf72981a9685130b9aebc9",
+      "field": "$.result[0][4]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_layer_critical.json",
+      "observed": "sha256:b43c42fdaa2abe31ddbb82393c527b86c5cd8c1235d2ca5c16a53cde8a3bf5c5"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][9]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_layer_critical.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_layer_critical.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_layer_critical.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][10].compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_layer_critical.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/source_exact.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.provenance.engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/source_exact.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.provenance.compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-json/source_exact.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:fe041d9c4e160673819a008ef4828b48ba0e04f79c87cebb149b44a2937bd48d",
+      "field": "$.cases[source_exact].expected.json_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/cases.json",
+      "observed": "sha256:1af1a1ba491b9772ec294fef9a91554a4693024ed7584d242c358c7d450d42d7"
+    },
+    {
+      "certified": "sha256:fe041d9c4e160673819a008ef4828b48ba0e04f79c87cebb149b44a2937bd48d",
+      "field": "$.result[0][4]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/source_exact.json",
+      "observed": "sha256:1af1a1ba491b9772ec294fef9a91554a4693024ed7584d242c358c7d450d42d7"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][9]",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/source_exact.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].compatibility_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/source_exact.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.result[0][10].engine_build_sha256",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/source_exact.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.result[0][10].compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/expected-findings/source_exact.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "sha256:5a5c4a7ef03c9177b14f0bbc5cbec50cbd9ad971f22802dbf9a58df74199a22e",
+      "field": "$.certified_manifest.engine.build_content_sha256",
+      "file": "/home/user/dev/geolint/tests/corpus/json_v1/manifest.json",
+      "observed": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.certified_compatibility_fingerprint",
+      "file": "/home/user/dev/geolint/tests/corpus/json_v1/manifest.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    },
+    {
+      "certified": "7454ef3dc3f0d873109cd9fd50267613a73607de305557d6dddd60f9b1e8ff96",
+      "field": "$.certified_fingerprint",
+      "file": "/home/user/dev/geolint/tests/conformance/v1/cases.json",
+      "observed": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+    }
+  ],
+  "diagnostics": [],
+  "mode": "engine_build_drift",
+  "observed_identity": {
+    "build_content_sha256": "sha256:b7a85d83936b3435bc7792f764c10d7c4376a0e558a6485f2675f4d6ff6d96e1",
+    "compatibility_fingerprint": "40e6a77d86026bf0cb219f7fa04ddbbf6c676c09b97ba814c277bcb18674ef9e"
+  },
+  "rewritten": [
+    "/home/user/dev/geolint/tests/corpus/json_v1/fail.json",
+    "/home/user/dev/geolint/tests/corpus/json_v1/nonblocking.json",
+    "/home/user/dev/geolint/tests/corpus/json_v1/not_evaluated.json",
+    "/home/user/dev/geolint/tests/corpus/json_v1/pass.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-json/baseline_gpkg.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-findings/baseline_gpkg.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-json/baseline_zip.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-findings/baseline_zip.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-json/duplicate_id.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-findings/duplicate_id.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-json/null_line.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-findings/null_line.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-json/invalid_line.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-findings/invalid_line.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-json/mismatched_crs.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-findings/mismatched_crs.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-json/missing_line_crs.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_line_crs.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-json/endpoint_strict.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-findings/endpoint_strict.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-json/boundary_narrow.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-findings/boundary_narrow.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-json/boundary_wkt.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-findings/boundary_wkt.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-json/field_type_mismatch.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-findings/field_type_mismatch.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-json/missing_column.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_column.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-json/missing_layer_info.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_layer_info.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-json/missing_layer_warning.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_layer_warning.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-json/missing_layer_critical.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-findings/missing_layer_critical.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-json/source_exact.json",
+    "/home/user/dev/geolint/tests/conformance/v1/expected-findings/source_exact.json",
+    "/home/user/dev/geolint/tests/corpus/json_v1/manifest.json",
+    "/home/user/dev/geolint/tests/conformance/v1/cases.json",
+    "/home/user/dev/geolint/tests/corpus/gpkg_v1.json"
+  ],
+  "status": "passed",
+  "write": true
+}

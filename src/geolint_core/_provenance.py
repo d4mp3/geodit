@@ -11,10 +11,44 @@ import pyogrio
 import pyproj
 import shapely
 
-from geolint_core import __version__
+from geolint_core import ResultProvenance, TechnicalFailure, __version__
+from geolint_core._contracts import _ValidationContract
 
 
-def engine_compatibility() -> tuple[str, dict[str, object], str]:
+def build_result_provenance(
+    contract: _ValidationContract,
+    *,
+    delivery_package_bytes: bytes,
+    delivery_package_format: str,
+    validation_contract_bytes: bytes,
+) -> ResultProvenance:
+    try:
+        engine_build_sha256, compatibility_manifest, compatibility_fingerprint = (
+            _engine_compatibility()
+        )
+    except OSError as error:
+        raise TechnicalFailure(
+            "validation_engine_failed", "The validation engine build could not be identified."
+        ) from error
+    return ResultProvenance(
+        delivery_package_sha256=f"sha256:{sha256(delivery_package_bytes).hexdigest()}",
+        validation_contract_sha256=f"sha256:{sha256(validation_contract_bytes).hexdigest()}",
+        engine_name="geolint_core",
+        engine_version=__version__,
+        engine_build_sha256=engine_build_sha256,
+        compatibility_manifest=compatibility_manifest,
+        compatibility_fingerprint=compatibility_fingerprint,
+        details={
+            "delivery_package_format": delivery_package_format,
+            "validation_contract_schema_version": contract.schema_version,
+            "validation_contract_id": contract.contract_id,
+            "validation_contract_version": contract.contract_version,
+            "geometry_crs": contract.expected_crs,
+        },
+    )
+
+
+def _engine_compatibility() -> tuple[str, dict[str, object], str]:
     build_content_sha256 = _build_content_sha256()
     manifest: dict[str, object] = {
         "engine": {

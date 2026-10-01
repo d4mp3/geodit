@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from hashlib import sha256
 from math import isfinite
@@ -13,17 +14,7 @@ from shapely.errors import ShapelyError
 from shapely.geometry import LineString, MultiLineString, Point
 from shapely.geometry.base import BaseGeometry
 
-from geolint_core import (
-    ResourceBudget,
-    ResultProvenance,
-    RuleOutcome,
-    RuleOutcomeStatus,
-    Severity,
-    TechnicalFailure,
-    ValidationResult,
-    Verdict,
-    __version__,
-)
+from geolint_core import ResourceBudget, RuleOutcomeStatus, TechnicalFailure
 from geolint_core._contracts import (
     _Boundary,
     _EndpointNearFeatureRule,
@@ -36,7 +27,6 @@ from geolint_core._contracts import (
 )
 from geolint_core._execution import _ExecutionGuard
 from geolint_core._findings import (
-    _CollectedFindings,
     _FeatureTarget,
     _FieldTarget,
     _FindingHandle,
@@ -50,8 +40,8 @@ from geolint_core._ingestion import (
     _FieldSnapshot,
     _LayerSnapshot,
 )
-from geolint_core._provenance import engine_compatibility
 from geolint_core._rule_plan import _Fact, _FactKind, _PlannedRule, _RulePlan
+from geolint_core._validation_result import _OutcomeDraft, _RulePlanEvaluation
 
 _OBSERVED_VALUE_DISPLAY_BYTES = 512
 
@@ -105,12 +95,6 @@ class _ObservedValue:
 
 
 @dataclass(frozen=True)
-class _OutcomeDraft:
-    status: RuleOutcomeStatus
-    root_references: tuple[_FindingHandle, ...] = ()
-
-
-@dataclass(frozen=True)
 class _FactAvailability:
     root_references: tuple[_FindingHandle, ...] = ()
     excluded_feature_indexes: tuple[int, ...] = ()
@@ -157,11 +141,9 @@ def evaluate_rule_plan(
     contract: _ValidationContract,
     package_snapshot: _DeliverySnapshot,
     *,
-    delivery_package_bytes: bytes,
-    validation_contract_bytes: bytes,
     resource_budget: ResourceBudget,
     guard: _ExecutionGuard | None = None,
-) -> ValidationResult:
+) -> _RulePlanEvaluation:
     available_layers = {layer.name: layer for layer in package_snapshot.layers}
     context = _ExecutionContext(guard=guard)
     collector = _FindingsCollector(max_findings=resource_budget.max_findings)
@@ -182,178 +164,137 @@ def evaluate_rule_plan(
                 context.record(produced, _FactAvailability(root_references=roots))
             continue
 
-        rule = planned_rule.declaration
-        rule_findings = collector.for_rule(planned_rule)
-        if isinstance(rule, _RequiredLayersRule):
-            for layer in rule.layers:
-                fact = _Fact(_FactKind.LAYER_PRESENT, (layer,))
-                if layer in available_layers:
-                    context.record(fact, _FactAvailability())
-                    continue
-                finding = rule_findings.emit(
-                    _LayerTarget(layer),
-                    f"Required layer '{layer}' is missing.",
-                    {"layer": layer},
-                )
-                context.record(fact, _FactAvailability(root_references=(finding,)))
-        elif isinstance(rule, _RequiredColumnsRule):
-            available_fields = {field.name for field in available_layers[rule.layer].fields}
-            for column in rule.columns:
-                fact = _Fact(_FactKind.FIELD_PRESENT, (rule.layer, column))
-                if column in available_fields:
-                    context.record(fact, _FactAvailability())
-                    continue
-                finding = rule_findings.emit(
-                    _FieldTarget(rule.layer, column),
-                    f"Required column '{column}' is missing from layer '{rule.layer}'.",
-                    {"layer": rule.layer, "field": column},
-                )
-                context.record(fact, _FactAvailability(root_references=(finding,)))
-        elif isinstance(rule, _FieldTypesRule):
-            field_snapshot = next(
-                field for field in available_layers[rule.layer].fields if field.name == rule.field
-            )
-            actual_type = (field_snapshot.ogr_type, field_snapshot.ogr_subtype)
-            if actual_type not in _LOGICAL_FIELD_TYPES[rule.expected_type]:
-                rule_findings.emit(
-                    _FieldTarget(rule.layer, rule.field),
-                    (
-                        f"Field '{rule.field}' in layer '{rule.layer}' has source type "
-                        f"'{field_snapshot.ogr_type}/{field_snapshot.ogr_subtype}', not "
-                        f"expected logical type '{rule.expected_type}'."
-                    ),
-                    {
-                        "layer": rule.layer,
-                        "field": rule.field,
-                        "expected_type": rule.expected_type,
-                        "actual_ogr_type": field_snapshot.ogr_type,
-                        "actual_ogr_subtype": field_snapshot.ogr_subtype,
-                    },
-                )
-        elif isinstance(rule, _UniqueValuesRule):
-            _evaluate_unique_values(
-                rule_findings,
-                rule,
-                available_layers[rule.layer],
-                expected_crs=contract.expected_crs,
-                guard=guard,
-            )
-        elif isinstance(rule, _LayerRule) and rule.rule_type == "crs_present":
-            _evaluate_crs_present(context, rule_findings, rule, available_layers[rule.layer])
-        elif isinstance(rule, _LayerRule) and rule.rule_type == "crs_matches":
-            _evaluate_crs_matches(
-                context,
-                rule_findings,
-                rule,
-                available_layers[rule.layer],
-                expected_crs=contract.expected_crs,
-            )
-        elif isinstance(rule, _LayerRule) and rule.rule_type == "geometry_not_empty":
-            _evaluate_geometry_not_empty(context, rule_findings, rule, available_layers[rule.layer])
-        elif isinstance(rule, _LayerRule) and rule.rule_type == "geometry_valid":
-            _evaluate_geometry_valid(
-                context, rule_findings, planned_rule, rule, available_layers[rule.layer]
-            )
-        elif isinstance(rule, _LayerRule) and rule.rule_type == "coordinate_range":
-            if contract.boundary is None:
-                raise AssertionError("coordinate_range requires a Boundary")
-            _evaluate_coordinate_range(
-                context,
-                rule_findings,
-                planned_rule,
-                rule,
-                available_layers[rule.layer],
-                contract.boundary,
-            )
-        elif isinstance(rule, _LayerRule) and rule.rule_type == "within_boundary":
-            if contract.boundary is None:
-                raise AssertionError("within_boundary requires a Boundary")
-            _evaluate_within_boundary(
-                context,
-                rule_findings,
-                planned_rule,
-                rule,
-                available_layers[rule.layer],
-                contract.boundary,
-            )
-        elif isinstance(rule, _EndpointNearFeatureRule):
-            _evaluate_endpoint_near_feature(
-                context,
-                rule_findings,
-                planned_rule,
-                rule,
-                available_layers[rule.line_layer],
-                available_layers[rule.target_layer],
-                expected_crs=contract.expected_crs,
-                resource_budget=resource_budget,
-            )
-        else:
-            raise TechnicalFailure(
-                "validation_engine_unimplemented",
-                f"Rule type '{_rule_type(planned_rule)}' is not implemented yet.",
-            )
+        _evaluate_rule(
+            context,
+            collector.for_rule(planned_rule),
+            planned_rule,
+            contract,
+            available_layers,
+            resource_budget=resource_budget,
+        )
         outcome_drafts[planned_rule.declaration_index] = _OutcomeDraft(RuleOutcomeStatus.COMPLETED)
 
-    collected = collector.collect()
-    findings = collected.findings
-    rule_outcomes = tuple(
-        _finalize_outcome(rule, outcome_drafts[rule.declaration_index], collected)
-        for rule in plan.declaration_order
-    )
-    severity_counts = {
-        severity: sum(finding.severity is severity for finding in findings) for severity in Severity
-    }
-    blocking_count = sum(
-        count for severity, count in severity_counts.items() if severity.is_blocking
-    )
-    not_evaluated_count = sum(
-        outcome.status is RuleOutcomeStatus.NOT_EVALUATED for outcome in rule_outcomes
-    )
+    return _RulePlanEvaluation(outcomes=outcome_drafts, collected_findings=collector.collect())
 
-    try:
-        engine_build_sha256, compatibility_manifest, compatibility_fingerprint = (
-            engine_compatibility()
+
+def _evaluate_rule(
+    context: _ExecutionContext,
+    rule_findings: _RuleFindings,
+    planned_rule: _PlannedRule,
+    contract: _ValidationContract,
+    available_layers: Mapping[str, _LayerSnapshot],
+    *,
+    resource_budget: ResourceBudget,
+) -> None:
+    rule = planned_rule.declaration
+    if isinstance(rule, _RequiredLayersRule):
+        for layer in rule.layers:
+            fact = _Fact(_FactKind.LAYER_PRESENT, (layer,))
+            if layer in available_layers:
+                context.record(fact, _FactAvailability())
+                continue
+            finding = rule_findings.emit(
+                _LayerTarget(layer),
+                f"Required layer '{layer}' is missing.",
+                {"layer": layer},
+            )
+            context.record(fact, _FactAvailability(root_references=(finding,)))
+    elif isinstance(rule, _RequiredColumnsRule):
+        available_fields = {field.name for field in available_layers[rule.layer].fields}
+        for column in rule.columns:
+            fact = _Fact(_FactKind.FIELD_PRESENT, (rule.layer, column))
+            if column in available_fields:
+                context.record(fact, _FactAvailability())
+                continue
+            finding = rule_findings.emit(
+                _FieldTarget(rule.layer, column),
+                f"Required column '{column}' is missing from layer '{rule.layer}'.",
+                {"layer": rule.layer, "field": column},
+            )
+            context.record(fact, _FactAvailability(root_references=(finding,)))
+    elif isinstance(rule, _FieldTypesRule):
+        field_snapshot = next(
+            field for field in available_layers[rule.layer].fields if field.name == rule.field
         )
-    except OSError as error:
+        actual_type = (field_snapshot.ogr_type, field_snapshot.ogr_subtype)
+        if actual_type not in _LOGICAL_FIELD_TYPES[rule.expected_type]:
+            rule_findings.emit(
+                _FieldTarget(rule.layer, rule.field),
+                (
+                    f"Field '{rule.field}' in layer '{rule.layer}' has source type "
+                    f"'{field_snapshot.ogr_type}/{field_snapshot.ogr_subtype}', not "
+                    f"expected logical type '{rule.expected_type}'."
+                ),
+                {
+                    "layer": rule.layer,
+                    "field": rule.field,
+                    "expected_type": rule.expected_type,
+                    "actual_ogr_type": field_snapshot.ogr_type,
+                    "actual_ogr_subtype": field_snapshot.ogr_subtype,
+                },
+            )
+    elif isinstance(rule, _UniqueValuesRule):
+        _evaluate_unique_values(
+            rule_findings,
+            rule,
+            available_layers[rule.layer],
+            expected_crs=contract.expected_crs,
+            guard=context.guard,
+        )
+    elif isinstance(rule, _LayerRule) and rule.rule_type == "crs_present":
+        _evaluate_crs_present(context, rule_findings, rule, available_layers[rule.layer])
+    elif isinstance(rule, _LayerRule) and rule.rule_type == "crs_matches":
+        _evaluate_crs_matches(
+            context,
+            rule_findings,
+            rule,
+            available_layers[rule.layer],
+            expected_crs=contract.expected_crs,
+        )
+    elif isinstance(rule, _LayerRule) and rule.rule_type == "geometry_not_empty":
+        _evaluate_geometry_not_empty(context, rule_findings, rule, available_layers[rule.layer])
+    elif isinstance(rule, _LayerRule) and rule.rule_type == "geometry_valid":
+        _evaluate_geometry_valid(
+            context, rule_findings, planned_rule, rule, available_layers[rule.layer]
+        )
+    elif isinstance(rule, _LayerRule) and rule.rule_type == "coordinate_range":
+        if contract.boundary is None:
+            raise AssertionError("coordinate_range requires a Boundary")
+        _evaluate_coordinate_range(
+            context,
+            rule_findings,
+            planned_rule,
+            rule,
+            available_layers[rule.layer],
+            contract.boundary,
+        )
+    elif isinstance(rule, _LayerRule) and rule.rule_type == "within_boundary":
+        if contract.boundary is None:
+            raise AssertionError("within_boundary requires a Boundary")
+        _evaluate_within_boundary(
+            context,
+            rule_findings,
+            planned_rule,
+            rule,
+            available_layers[rule.layer],
+            contract.boundary,
+        )
+    elif isinstance(rule, _EndpointNearFeatureRule):
+        _evaluate_endpoint_near_feature(
+            context,
+            rule_findings,
+            planned_rule,
+            rule,
+            available_layers[rule.line_layer],
+            available_layers[rule.target_layer],
+            expected_crs=contract.expected_crs,
+            resource_budget=resource_budget,
+        )
+    else:
         raise TechnicalFailure(
-            "validation_engine_failed", "The validation engine build could not be identified."
-        ) from error
-    result = ValidationResult(
-        result_schema_version=1,
-        verdict=Verdict.PASS if blocking_count == 0 else Verdict.FAIL,
-        provenance=ResultProvenance(
-            delivery_package_sha256=f"sha256:{sha256(delivery_package_bytes).hexdigest()}",
-            validation_contract_sha256=f"sha256:{sha256(validation_contract_bytes).hexdigest()}",
-            engine_name="geolint_core",
-            engine_version=__version__,
-            engine_build_sha256=engine_build_sha256,
-            compatibility_manifest=compatibility_manifest,
-            compatibility_fingerprint=compatibility_fingerprint,
-            details={
-                "delivery_package_format": package_snapshot.format,
-                "validation_contract_schema_version": contract.schema_version,
-                "validation_contract_id": contract.contract_id,
-                "validation_contract_version": contract.contract_version,
-                "geometry_crs": contract.expected_crs,
-            },
-        ),
-        rule_outcomes=rule_outcomes,
-        findings=findings,
-        summary={
-            "rules_declared": len(rule_outcomes),
-            "rules_completed": len(rule_outcomes) - not_evaluated_count,
-            "rules_not_evaluated": not_evaluated_count,
-            "findings_total": len(findings),
-            "findings_blocking": blocking_count,
-            "findings_info": severity_counts[Severity.INFO],
-            "findings_warning": severity_counts[Severity.WARNING],
-            "findings_error": severity_counts[Severity.ERROR],
-            "findings_critical": severity_counts[Severity.CRITICAL],
-        },
-    )
-    if guard is not None:
-        guard.check()
-    return result
+            "validation_engine_unimplemented",
+            f"Rule type '{_rule_type(planned_rule)}' is not implemented yet.",
+        )
 
 
 def _evaluate_crs_present(
@@ -1003,24 +944,6 @@ def _diagnostic_transformer(
         )
     except CRSError, ProjError:
         return None
-
-
-def _finalize_outcome(
-    rule: _PlannedRule,
-    draft: _OutcomeDraft,
-    collected: _CollectedFindings,
-) -> RuleOutcome:
-    if draft.status is RuleOutcomeStatus.COMPLETED:
-        return RuleOutcome(
-            rule_id=rule.declaration.rule_id,
-            status=draft.status,
-            finding_count=collected.finding_count(rule.declaration_index),
-        )
-    return RuleOutcome(
-        rule_id=rule.declaration.rule_id,
-        status=draft.status,
-        root_blocking_finding_ids=collected.ids_of(draft.root_references),
-    )
 
 
 def _rule_type(rule: _PlannedRule) -> str:

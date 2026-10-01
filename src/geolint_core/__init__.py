@@ -373,8 +373,10 @@ def validate_delivery_package(
         from geolint_core._contracts import load_validation_contract
         from geolint_core._execution import _ExecutionGuard
         from geolint_core._ingestion import ingest_delivery_package
+        from geolint_core._provenance import build_result_provenance
         from geolint_core._rule_plan import compile_rule_plan
         from geolint_core._validation import evaluate_rule_plan
+        from geolint_core._validation_result import assemble_validation_result
 
         guard = _ExecutionGuard(execution_control)
         guard.check()
@@ -387,15 +389,18 @@ def validate_delivery_package(
         )
         guard.check()
 
-        return evaluate_rule_plan(
-            plan,
-            contract,
-            package_snapshot,
-            delivery_package_bytes=delivery_package_bytes,
-            validation_contract_bytes=validation_contract_bytes,
-            resource_budget=resource_budget,
-            guard=guard,
+        evaluation = evaluate_rule_plan(
+            plan, contract, package_snapshot, resource_budget=resource_budget, guard=guard
         )
+        provenance = build_result_provenance(
+            contract,
+            delivery_package_bytes=delivery_package_bytes,
+            delivery_package_format=package_snapshot.format,
+            validation_contract_bytes=validation_contract_bytes,
+        )
+        result = assemble_validation_result(plan, evaluation, provenance)
+        guard.check()
+        return result
     except ContractValidationError, TechnicalFailure:
         raise
     except MemoryError as error:
