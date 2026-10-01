@@ -236,9 +236,86 @@ def _contract(rules: str) -> bytes:
             ),
             id="required_layers-duplicate-provider",
         ),
+        pytest.param(
+            _RULE.format(rule_id="a", rule_type="crs_present", config="{unexpected: 1}"),
+            (
+                (
+                    "invalid_layer_name",
+                    "$.rules[0].config.layer",
+                    "Rule layer must be non-empty text.",
+                ),
+                (
+                    "missing_required_field",
+                    "$.rules[0].config.layer",
+                    "crs_present config is missing layer.",
+                ),
+                (
+                    "unknown_field",
+                    "$.rules[0].config.unexpected",
+                    "crs_present config contains an unknown field.",
+                ),
+            ),
+            id="crs_present-missing-layer-is-also-invalid",
+        ),
+        pytest.param(
+            _RULE.format(rule_id="a", rule_type="crs_matches", config="{layer: '', extra: 1}"),
+            (
+                (
+                    "unknown_field",
+                    "$.rules[0].config.extra",
+                    "crs_matches config contains an unknown field.",
+                ),
+                (
+                    "invalid_layer_name",
+                    "$.rules[0].config.layer",
+                    "Rule layer must be non-empty text.",
+                ),
+            ),
+            id="crs_matches-empty-layer-and-unknown-field",
+        ),
+        pytest.param(
+            _LINES_REQUIRED
+            + _RULE.format(rule_id="b", rule_type="crs_present", config="{layer: lines}")
+            + _RULE.format(rule_id="c", rule_type="crs_present", config="{layer: lines}"),
+            (
+                (
+                    "duplicate_prerequisite_provider",
+                    "$.rules[1]",
+                    "More than one Rule provides the crs_present prerequisite for 'lines'.",
+                ),
+                (
+                    "repeated_rule_selector",
+                    "$.rules[1]",
+                    "Only one Rule of this type may use the same exact selector.",
+                ),
+                (
+                    "duplicate_prerequisite_provider",
+                    "$.rules[2]",
+                    "More than one Rule provides the crs_present prerequisite for 'lines'.",
+                ),
+                (
+                    "repeated_rule_selector",
+                    "$.rules[2]",
+                    "Only one Rule of this type may use the same exact selector.",
+                ),
+            ),
+            id="crs_present-repeated-selector-and-duplicate-provider",
+        ),
+        pytest.param(
+            _LINES_REQUIRED
+            + _RULE.format(rule_id="b", rule_type="crs_matches", config="{layer: lines}"),
+            (
+                (
+                    "missing_prerequisite_provider",
+                    "$.rules[1]",
+                    "No Rule provides the crs_present prerequisite for 'lines'.",
+                ),
+            ),
+            id="crs_matches-requires-a-crs_present-provider",
+        ),
     ],
 )
-def test_contract_shaped_rule_diagnostics_keep_their_exact_wording(
+def test_rule_type_diagnostics_keep_their_exact_wording(
     rules: str,
     expected: tuple[tuple[str, str, str], ...],
 ) -> None:

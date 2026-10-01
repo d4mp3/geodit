@@ -34,7 +34,6 @@ from geolint_core._findings import (
     _RuleFindings,
 )
 from geolint_core._ingestion import (
-    _CrsStatus,
     _DeliverySnapshot,
     _FieldSnapshot,
     _LayerSnapshot,
@@ -209,16 +208,6 @@ def _evaluate_rule(
             expected_crs=contract.expected_crs,
             guard=context.guard,
         )
-    elif isinstance(rule, _LayerRule) and rule.rule_type == "crs_present":
-        _evaluate_crs_present(context, rule_findings, rule, available_layers[rule.layer])
-    elif isinstance(rule, _LayerRule) and rule.rule_type == "crs_matches":
-        _evaluate_crs_matches(
-            context,
-            rule_findings,
-            rule,
-            available_layers[rule.layer],
-            expected_crs=contract.expected_crs,
-        )
     elif isinstance(rule, _LayerRule) and rule.rule_type == "geometry_not_empty":
         _evaluate_geometry_not_empty(context, rule_findings, rule, available_layers[rule.layer])
     elif isinstance(rule, _LayerRule) and rule.rule_type == "geometry_valid":
@@ -263,90 +252,6 @@ def _evaluate_rule(
             "validation_engine_unimplemented",
             f"Rule type '{_rule_type(planned_rule)}' is not implemented yet.",
         )
-
-
-def _evaluate_crs_present(
-    context: _ExecutionContext,
-    findings: _RuleFindings,
-    rule: _LayerRule,
-    layer_snapshot: _LayerSnapshot,
-) -> None:
-    geometry = layer_snapshot.geometry
-    crs = None if geometry is None else geometry.crs
-    fact = _Fact(_FactKind.CRS_PRESENT, (rule.layer,))
-    if geometry is not None and geometry.crs_status is _CrsStatus.UNUSABLE:
-        reason = "unusable"
-    elif geometry is not None and geometry.crs_status is _CrsStatus.USABLE and crs is not None:
-        try:
-            CRS.from_user_input(crs)
-        except CRSError:
-            reason = "unusable"
-        else:
-            context.record(fact, _FactAvailability())
-            return
-    else:
-        reason = "missing"
-
-    message = (
-        f"Layer '{rule.layer}' has no coordinate reference system."
-        if reason == "missing"
-        else f"Layer '{rule.layer}' has an unusable coordinate reference system."
-    )
-    finding = findings.emit(
-        _LayerTarget(rule.layer),
-        message,
-        {"layer": rule.layer, "reason": reason},
-    )
-    context.record(fact, _FactAvailability(root_references=(finding,)))
-
-
-def _evaluate_crs_matches(
-    context: _ExecutionContext,
-    findings: _RuleFindings,
-    rule: _LayerRule,
-    layer_snapshot: _LayerSnapshot,
-    *,
-    expected_crs: str,
-) -> None:
-    geometry = layer_snapshot.geometry
-    if geometry is None or geometry.crs is None:
-        raise AssertionError("crs_matches requires the usable-CRS fact")
-    try:
-        actual = CRS.from_user_input(geometry.crs)
-        expected = CRS.from_user_input(expected_crs)
-    except CRSError as error:
-        raise TechnicalFailure(
-            "validation_engine_failed",
-            "The validation engine could not evaluate a usable CRS.",
-        ) from error
-
-    fact = _Fact(_FactKind.CRS_MATCHES, (rule.layer,))
-    if actual.equals(expected, ignore_axis_order=True):
-        context.record(fact, _FactAvailability())
-        return
-
-    actual_identifier = _crs_identifier(actual)
-    finding = findings.emit(
-        _LayerTarget(rule.layer),
-        (
-            f"Layer '{rule.layer}' uses coordinate reference system "
-            f"'{actual_identifier}', not expected '{expected_crs}'."
-        ),
-        {
-            "layer": rule.layer,
-            "actual_crs": actual_identifier,
-            "expected_crs": expected_crs,
-        },
-    )
-    context.record(fact, _FactAvailability(root_references=(finding,)))
-
-
-def _crs_identifier(crs: CRS) -> str:
-    authority = crs.to_authority()
-    if authority is not None:
-        return f"{authority[0]}:{authority[1]}"
-    fingerprint = sha256(crs.to_wkt().encode("utf-8")).hexdigest()
-    return f"custom:sha256:{fingerprint}"
 
 
 def _evaluate_geometry_not_empty(

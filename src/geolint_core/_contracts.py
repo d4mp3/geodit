@@ -53,8 +53,6 @@ REQUIRED_RULE_FIELDS = {"rule_id", "type", "severity", "suggested_action", "conf
 # Rule Types not yet behind the registry keep their branches below until they migrate.
 _UNREGISTERED_RULE_TYPES = {
     "unique_values",
-    "crs_present",
-    "crs_matches",
     "geometry_not_empty",
     "geometry_valid",
     "coordinate_range",
@@ -630,8 +628,6 @@ def _validate_rules(
         elif rule_type == "unique_values":
             diagnostics.extend(_validate_unique_values_config(config, path, text_values))
         elif rule_type in {
-            "crs_present",
-            "crs_matches",
             "geometry_not_empty",
             "geometry_valid",
             "coordinate_range",

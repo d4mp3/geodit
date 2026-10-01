@@ -193,14 +193,6 @@ def _plan_layer_rule(
     declaration: _LayerRule,
 ) -> tuple[tuple[_Fact, ...], tuple[_Fact, ...], tuple[_Fact, ...]]:
     layer = declaration.layer
-    if declaration.rule_type == "crs_present":
-        return ((_layer_fact(layer),), (), (_Fact(_FactKind.CRS_PRESENT, (layer,)),))
-    if declaration.rule_type == "crs_matches":
-        return (
-            (_layer_fact(layer), _Fact(_FactKind.CRS_PRESENT, (layer,))),
-            (),
-            (_Fact(_FactKind.CRS_MATCHES, (layer,)),),
-        )
     if declaration.rule_type == "geometry_not_empty":
         return ((_layer_fact(layer),), (), (_Fact(_FactKind.GEOMETRY_USABLE, (layer,)),))
     if declaration.rule_type == "geometry_valid":
