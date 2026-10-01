@@ -36,7 +36,8 @@ and observed values, including available evidence when certification fails.
 The diagnostic points to that report and the recertification procedure.
 `--certification` and `--conformance` allow isolated copies for deliberate
 negative probes; CI always uses the committed defaults. The command never
-edits the source certification, input bytes or goldens.
+edits the source certification, input bytes or goldens, except through the
+explicit local build-identity-only recertification below.
 
 The full `pre-commit run --all-files` gate runs Ruff, strict Mypy and the complete
 compact pytest suite, including normative public-core/CLI conformance,
@@ -76,6 +77,59 @@ logically, never by whole-file SQLite identity.
 No workflow regenerates goldens, replaces reviewed inputs, rewrites a certified
 manifest or treats a changed fingerprint's semantic success as recertification.
 
+## Build-identity-only recertification
+
+The engine build content hash covers every file in `geolint_core`, so any edit
+there, even a comment, changes three engine build identity fields: the
+certified manifest's engine build content hash, the Result Provenance engine
+build hash and the compatibility fingerprint. Strict certification then fails
+although no behaviour changed. Use this procedure only for a `geolint_core`
+change that is meant to keep every Verdict, Finding, Rule Outcome, Technical
+Failure and artifact identical, such as a refactor. It never replaces
+deliberate recertification: any intended output, Python, native stack or
+platform change follows the procedure above.
+
+1. On the certified Linux stack, prove the drift:
+
+   ```sh
+   uv run --locked python tests/check_linux_certification.py --engine-build-drift
+   ```
+
+   The proof validates every certified case again through the public core and
+   the Click CLI, and compares the current output with every golden: the
+   manifests' recorded Verdicts, Finding, Rule Outcome and failure summaries
+   and exit codes, canonical JSON in
+   `tests/corpus/json_v1/` and `tests/conformance/v1/expected-json/`, the
+   certified manifest and both certified fingerprints, the logical Findings
+   GeoPackage manifests (`tests/corpus/gpkg_v1.json` and
+   `tests/conformance/v1/expected-findings/`) and the CLI error documents in
+   `tests/conformance/v1/expected-errors/`. It passes only when nothing differs
+   except the three build identity fields and the recorded result hashes
+   computed from them. For each canonical golden, putting the new identity into
+   the golden bytes must reproduce the current output byte for byte. Every
+   Delivery Package and Validation Contract must still match its recorded
+   hash, and the rest of the compatibility manifest must match the reviewed
+   one. Any other difference fails and is reported with its file and JSON
+   path.
+2. Recertify with the explicit write flag:
+
+   ```sh
+   uv run --locked python tests/check_linux_certification.py --engine-build-drift --write
+   ```
+
+   It repeats the proof. If the proof passes, it rewrites only those fields
+   and the result hashes computed from them, keeping each file's formatting.
+   It stages every file before replacing any, and it refuses to write when a
+   golden changed after it was proven. If anything else differs, it exits 1
+   and changes no file.
+3. Attach `reports/engine-build-drift.json` to the pull request. It lists the
+   certified and observed identities and every rewritten field with its old
+   and new value. Review that only identity fields changed in the golden diff.
+   Then run the standard certification command and the commit quality gate.
+
+Both modes are local-only: no workflow runs them, and strict certified
+conformance stays on in CI for the recertified goldens.
+
 ## Regression evidence
 
 `tests/test_linux_certification.py` invokes the actual certification command
@@ -84,6 +138,12 @@ or normative fingerprint. Every change must exit 1 with an actionable diagnostic
 and retained observed evidence, leaving the reviewed source unchanged. A second
 probe runs the real golden tests against a changed certified native manifest:
 semantic mode passes, while required certification fails.
+`tests/test_engine_build_drift.py` runs the build-identity-only mode with a
+comment added to a copy of `geolint_core`. That build-identity drift must pass,
+and `--write` must change only identity values and their result hashes. Changed
+golden JSON, a changed logical Findings GeoPackage row, a changed certified
+manifest, recorded summary, exit code, error document or input hash must fail,
+report the field, and leave every file unchanged, including with `--write`.
 
 ## Verified PR and protection evidence
 
