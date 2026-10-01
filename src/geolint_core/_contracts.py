@@ -51,14 +51,7 @@ REQUIRED_ROOT_FIELDS = {
 RULE_FIELDS = {"rule_id", "type", "severity", "suggested_action", "config"}
 REQUIRED_RULE_FIELDS = {"rule_id", "type", "severity", "suggested_action", "config"}
 # Rule Types not yet behind the registry keep their branches below until they migrate.
-_UNREGISTERED_RULE_TYPES = {
-    "unique_values",
-    "geometry_not_empty",
-    "geometry_valid",
-    "coordinate_range",
-    "within_boundary",
-    "endpoint_near_feature",
-}
+_UNREGISTERED_RULE_TYPES = {"unique_values", "endpoint_near_feature"}
 RULE_TYPES = _UNREGISTERED_RULE_TYPES | set(REGISTRY)
 SEVERITIES = {"info", "warning", "error", "critical"}
 ALLOWED_NODE_TAGS = {
@@ -80,13 +73,6 @@ class _UniqueValuesRule:
 
 
 @dataclass(frozen=True)
-class _LayerRule:
-    header: _RuleHeader
-    rule_type: str
-    layer: str
-
-
-@dataclass(frozen=True)
 class _EndpointNearFeatureRule:
     header: _RuleHeader
     line_layer: str
@@ -94,7 +80,7 @@ class _EndpointNearFeatureRule:
     max_distance_m: float
 
 
-_RuleDeclaration = _DeclaredRule[Any] | _UniqueValuesRule | _LayerRule | _EndpointNearFeatureRule
+_RuleDeclaration = _DeclaredRule[Any] | _UniqueValuesRule | _EndpointNearFeatureRule
 
 
 @dataclass(frozen=True)
@@ -200,13 +186,7 @@ def _build_validation_contract(document: dict[object, object]) -> _ValidationCon
                 )
             )
         else:
-            rules.append(
-                _LayerRule(
-                    header=header,
-                    rule_type=rule_type,
-                    layer=cast(str, config["layer"]),
-                )
-            )
+            raise AssertionError("sealed Rule type is unknown")
     boundary = None
     if "boundary" in document:
         definition = cast(dict[str, object], document["boundary"])
@@ -484,9 +464,7 @@ def _validate_root_mapping(document: dict[object, object]) -> list[_Diagnostic]:
             or _ContractNeed.PROJECTED_METRIC_CRS in needs
         ):
             diagnostics.extend(_validate_endpoint_crs(expected_crs))
-        if "boundary" not in document and (
-            _rules_require_boundary(rules) or _ContractNeed.BOUNDARY in needs
-        ):
+        if "boundary" not in document and _ContractNeed.BOUNDARY in needs:
             diagnostics.append(
                 _Diagnostic(
                     "missing_boundary",
@@ -510,13 +488,6 @@ def _registered_needs(rules: list[object]) -> frozenset[_ContractNeed]:
         and isinstance(rule_type := rule.get("type"), str)
         and rule_type in REGISTRY
         for need in REGISTRY[rule_type].needs
-    )
-
-
-def _rules_require_boundary(rules: list[object]) -> bool:
-    return any(
-        isinstance(rule, dict) and rule.get("type") in {"coordinate_range", "within_boundary"}
-        for rule in rules
     )
 
 
@@ -627,13 +598,6 @@ def _validate_rules(
             )
         elif rule_type == "unique_values":
             diagnostics.extend(_validate_unique_values_config(config, path, text_values))
-        elif rule_type in {
-            "geometry_not_empty",
-            "geometry_valid",
-            "coordinate_range",
-            "within_boundary",
-        }:
-            diagnostics.extend(_validate_layer_rule_config(config, path, rule_type, text_values))
         elif rule_type == "endpoint_near_feature":
             diagnostics.extend(_validate_endpoint_near_feature_config(config, path, text_values))
     return diagnostics
@@ -667,25 +631,6 @@ def _validate_unique_values_config(
                 "unique_values null_policy must be reject or ignore.",
             )
         )
-    return diagnostics
-
-
-def _validate_layer_rule_config(
-    config: dict[object, object],
-    rule_path: str,
-    rule_type: str,
-    text_values: list[tuple[str, object]],
-) -> list[_Diagnostic]:
-    config_path = f"{rule_path}.config"
-    diagnostics = _validate_config_fields(
-        config,
-        config_path=config_path,
-        rule_type=rule_type,
-        required=frozenset({"layer"}),
-    )
-    diagnostics.extend(
-        _validate_name(config.get("layer"), f"{config_path}.layer", "layer", text_values)
-    )
     return diagnostics
 
 

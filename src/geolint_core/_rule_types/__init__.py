@@ -7,11 +7,15 @@ from types import MappingProxyType
 from typing import Any
 
 from geolint_core._rule_types import (
+    coordinate_range,
     crs_matches,
     crs_present,
     field_types,
+    geometry_not_empty,
+    geometry_valid,
     required_columns,
     required_layers,
+    within_boundary,
 )
 from geolint_core._rule_types._rule_type import _RuleType
 
@@ -25,6 +29,10 @@ REGISTRY: Mapping[str, _RuleType[Any]] = MappingProxyType(
             field_types.RULE_TYPE,
             crs_present.RULE_TYPE,
             crs_matches.RULE_TYPE,
+            geometry_not_empty.RULE_TYPE,
+            geometry_valid.RULE_TYPE,
+            coordinate_range.RULE_TYPE,
+            within_boundary.RULE_TYPE,
         )
     }
 )

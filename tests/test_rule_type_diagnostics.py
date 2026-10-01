@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
+from click.testing import CliRunner
 
 from conformance_surfaces import validate_through_core_and_cli
+from geolint_cli.main import click_cli
 from geolint_core import ContractValidationError, ExecutionControl, ResourceBudget
 
 _RULE = """\
@@ -20,14 +24,30 @@ _LINE_ID_REQUIRED = _RULE.format(
     rule_type="required_columns",
     config="{layer: lines, columns: [line_id]}",
 )
+_LINES_SPATIALLY_USABLE = (
+    _LINES_REQUIRED
+    + _RULE.format(rule_id="lines_crs", rule_type="crs_present", config="{layer: lines}")
+    + _RULE.format(rule_id="lines_crs_matches", rule_type="crs_matches", config="{layer: lines}")
+    + _RULE.format(
+        rule_id="lines_not_empty", rule_type="geometry_not_empty", config="{layer: lines}"
+    )
+    + _RULE.format(rule_id="lines_valid", rule_type="geometry_valid", config="{layer: lines}")
+)
+_MISSING_BOUNDARY = (
+    "missing_boundary",
+    "$.boundary",
+    "Boundary is required by coordinate_range and within_boundary Rules.",
+)
+_BOUNDARY = "boundary: {bbox: [0, 0, 10, 10]}\n"
 
 
-def _contract(rules: str) -> bytes:
+def _contract(rules: str, boundary: str = "") -> bytes:
     return (
         "schema_version: 1\n"
         "contract_id: phase01-reference\n"
         "contract_version: 1.0.0\n"
         "expected_crs: EPSG:2180\n"
+        f"{boundary}"
         f"rules:\n{rules}"
     ).encode()
 
@@ -313,26 +333,216 @@ def _contract(rules: str) -> bytes:
             ),
             id="crs_matches-requires-a-crs_present-provider",
         ),
+        pytest.param(
+            _RULE.format(rule_id="a", rule_type="geometry_not_empty", config="{unexpected: 1}"),
+            (
+                (
+                    "invalid_layer_name",
+                    "$.rules[0].config.layer",
+                    "Rule layer must be non-empty text.",
+                ),
+                (
+                    "missing_required_field",
+                    "$.rules[0].config.layer",
+                    "geometry_not_empty config is missing layer.",
+                ),
+                (
+                    "unknown_field",
+                    "$.rules[0].config.unexpected",
+                    "geometry_not_empty config contains an unknown field.",
+                ),
+            ),
+            id="geometry_not_empty-missing-layer-is-also-invalid",
+        ),
+        pytest.param(
+            _RULE.format(rule_id="a", rule_type="geometry_valid", config="{layer: '', extra: 1}"),
+            (
+                (
+                    "unknown_field",
+                    "$.rules[0].config.extra",
+                    "geometry_valid config contains an unknown field.",
+                ),
+                (
+                    "invalid_layer_name",
+                    "$.rules[0].config.layer",
+                    "Rule layer must be non-empty text.",
+                ),
+            ),
+            id="geometry_valid-empty-layer-and-unknown-field",
+        ),
+        pytest.param(
+            _LINES_REQUIRED
+            + _RULE.format(rule_id="b", rule_type="geometry_valid", config="{layer: lines}"),
+            (
+                (
+                    "missing_prerequisite_provider",
+                    "$.rules[1]",
+                    "No Rule provides the geometry_usable prerequisite for 'lines'.",
+                ),
+            ),
+            id="geometry_valid-requires-a-geometry_not_empty-provider",
+        ),
+        pytest.param(
+            _LINES_REQUIRED
+            + _RULE.format(rule_id="b", rule_type="geometry_not_empty", config="{layer: lines}")
+            + _RULE.format(rule_id="c", rule_type="geometry_not_empty", config="{layer: lines}"),
+            (
+                (
+                    "duplicate_prerequisite_provider",
+                    "$.rules[1]",
+                    "More than one Rule provides the geometry_usable prerequisite for 'lines'.",
+                ),
+                (
+                    "repeated_rule_selector",
+                    "$.rules[1]",
+                    "Only one Rule of this type may use the same exact selector.",
+                ),
+                (
+                    "duplicate_prerequisite_provider",
+                    "$.rules[2]",
+                    "More than one Rule provides the geometry_usable prerequisite for 'lines'.",
+                ),
+                (
+                    "repeated_rule_selector",
+                    "$.rules[2]",
+                    "Only one Rule of this type may use the same exact selector.",
+                ),
+            ),
+            id="geometry_not_empty-repeated-selector-and-duplicate-provider",
+        ),
+        pytest.param(
+            _RULE.format(rule_id="a", rule_type="coordinate_range", config="{}"),
+            (
+                _MISSING_BOUNDARY,
+                (
+                    "invalid_layer_name",
+                    "$.rules[0].config.layer",
+                    "Rule layer must be non-empty text.",
+                ),
+                (
+                    "missing_required_field",
+                    "$.rules[0].config.layer",
+                    "coordinate_range config is missing layer.",
+                ),
+            ),
+            id="coordinate_range-missing-layer-and-boundary",
+        ),
+        pytest.param(
+            _RULE.format(rule_id="a", rule_type="within_boundary", config="lines"),
+            (
+                _MISSING_BOUNDARY,
+                (
+                    "invalid_rule_config",
+                    "$.rules[0].config",
+                    "Rule config must be a mapping.",
+                ),
+            ),
+            id="within_boundary-needs-boundary-even-with-invalid-config",
+        ),
     ],
 )
 def test_rule_type_diagnostics_keep_their_exact_wording(
     rules: str,
     expected: tuple[tuple[str, str, str], ...],
 ) -> None:
+    assert _diagnostics(_contract(rules)) == expected
+
+
+@pytest.mark.parametrize(
+    ("rules", "expected"),
+    [
+        pytest.param(
+            _LINES_SPATIALLY_USABLE
+            + _RULE.format(rule_id="f", rule_type="within_boundary", config="{layer: lines}")
+            + _RULE.format(rule_id="g", rule_type="within_boundary", config="{layer: lines}"),
+            (
+                (
+                    "repeated_rule_selector",
+                    "$.rules[5]",
+                    "Only one Rule of this type may use the same exact selector.",
+                ),
+                (
+                    "repeated_rule_selector",
+                    "$.rules[6]",
+                    "Only one Rule of this type may use the same exact selector.",
+                ),
+            ),
+            id="within_boundary-repeated-selector",
+        ),
+        pytest.param(
+            _LINES_REQUIRED
+            + _RULE.format(rule_id="b", rule_type="coordinate_range", config="{layer: lines}"),
+            (
+                (
+                    "missing_prerequisite_provider",
+                    "$.rules[1]",
+                    "No Rule provides the crs_matches prerequisite for 'lines'.",
+                ),
+                (
+                    "missing_prerequisite_provider",
+                    "$.rules[1]",
+                    "No Rule provides the geometry_usable prerequisite for 'lines'.",
+                ),
+                (
+                    "missing_prerequisite_provider",
+                    "$.rules[1]",
+                    "No Rule provides the geometry_valid prerequisite for 'lines'.",
+                ),
+            ),
+            id="coordinate_range-requires-spatial-providers",
+        ),
+    ],
+)
+def test_boundary_rule_type_plan_diagnostics_keep_their_exact_wording(
+    rules: str,
+    expected: tuple[tuple[str, str, str], ...],
+) -> None:
+    assert _diagnostics(_contract(rules, _BOUNDARY)) == expected
+
+
+def _diagnostics(contract: bytes) -> tuple[tuple[object, object, object], ...]:
     with pytest.raises(ContractValidationError) as error:
         validate_through_core_and_cli(
             b"not a supported package yet",
-            _contract(rules),
+            contract,
             resource_budget=ResourceBudget.phase01_local_v1(),
             execution_control=ExecutionControl(max_elapsed_seconds=5.0),
         )
 
     diagnostics = error.value.details["diagnostics"]
     assert isinstance(diagnostics, tuple)
-    assert (
-        tuple(
-            (diagnostic["code"], diagnostic["path"], diagnostic["message"])
-            for diagnostic in diagnostics
+    return tuple(
+        (diagnostic["code"], diagnostic["path"], diagnostic["message"])
+        for diagnostic in diagnostics
+    )
+
+
+def test_missing_boundary_contract_failure_is_byte_identical_to_its_golden(
+    tmp_path: Path,
+) -> None:
+    contract = tmp_path / "contract.yml"
+    contract.write_bytes(
+        _contract(
+            _RULE.format(
+                rule_id="lines_in_range", rule_type="coordinate_range", config="{layer: lines}"
+            ),
         )
-        == expected
+    )
+
+    cli = CliRunner().invoke(
+        click_cli,
+        ["validate", "-", "--contract", str(contract), "--error-format", "json"],
+        input=b"not a supported package yet",
+    )
+
+    assert cli.exit_code == 3
+    assert cli.stdout_bytes == b""
+    assert cli.stderr_bytes == (
+        b'{"cli_error_schema_version":1,"exit_code":3,'
+        b'"kind":"contract_validation_failure","code":"contract_validation_failed",'
+        b'"message":"Validation Contract is structurally or semantically invalid.",'
+        b'"suggested_action":"Correct the Validation Contract.",'
+        b'"details":{"schema_version":1,"diagnostics":[{"code":"missing_boundary",'
+        b'"path":"$.boundary",'
+        b'"message":"Boundary is required by coordinate_range and within_boundary Rules."}]}}\n'
     )

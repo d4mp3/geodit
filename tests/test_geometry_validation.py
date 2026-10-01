@@ -5,10 +5,13 @@ import sqlite3
 import struct
 from io import BytesIO
 from pathlib import Path
+from types import SimpleNamespace
+from typing import cast
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import numpy as np
 import pyogrio.raw
+import pytest
 from click.testing import CliRunner
 from shapely import from_wkt, to_wkb
 from shapely.geometry import LineString, Point, Polygon
@@ -22,6 +25,14 @@ from geolint_core import (
     Verdict,
     validate_delivery_package,
 )
+from geolint_core._ingestion import (
+    _CrsStatus,
+    _GeometryColumnSnapshot,
+    _GeometryState,
+    _LayerSnapshot,
+)
+from geolint_core._rule_types import REGISTRY
+from geolint_core._rule_types._run import _RuleRun
 
 
 def _contract_bytes() -> bytes:
@@ -245,3 +256,24 @@ def test_cli_reports_geometry_findings_without_unsafe_locations(tmp_path: Path) 
         ("geometry_not_empty", {"index": 1}),
     ]
     assert all(finding["diagnostic_geometry"] is None for finding in document["findings"])
+
+
+def test_geometry_rules_refuse_geometry_states_that_do_not_cover_every_feature() -> None:
+    state = _GeometryState("Point", 2180, False, False, True, False, False)
+    layer = _LayerSnapshot(
+        name="features",
+        fields=(),
+        feature_count=2,
+        geometry=_GeometryColumnSnapshot(
+            crs="EPSG:2180",
+            crs_status=_CrsStatus.USABLE,
+            declared_type="Point",
+            values=np.asarray([b""], dtype=object),
+            states=(state,),
+        ),
+    )
+    rule_type = REGISTRY["geometry_not_empty"]
+    run = cast(_RuleRun, SimpleNamespace(layers={"features": layer}))
+
+    with pytest.raises(AssertionError, match="geometry states must cover every feature"):
+        rule_type.evaluate(run, rule_type.configuration(layer="features"))

@@ -5,7 +5,6 @@ from dataclasses import dataclass
 
 from geolint_core._contracts import (
     _EndpointNearFeatureRule,
-    _LayerRule,
     _RuleDeclaration,
     _UniqueValuesRule,
     _ValidationContract,
@@ -14,7 +13,6 @@ from geolint_core._diagnostics import _Diagnostic, _raise_contract_error
 from geolint_core._facts import (
     _coordinate_range_fact,
     _Fact,
-    _FactKind,
     _field_fact,
     _layer_fact,
     _spatial_requirements,
@@ -142,8 +140,6 @@ def _semantic_selector(declaration: _RuleDeclaration) -> tuple[str, ...] | None:
         return (rule_type.name, *rule_type.repeated_selector(declaration.configuration))
     if isinstance(declaration, _UniqueValuesRule):
         return ("unique_values", declaration.layer, declaration.field)
-    if isinstance(declaration, _LayerRule):
-        return (declaration.rule_type, declaration.layer)
     if isinstance(declaration, _EndpointNearFeatureRule):
         return (
             "endpoint_near_feature",
@@ -171,8 +167,6 @@ def _plan_rule(index: int, declaration: _RuleDeclaration) -> _PlannedRule:
             _field_fact(declaration.layer, declaration.field),
         )
         produces: tuple[_Fact, ...] = ()
-    elif isinstance(declaration, _LayerRule):
-        requires, optional_requires, produces = _plan_layer_rule(declaration)
     elif isinstance(declaration, _EndpointNearFeatureRule):
         requires = tuple(
             fact
@@ -187,29 +181,6 @@ def _plan_rule(index: int, declaration: _RuleDeclaration) -> _PlannedRule:
     else:
         raise AssertionError("sealed Rule declaration type is unknown")
     return _PlannedRule(index, declaration, requires, optional_requires, produces)
-
-
-def _plan_layer_rule(
-    declaration: _LayerRule,
-) -> tuple[tuple[_Fact, ...], tuple[_Fact, ...], tuple[_Fact, ...]]:
-    layer = declaration.layer
-    if declaration.rule_type == "geometry_not_empty":
-        return ((_layer_fact(layer),), (), (_Fact(_FactKind.GEOMETRY_USABLE, (layer,)),))
-    if declaration.rule_type == "geometry_valid":
-        return (
-            (_layer_fact(layer), _Fact(_FactKind.GEOMETRY_USABLE, (layer,))),
-            (),
-            (_Fact(_FactKind.GEOMETRY_VALID, (layer,)),),
-        )
-    if declaration.rule_type == "coordinate_range":
-        return (_spatial_requirements(layer), (), (_coordinate_range_fact(layer),))
-    if declaration.rule_type == "within_boundary":
-        return (
-            _spatial_requirements(layer),
-            (_coordinate_range_fact(layer),),
-            (),
-        )
-    raise AssertionError("sealed layer Rule type is unknown")
 
 
 def _resolve_optional_requirements(

@@ -9,16 +9,14 @@ from typing import SupportsFloat, SupportsInt, cast
 import numpy as np
 from pyproj import CRS, Transformer
 from pyproj.exceptions import CRSError, ProjError
-from shapely import STRtree, from_wkb, get_coordinates, line_merge
+from shapely import STRtree, from_wkb, line_merge
 from shapely.errors import ShapelyError
 from shapely.geometry import LineString, MultiLineString, Point
 from shapely.geometry.base import BaseGeometry
 
 from geolint_core import ResourceBudget, RuleOutcomeStatus, TechnicalFailure
 from geolint_core._contracts import (
-    _Boundary,
     _EndpointNearFeatureRule,
-    _LayerRule,
     _UniqueValuesRule,
     _ValidationContract,
 )
@@ -208,34 +206,6 @@ def _evaluate_rule(
             expected_crs=contract.expected_crs,
             guard=context.guard,
         )
-    elif isinstance(rule, _LayerRule) and rule.rule_type == "geometry_not_empty":
-        _evaluate_geometry_not_empty(context, rule_findings, rule, available_layers[rule.layer])
-    elif isinstance(rule, _LayerRule) and rule.rule_type == "geometry_valid":
-        _evaluate_geometry_valid(
-            context, rule_findings, planned_rule, rule, available_layers[rule.layer]
-        )
-    elif isinstance(rule, _LayerRule) and rule.rule_type == "coordinate_range":
-        if contract.boundary is None:
-            raise AssertionError("coordinate_range requires a Boundary")
-        _evaluate_coordinate_range(
-            context,
-            rule_findings,
-            planned_rule,
-            rule,
-            available_layers[rule.layer],
-            contract.boundary,
-        )
-    elif isinstance(rule, _LayerRule) and rule.rule_type == "within_boundary":
-        if contract.boundary is None:
-            raise AssertionError("within_boundary requires a Boundary")
-        _evaluate_within_boundary(
-            context,
-            rule_findings,
-            planned_rule,
-            rule,
-            available_layers[rule.layer],
-            contract.boundary,
-        )
     elif isinstance(rule, _EndpointNearFeatureRule):
         _evaluate_endpoint_near_feature(
             context,
@@ -251,171 +221,6 @@ def _evaluate_rule(
         raise TechnicalFailure(
             "validation_engine_unimplemented",
             f"Rule type '{_rule_type(planned_rule)}' is not implemented yet.",
-        )
-
-
-def _evaluate_geometry_not_empty(
-    context: _ExecutionContext,
-    findings: _RuleFindings,
-    rule: _LayerRule,
-    layer_snapshot: _LayerSnapshot,
-) -> None:
-    fact = _Fact(_FactKind.GEOMETRY_USABLE, (rule.layer,))
-    geometry = layer_snapshot.geometry
-    if geometry is None:
-        finding = findings.emit(
-            _LayerTarget(rule.layer),
-            f"Layer '{rule.layer}' has no geometry column.",
-            {"layer": rule.layer, "reason": "missing_geometry_column"},
-        )
-        context.record(fact, _FactAvailability(root_references=(finding,)))
-        return
-
-    excluded: list[int] = []
-    for feature_index, state in enumerate(geometry.states):
-        if context.guard is not None:
-            context.guard.check()
-        if state.is_null:
-            reason = "null"
-        elif state.is_empty:
-            reason = "empty"
-        else:
-            continue
-        excluded.append(feature_index)
-        findings.emit(
-            _FeatureTarget(rule.layer, feature_index),
-            f"Feature {feature_index} in layer '{rule.layer}' has {reason} geometry.",
-            {"layer": rule.layer, "reason": reason},
-        )
-    context.record(fact, _FactAvailability(excluded_feature_indexes=tuple(excluded)))
-
-
-def _evaluate_geometry_valid(
-    context: _ExecutionContext,
-    findings: _RuleFindings,
-    planned_rule: _PlannedRule,
-    rule: _LayerRule,
-    layer_snapshot: _LayerSnapshot,
-) -> None:
-    geometry = layer_snapshot.geometry
-    if geometry is None:
-        raise AssertionError("geometry_valid requires the geometry-usable fact")
-    excluded: list[int] = []
-    for feature_index in context.eligible_feature_indexes(
-        planned_rule.requires,
-        layer=rule.layer,
-        feature_count=layer_snapshot.feature_count,
-    ):
-        if context.guard is not None:
-            context.guard.check()
-        state = geometry.states[feature_index]
-        if state.is_valid is not False:
-            continue
-        excluded.append(feature_index)
-        findings.emit(
-            _FeatureTarget(rule.layer, feature_index),
-            f"Feature {feature_index} in layer '{rule.layer}' has invalid geometry.",
-            {
-                "layer": rule.layer,
-                "reason": "invalid",
-                "geometry_type": state.geometry_type,
-                "has_z": state.has_z,
-                "has_m": state.has_m,
-            },
-        )
-    context.record(
-        _Fact(_FactKind.GEOMETRY_VALID, (rule.layer,)),
-        _FactAvailability(excluded_feature_indexes=tuple(excluded)),
-    )
-
-
-def _evaluate_coordinate_range(
-    context: _ExecutionContext,
-    findings: _RuleFindings,
-    planned_rule: _PlannedRule,
-    rule: _LayerRule,
-    layer_snapshot: _LayerSnapshot,
-    boundary: _Boundary,
-) -> None:
-    geometry_column = layer_snapshot.geometry
-    if geometry_column is None:
-        raise AssertionError("coordinate_range requires usable geometry")
-    min_x, min_y, max_x, max_y = boundary.bbox
-    excluded: list[int] = []
-    for feature_index in context.eligible_feature_indexes(
-        planned_rule.requires, layer=rule.layer, feature_count=layer_snapshot.feature_count
-    ):
-        if context.guard is not None:
-            context.guard.check()
-        geometry = cast(BaseGeometry, from_wkb(geometry_column.values[feature_index]))
-        out_of_range = next(
-            (
-                (float(x), float(y))
-                for x, y in get_coordinates(geometry)
-                if not (min_x <= x <= max_x and min_y <= y <= max_y)
-            ),
-            None,
-        )
-        if out_of_range is None:
-            continue
-        excluded.append(feature_index)
-        findings.emit(
-            _FeatureTarget(rule.layer, feature_index),
-            (
-                f"Feature {feature_index} in layer '{rule.layer}' has coordinates "
-                "outside the Boundary BBOX."
-            ),
-            {"layer": rule.layer, "reason": "out_of_range"},
-            out_of_range if all(isfinite(value) for value in out_of_range) else None,
-        )
-    context.record(
-        _Fact(_FactKind.COORDINATE_IN_RANGE, (rule.layer,)),
-        _FactAvailability(excluded_feature_indexes=tuple(excluded)),
-    )
-
-
-def _evaluate_within_boundary(
-    context: _ExecutionContext,
-    findings: _RuleFindings,
-    planned_rule: _PlannedRule,
-    rule: _LayerRule,
-    layer_snapshot: _LayerSnapshot,
-    boundary: _Boundary,
-) -> None:
-    geometry_column = layer_snapshot.geometry
-    if geometry_column is None:
-        raise AssertionError("within_boundary requires usable geometry")
-    for feature_index in context.eligible_feature_indexes(
-        planned_rule.requires + planned_rule.optional_requires,
-        layer=rule.layer,
-        feature_count=layer_snapshot.feature_count,
-    ):
-        if context.guard is not None:
-            context.guard.check()
-        geometry = cast(BaseGeometry, from_wkb(geometry_column.values[feature_index]))
-        try:
-            covered = boundary.geometry.covers(geometry)
-        except ShapelyError as error:
-            raise TechnicalFailure(
-                "validation_engine_failed",
-                "The validation engine could not evaluate Boundary containment.",
-            ) from error
-        if covered:
-            continue
-        diagnostic_point: tuple[float, float] | None = None
-        try:
-            outside = geometry.difference(boundary.geometry)
-            if not outside.is_empty:
-                point = outside.representative_point()
-                if isfinite(point.x) and isfinite(point.y):
-                    diagnostic_point = (point.x, point.y)
-        except ShapelyError:
-            pass
-        findings.emit(
-            _FeatureTarget(rule.layer, feature_index),
-            f"Feature {feature_index} in layer '{rule.layer}' extends outside the Boundary.",
-            {"layer": rule.layer, "reason": "outside_boundary"},
-            diagnostic_point,
         )
 
 
@@ -825,8 +630,6 @@ def _rule_type(rule: _PlannedRule) -> str:
         return declaration.rule_type.name
     if isinstance(declaration, _UniqueValuesRule):
         return "unique_values"
-    if isinstance(declaration, _LayerRule):
-        return declaration.rule_type
     if isinstance(declaration, _EndpointNearFeatureRule):
         return "endpoint_near_feature"
     raise AssertionError("sealed Rule declaration type is unknown")
