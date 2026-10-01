@@ -1,11 +1,10 @@
 # Geospatial Data Quality Engine — Project Source
 
-> **Historical source material, not maintained.** Where it conflicts with `CONTEXT.md`, `docs/adr/` or `standards.md`, those win.
-
-> Status: dokument kierunkowy / living architecture document
-> Główny język: Python
-> Docelowa forma: CLI + biblioteka + API + aplikacja webowa
-> Rust: opcjonalny backend wydajnościowy w późniejszej fazie, nie fundament pierwszej wersji
+> Status: living document kierunkowy, utrzymywany według zasad z §82
+> Pierwszeństwo: przy sprzeczności wygrywają `CONTEXT.md` (słownictwo), `docs/adr/` (decyzje), `standards.md` (zasady inżynierskie), `README.md` (publiczny kontrakt CLI i JSON) oraz `docs/roadmap.md` (kolejność prac)
+> Główny język: Python ([ADR 0004](adr/0004-python-first-native-code-on-evidence.md))
+> Forma w tym repozytorium: silnik (`geolint_core`) + CLI (`geolint_cli`) + biblioteka Python; produkt webowy do odbioru dostaw powstaje osobno ([ADR 0003](adr/0003-delivery-acceptance-is-a-separate-web-product.md))
+> Rust: opcjonalny kod natywny dopiero na podstawie profilu, nie fundament pierwszej wersji
 
 ---
 
@@ -17,10 +16,12 @@ Ma służyć jednocześnie jako:
 
 - źródło kierunku architektonicznego,
 - dokument kontekstowy dla modeli LLM i agentów programistycznych,
-- roadmapa rozwoju produktu,
+- opis docelowych możliwości produktu (kolejność prac: `docs/roadmap.md`),
 - zbiór zasad projektowych,
-- miejsce zapisywania najważniejszych decyzji,
+- streszczenie najważniejszych decyzji (same decyzje: `docs/adr/`, słownictwo: `CONTEXT.md`),
 - ochrona przed przypadkowym rozrostem architektury i przedwczesną optymalizacją.
+
+Terminy pisane wielką literą (Dataset, Layer, Dataset Artifact, Live Dataset, Validation Contract, Rule, Rule Outcome, Finding, Verdict, Validation Run, Run Record, Validation Result, Result Provenance, Technical Failure, Contract Validation Failure) mają znaczenie zdefiniowane w `CONTEXT.md`.
 
 Projekt nie powinien być traktowany wyłącznie jako:
 
@@ -28,7 +29,9 @@ Projekt nie powinien być traktowany wyłącznie jako:
 
 Docelowo ma być rozwijany jako:
 
-> **Geospatial Data Quality Engine** — rozszerzalny silnik do deklaratywnej walidacji danych przestrzennych pochodzących z plików, baz danych, storage i źródeł sieciowych.
+> **Geospatial Data Quality Engine** — rozszerzalny silnik do deklaratywnej walidacji Datasetów przestrzennych pochodzących z plików, baz danych, storage i źródeł sieciowych.
+
+Odbiór dostaw (Delivery, Contract Publication, Formal Validation) nie jest częścią silnika. To osobny produkt webowy, który korzysta z `geolint_core` jako wersjonowanej biblioteki ([ADR 0003](adr/0003-delivery-acceptance-is-a-separate-web-product.md)).
 
 ---
 
@@ -59,12 +62,19 @@ geolint validate \
   --contract buildings.yaml
 ```
 
+Dziś działa pierwszy wariant dla GeoPackage i ZIP z Shapefile'ami (składnia i flagi: `README.md`). Pozostałe przykłady są kierunkowe. Plik GeoPackage czy GeoParquet to Dataset Artifact z tożsamością treści. Tabela PostGIS to Live Dataset bez tożsamości treści, więc jego Validation Result nie jest odtwarzalny ani porównywalny po treści.
+
 W przyszłości ten sam silnik powinien obsługiwać:
 
 ```text
 CLI
 CI/CD
 Python API
+```
+
+a pośrednio, przez osobny produkt webowy:
+
+```text
 REST API
 Web UI
 scheduled validation jobs
@@ -76,8 +86,11 @@ Najważniejszą właściwością produktu ma być to, że:
 
 ```text
 reguła walidacji opisuje CO należy sprawdzić,
-a backend wykonawczy decyduje JAK najefektywniej to sprawdzić.
+a backend wykonawczy decyduje JAK najefektywniej to sprawdzić,
+przy czym wybór backendu nie zmienia Validation Result.
 ```
+
+Zobacz [ADR 0002](adr/0002-backend-invariant-validation-result.md) i [ADR 0005](adr/0005-contract-carries-no-execution-hints.md).
 
 ---
 
@@ -120,6 +133,8 @@ PostgreSQL/PostGIS
 w przyszłości Rust
 ```
 
+Decyzja: [ADR 0004](adr/0004-python-first-native-code-on-evidence.md).
+
 ---
 
 # 4. Najważniejsza decyzja architektoniczna
@@ -157,7 +172,7 @@ mają inne właściwości dotyczące:
 - pamięci,
 - równoległości.
 
-Centralną abstrakcją powinna być warstwa źródła danych i logicznego zbioru danych.
+Centralną abstrakcją powinna być warstwa źródła danych i logicznego Datasetu, czyli zbioru Layerów walidowanego jako całość względem jednego Validation Contract.
 
 ---
 
@@ -197,19 +212,23 @@ Centralną abstrakcją powinna być warstwa źródła danych i logicznego zbioru
               └──────────┬─────────┘                 │
                          └──────────────┬─────────────┘
                                         ▼
-                              ┌──────────────────┐
-                              │   Diagnostics    │
-                              │ canonical model  │
-                              └────────┬─────────┘
-                                       │
-                   ┌───────────────────┼────────────────────┐
-                   ▼                   ▼                    ▼
-                 CLI               JSON/HTML              API
-                                                            │
-                                                            ▼
-                                                       Web UI
-                                                       MapLibre
+              ┌───────────────────────────┐   ┌───────────────────────────┐
+              │     Validation Result     │   │        Run Record         │
+              │ Verdict, Rule Outcomes,   │   │ czas, host, backend per   │
+              │ Findings, Result          │   │ Rule, metryki, budżety    │
+              │ Provenance (deterministic)│   │ (non-deterministic)       │
+              └─────────────┬─────────────┘   └───────────────────────────┘
+                            │
+                   ┌────────┼─────────────────────┐
+                   ▼        ▼                     ▼
+                 CLI    JSON / Findings GPKG    Python API
+                        / HTML                    │
+                                                  ▼
+                                   osobny produkt webowy (ADR 0003)
+                                   REST API, Web UI, MapLibre
 ```
+
+Validation Result nie zależy od tego, który backend wykonał Rule. Wybór backendu, czasy i zużycie zasobów trafiają wyłącznie do Run Record ([ADR 0002](adr/0002-backend-invariant-validation-result.md)).
 
 ---
 
@@ -217,9 +236,25 @@ Centralną abstrakcją powinna być warstwa źródła danych i logicznego zbioru
 
 ## 6.1. Cel
 
-`DataSource` odpowiada za dostęp do danych.
+`DataSource` to adapter odczytujący jeden Dataset i jego Layery. Sam Dataset nie jest „źródłem danych”: to logiczny zbiór, a adapter jest sposobem dostępu do niego.
 
 Nie powinien odpowiadać za semantykę reguł walidacyjnych.
+
+Adapter decyduje też o klasyfikacji Datasetu:
+
+```text
+Dataset Artifact
+→ odczyt jako jedna niezmienna sekwencja bajtów (GeoPackage, ZIP z Shapefile'ami, GeoParquet)
+→ tożsamość treści = checksum tych bajtów
+→ silnik waliduje dokładnie te bajty, które zahashował
+
+Live Dataset
+→ odczyt z systemu, który może się zmienić w trakcie lub po walidacji (np. tabela PostGIS)
+→ brak tożsamości treści
+→ Result Provenance opisuje źródło i oznacza wynik jako nieodtwarzalny
+```
+
+Klasyfikacja zależy od sposobu odczytu, a nie od formatu.
 
 Minimalny koncept:
 
@@ -249,7 +284,7 @@ Interfejs może ewoluować. Nie należy implementować go dosłownie bez analizy
 Pierwsze źródła:
 
 ```text
-GeoPackageSource
+GeoPackageSource   (dziś: odczyt GeoPackage i ZIP z Shapefile'ami w geolint_core)
 GeoParquetSource
 ```
 
@@ -367,38 +402,44 @@ Powinien być:
 - możliwy do wygenerowania programowo,
 - możliwy do walidacji przez JSON Schema lub podobny mechanizm.
 
-Przykład koncepcyjny:
+Kształt kontraktu w wersji `schema_version: 1` (pełne przykłady: `tests/conformance/v1/contracts/`):
 
 ```yaml
-version: 1
-
-dataset:
-  geometry_type: Polygon
-  crs: EPSG:2180
+schema_version: 1
+contract_id: buildings
+contract_version: 1.0.0
+expected_crs: EPSG:2180
+boundary: {bbox: [0, 0, 9, 10]}
 
 rules:
-  - id: building-id-required
-    field: building_id
-    check: not_null
+  - rule_id: building_id_required
+    type: required_columns
     severity: error
+    suggested_action: Add the building_id field.
+    config: {layer: buildings, columns: [building_id]}
 
-  - id: valid-status
-    field: status
-    check: enum
-    values:
-      - planned
-      - constructed
-      - demolished
+  - rule_id: building_ids_unique
+    type: unique_values
+    severity: error
+    suggested_action: Give each building a unique ID.
+    config: {layer: buildings, field: building_id, null_policy: reject}
 
-  - id: geometry-valid
-    geometry:
-      check: valid
+  - rule_id: buildings_geometry_valid
+    type: geometry_valid
+    severity: error
+    suggested_action: Repair invalid building geometry.
+    config: {layer: buildings}
 
-  - id: inside-boundary
-    geometry:
-      check: within
-      dataset: municipality_boundary
+  - rule_id: buildings_within_boundary
+    type: within_boundary
+    severity: error
+    suggested_action: Move buildings inside the Boundary.
+    config: {layer: buildings}
 ```
+
+Boundary dotyczy całego Datasetu. Poszczególne Rules decydują, które obiekty muszą w nim leżeć.
+
+Reguły odwołujące się do zewnętrznych Datasetów (np. „wewnątrz granicy gminy z innego pliku”) są odłożone. Preferowany kierunek: Reference Dataset jako Dataset Artifact przypięty w kontrakcie przez checksum (`docs/roadmap.md`).
 
 Kontrakt opisuje:
 
@@ -406,15 +447,7 @@ Kontrakt opisuje:
 WHAT
 ```
 
-Nie powinien zawierać informacji typu:
-
-```text
-wykonaj to przez DuckDB
-wykonaj to przez Shapely
-wykonaj to przez PostGIS
-```
-
-To jest odpowiedzialność plannera.
+Nie zawiera żadnych wskazówek wykonawczych: backendu, silnika, dialektu SQL, rozmiaru batcha ani strategii pushdown ([ADR 0005](adr/0005-contract-carries-no-execution-hints.md)). Wybór sposobu wykonania należy do silnika. Strojenie wykonania trafia do Execution Profile lub konfiguracji silnika i jest zapisywane w Run Record. Bajty kontraktu są częścią Result Provenance, więc jeden kontrakt musi pozostać ważny dla GeoPackage, GeoParquet, PostGIS i źródeł zdalnych.
 
 ---
 
@@ -462,6 +495,8 @@ RULES = {
 ```
 
 Docelowo system powinien pozwalać na rozszerzanie zestawu reguł bez modyfikowania centralnej funkcji walidującej.
+
+Stan obecny: parser kontraktu w `geolint_core/_contracts.py` rozdziela typy Rule łańcuchem `if/elif` po `type`. Zastąpienie go Rule Registry to część milestone'u „Format-independent core”.
 
 ---
 
@@ -511,9 +546,13 @@ class ExecutionBackend(Protocol):
         rule: Rule,
         source: DataSource,
         context: ValidationContext,
-    ) -> ValidationResult:
+    ) -> RuleEvaluation:  # Rule Outcome + Findings jednej Rule
         ...
 ```
+
+Backend zwraca wynik jednej Rule. Validation Result składa silnik dla całego Validation Run.
+
+Warunek wejścia nowego backendu: musi odtworzyć referencyjne wyniki bajt w bajt. Rozbieżność między bibliotekami geometrii to defekt do naprawy albo ograniczenie widoczne w kontrakcie, a nie inny wynik ([ADR 0002](adr/0002-backend-invariant-validation-result.md)).
 
 ---
 
@@ -561,6 +600,8 @@ Planner:
 ```text
 → GDAL/Pyogrio + Shapely/GEOS
 ```
+
+Decyzje plannera (który backend wykonał którą Rule) trafiają do Run Record, nie do Validation Result.
 
 W pierwszych wersjach planner może być prostą deterministyczną tabelą decyzji.
 
@@ -627,25 +668,28 @@ WHERE building_id IS NULL;
 
 ---
 
-# 13. Diagnostyka jako stabilny model domenowy
+# 13. Findings jako stabilny model domenowy
 
-Każda reguła powinna zwracać wynik w tym samym modelu diagnostycznym.
+Każda Rule zwraca obserwacje w tym samym modelu: Finding. Finding to jedna atomowa obserwacja o dokładnie jednym obiekcie, Layerze, polu albo całym Datasecie. Agregaty należą do podsumowania Validation Result.
 
-Przykład:
+Obecny model (`geolint_core.Finding`):
 
 ```python
-Diagnostic(
-    rule_id="geometry-valid",
+Finding(
+    finding_id=...,
+    rule_id="buildings_geometry_valid",
     severity=Severity.ERROR,
-    code="invalid_geometry",
     message="Geometry contains a self-intersection.",
-    feature_id="12345",
-    location=...,
-    metadata={...},
+    suggested_action="Repair invalid building geometry.",
+    target={...},               # obiekt, Layer, pole albo Dataset
+    details={...},
+    diagnostic_geometry=...,    # dziś Point albo null
 )
 ```
 
-Model diagnostyczny powinien być niezależny od:
+Validation Result zawiera Verdict, po jednym Rule Outcome dla każdej zadeklarowanej Rule (completed albo not evaluated) oraz Findings ukończonych Rules.
+
+Model Validation Result powinien być niezależny od:
 
 ```text
 CLI
@@ -660,56 +704,55 @@ Dzięki temu:
 ```text
 Validation Engine
         ↓
-canonical diagnostics
+Validation Result (kanoniczny JSON, result_schema_version 1)
         ↓
-CLI / JSON / HTML / Web / CI
+CLI / JSON / Findings GeoPackage / HTML / Web / CI
 ```
+
+Kanoniczny JSON jest deterministyczny bajt w bajt (RFC 8785, ustalona kolejność kluczy). Opis formatu: `README.md`, przykłady: `tests/corpus/json_v1/`.
 
 ---
 
 # 14. Severity
 
-Przykładowe poziomy:
+Poziomy severity Findingu:
 
 ```text
-info
-warning
-error
-fatal
+info       non-blocking
+warning    non-blocking
+error      blocking
+critical   blocking
 ```
 
-Nie należy mieszać:
+Verdict to binarny wniosek o zgodności zawarty w Validation Result:
 
 ```text
-severity
+PASS → brak blocking Findings
+FAIL → co najmniej jeden blocking Finding
 ```
 
-z:
+Verdict nie opisuje stanu wykonania. Niemożność ukończenia walidacji to Technical Failure, które nie daje ani Validation Result, ani Verdictu.
+
+Nie należy mieszać trzech osobnych pojęć:
 
 ```text
-czy proces CLI kończy się exit code != 0
+severity Findingu
+Verdict
+exit code procesu CLI
 ```
 
-To powinny być dwa osobne koncepty.
-
-Przykład:
-
-```yaml
-policy:
-  fail_on:
-    - error
-    - fatal
-```
+Exit code wynika z Verdictu albo z klasy niepowodzenia (§63). Konfigurowalna polityka typu `fail_on` nie została przyjęta.
 
 ---
 
 # 15. Raportowanie
 
-Minimalne formaty wynikowe:
+Dostępne dziś (Phase 01):
 
 ```text
-terminal
-JSON
+terminal (status na stderr)
+kanoniczny JSON Validation Result
+Findings GeoPackage (--findings)
 ```
 
 Następnie:
@@ -729,34 +772,44 @@ history
 comparison between validation runs
 ```
 
-Raport powinien zawierać co najmniej:
+Informacje o przebiegu dzielą się na dwa artefakty ([ADR 0002](adr/0002-backend-invariant-validation-result.md)).
+
+Validation Result, deterministyczny:
 
 ```text
-dataset
-source
-validation contract version
-timestamp
-duration
-rules executed
-rules skipped
-errors
-warnings
-feature count
-backend used
-execution metrics
+Result Provenance (bajty Dataset Artifact, bajty i tożsamość kontraktu, build silnika)
+Verdict
+Rule Outcome dla każdej Rule (completed / not evaluated)
+Findings
+summary (Findings według severity, liczba Rules declared / completed / not evaluated)
 ```
+
+Run Record, niedeterministyczny i bez wpływu na Verdict:
+
+```text
+timestamp
+host
+duration
+backend, który wykonał każdą Rule
+execution metrics
+resource budgets
+```
+
+Raport dla człowieka (np. HTML) może pokazywać oba, ale nie może wnosić danych z Run Record do Validation Result.
 
 ---
 
 # 16. CLI
 
-CLI pozostaje pierwszym i podstawowym interfejsem produktu.
+CLI pozostaje pierwszym i podstawowym interfejsem produktu. Parser: Click ([ADR 0001](adr/0001-click-cli-adapter.md)).
 
-Przykładowy kierunek:
+Dziś (pełna składnia i flagi w `README.md`):
 
 ```bash
-geolint validate data.gpkg
+geolint validate data.gpkg --contract contract.yml   # alias: geolint v ... -c ...
 ```
+
+Kierunek (`geolint contract validate`, `inspect` i `rules list` należą do milestone'u „Format-independent core”):
 
 ```bash
 geolint validate data.parquet --contract contract.yaml
@@ -819,13 +872,15 @@ a nie:
 ```text
 Validation Engine
       ↓
-Typer/Click
+Click
 ```
 
-Przykładowe użycie biblioteki:
+Dzisiejsze publiczne API biblioteki to `geolint_core.validate_delivery_package(...)`, `serialize_validation_result_json(result)` i `write_findings_geopackage(result, destination)`. Nazwa `delivery_package` zostaje do result schema version 2, w której zmieni się na Dataset Artifact (`docs/roadmap.md`).
+
+Kierunek po uogólnieniu na dowolny Dataset:
 
 ```python
-from geolint import validate
+from geolint_core import validate
 
 result = validate(
     source="buildings.parquet",
@@ -833,38 +888,42 @@ result = validate(
 )
 ```
 
-CLI powinno być cienką warstwą nad tym API.
+CLI powinno być cienką warstwą nad tym API. Produkt webowy korzysta z tego samego publicznego API. Wszystko, czego potrzebuje z Validation Run (np. tożsamość treści, provenance), musi być wystawione przez publiczne API silnika, a nie wyciągane z jego wnętrza ([ADR 0003](adr/0003-delivery-acceptance-is-a-separate-web-product.md)).
 
 ---
 
 # 18. Web API
 
-Web API powinno powstać dopiero po ustabilizowaniu:
+Web API należy do osobnego produktu webowego w osobnym repozytorium ([ADR 0003](adr/0003-delivery-acceptance-is-a-separate-web-product.md)). Ten produkt zależy od `geolint_core` jako wersjonowanej biblioteki. Prace nad nim zaczynają się dopiero, gdy silnik i CLI dojrzeją.
+
+Warunek wstępny: ustabilizowane
 
 ```text
 DataSource
 Validation Contract
 Validation Engine
-Diagnostics
+Validation Result / Findings
 ```
 
 Dobrym naturalnym wyborem dla Pythonowego projektu jest FastAPI lub podobny framework ASGI.
 
-API nie powinno implementować oddzielnego walidatora.
-
-Ma uruchamiać ten sam application layer, którego używa CLI.
+API nie implementuje oddzielnego walidatora. Uruchamia ten sam silnik, którego używa CLI:
 
 ```text
-CLI ────────┐
-            ▼
-       Application
-            ▲
-REST API ───┘
+CLI (to repo) ──────────────┐
+                            ▼
+                      geolint_core
+                            ▲
+REST API (repo webowe) ─────┘
 ```
+
+Granica repozytoriów wymusza istniejącą zasadę: core nie importuje infrastruktury webowej, kolejek ani baz danych.
 
 ---
 
 # 19. Web UI
+
+Część osobnego produktu webowego (§18). Pojęcia odbioru dostaw (Delivery, Contract Draft, Contract Publication, Formal Validation) są w `CONTEXT.md` pod osobnym nagłówkiem i przejdą do repozytorium webowego, gdy ono powstanie.
 
 Frontend:
 
@@ -976,6 +1035,8 @@ Nie jest to jednak priorytet pierwszych wersji.
 
 # 21. Rust
 
+Decyzja: [ADR 0004](adr/0004-python-first-native-code-on-evidence.md). Rust (Faza 12) to polityka, nie milestone.
+
 Rust nie jest obecnie celem migracji.
 
 Nie planujemy:
@@ -1027,7 +1088,7 @@ Rust jest szybszy
 Migrację konkretnego elementu należy rozważyć dopiero wtedy, gdy spełnione są warunki:
 
 ```text
-1. istnieje benchmark,
+1. istnieje zacommitowany benchmark,
 2. istnieje profiler pokazujący hotspot,
 3. koszt jest w kodzie kontrolowanym przez projekt,
 4. problemu nie da się łatwiej rozwiązać przez:
@@ -1066,6 +1127,8 @@ nie rozwiązuje realnego problemu:
 # 23. Benchmark Suite
 
 Benchmarki są częścią produktu, a nie jednorazowym eksperymentem.
+
+Stan obecny: cotygodniowe i release-candidate przebiegi stress i kalibracji z informacyjnymi raportami wall-clock i RSS (`docs/stress-calibration.md`). Pełny benchmark suite poniżej jeszcze nie istnieje.
 
 Należy przygotować kontrolowane datasety:
 
@@ -1173,6 +1236,24 @@ now it is faster
 
 Pierwszy stabilny zestaw powinien skupiać się na regułach powszechnych.
 
+Wbudowane typy Rule w Phase 01:
+
+```text
+required_layers
+required_columns
+field_types
+unique_values
+crs_present
+crs_matches
+geometry_not_empty
+geometry_valid
+coordinate_range
+within_boundary
+endpoint_near_feature
+```
+
+Poniżej katalog docelowy.
+
 ## Schema
 
 ```text
@@ -1215,6 +1296,8 @@ foreign key
 reference exists
 unique across dataset
 ```
+
+Reguły odwołujące się do zewnętrznych Datasetów są odłożone do milestone'u, który ich wymaga (§34).
 
 ## Spatial
 
@@ -1510,7 +1593,7 @@ within boundary
 reference exists
 ```
 
-Wymagają drugiego datasetu.
+Wymagają drugiego Datasetu. Są odłożone do milestone'u, który ich potrzebuje. Preferowany kierunek: Reference Dataset jako Dataset Artifact przypięty przez checksum w Validation Contract, tak by Result Provenance obejmował też dane referencyjne.
 
 ## Spatial-neighborhood
 
@@ -1546,9 +1629,9 @@ Concurrency powinno wynikać z benchmarków.
 
 ---
 
-# 36. Web jako produkt, nie osobny projekt
+# 36. Web jako osobny produkt na jednym silniku
 
-Web UI nie może prowadzić do powstania:
+Web to osobne repozytorium ([ADR 0003](adr/0003-delivery-acceptance-is-a-separate-web-product.md)), ale nie osobny walidator. Web UI nie może prowadzić do powstania:
 
 ```text
 CLI validator
@@ -1559,33 +1642,30 @@ web validator
 To ma być:
 
 ```text
-Validation Engine
+geolint_core (Validation Engine, to repo)
        │
-       ├── CLI
-       ├── API
-       └── Web
+       ├── CLI (to repo)
+       └── produkt webowy (osobne repo): API + Web
 ```
 
-Każda reguła powinna być dostępna wszędzie bez duplikowania implementacji.
+Każda Rule pochodzi z silnika i jest dostępna wszędzie bez duplikowania implementacji.
 
 ---
 
 # 37. Historia walidacji
 
-Wersja webowa powinna docelowo przechowywać:
+Produkt webowy powinien docelowo przechowywać dla każdego Validation Run:
 
 ```text
 validation run ID
-dataset identity
-contract version/hash
-start time
-end time
-status
-metrics
-diagnostic summary
+Validation Result (z Result Provenance: tożsamość treści Datasetu, hash kontraktu, build silnika)
+Run Record (start, koniec, metryki, backend per Rule)
+status: Validation Result albo Technical Failure
+summary Findings
 artifacts
-engine version
 ```
+
+Porównywanie przebiegów po treści jest możliwe tylko dla Dataset Artifact. Live Dataset nie ma tożsamości treści.
 
 Pozwoli to odpowiedzieć:
 
@@ -1606,12 +1686,13 @@ Przykład:
 ```yaml
 - name: Validate GIS dataset
   run: |
-    geolint validate data/buildings.parquet \
-      --contract contracts/buildings.yaml \
-      --output report.json
+    geolint validate data/buildings.gpkg \
+      --contract contracts/buildings.yml \
+      --json report.json \
+      --findings findings.gpkg
 ```
 
-Exit code powinien umożliwiać blokowanie pipeline.
+Exit code umożliwia blokowanie pipeline (§63). `--status never` wyłącza komunikaty statusu, a `--error-format json` daje typowane błędy na stderr.
 
 Docelowo raport może być publikowany jako artifact.
 
@@ -1656,11 +1737,13 @@ internal
 Przykład:
 
 ```text
-CLI basic commands           public
-Validation Contract v1       public
-Python internal planner      internal
-Rust backend                 experimental
-plugin API                   experimental
+CLI basic commands + exit codes   public
+Validation Contract v1            public
+Validation Result JSON v1         public
+geolint_core public API           public
+Python internal planner           internal
+Rust backend                      experimental
+plugin API                        experimental
 ```
 
 Chroni to projekt przed koniecznością utrzymywania każdego wewnętrznego interfejsu jako publicznego API.
@@ -1697,13 +1780,18 @@ contract v2
 
 bez łamania istniejących konfiguracji.
 
+To samo dotyczy wyniku: `result_schema_version` jest niezależny od schematu kontraktu, wersji silnika, compatibility fingerprint, wersji korpusu conformance i Execution Profile. Zmiana nazwy `delivery_package` → Dataset Artifact w publicznym API wymaga result schema version 2.
+
 ---
 
 # 42. Security
 
+Każdy wejściowy Dataset jest niezaufany, także lokalny GeoPackage i ZIP z Shapefile'ami (`standards.md`). Dziś chronią przed tym limity zasobów z Execution Profile (np. `max_archive_uncompressed_bytes`) i deadline.
+
 Szczególnej uwagi wymagają źródła:
 
 ```text
+ZIP archives
 PostGIS
 HTTP
 S3
@@ -1735,7 +1823,9 @@ Web backend powinien traktować wszystkie uploadowane datasety jako niezaufane.
 
 # 43. Observability
 
-W późniejszej fazie API/web powinno mierzyć:
+Dane obserwowalności to Run Record: nigdy nie wpływają na Verdict i nie wchodzą do Validation Result.
+
+W późniejszej fazie silnik (w Run Record) i produkt webowy powinny mierzyć:
 
 ```text
 validation duration
@@ -1778,7 +1868,7 @@ Validation Contract
       ↓
 deterministic engine
       ↓
-Diagnostics
+Validation Result (Verdict + Findings)
 ```
 
 Przykład:
@@ -1817,28 +1907,37 @@ schema validation
 
 ---
 
-# 45. Roadmapa techniczna
+# 45. Katalog zakresów prac (Fazy 0–12)
+
+Fazy poniżej to katalog zakresów, a nie harmonogram. Kolejność, grupowanie w nazwane milestone'y i status są w `docs/roadmap.md`, który odwołuje się do tych numerów. Kolejność po pierwszym milestone'ie nie jest wiążąca.
+
+| Milestone (`docs/roadmap.md`) | Fazy |
+| --- | --- |
+| Phase 01 (done) | większość Fazy 1, JSON i exit codes z Fazy 7 |
+| Format-independent core | Faza 0, Faza 2, `contract validate`, `inspect`, `rules list` |
+| Large datasets & pushdown | Fazy 3–6 |
+| Remote sources | Faza 8 |
+| Reporting | reszta Fazy 7 (HTML, GeoJSON) |
+| Produkt webowy (osobne repo) | Fazy 9–11 |
+| polityka, nie milestone | Faza 12 |
 
 ## Faza 0 — uporządkowanie obecnego kodu
 
 Cel:
 
-> Oddzielić obecny działający validator od szczegółów CLI i przygotować kod na dalszą rozbudowę.
+> Przygotować `geolint_core` na wiele formatów i dalszą rozbudowę bez zmiany zachowania.
 
 Zakres:
 
 ```text
-wydzielenie modeli domenowych
-Rule
-Diagnostic
-ValidationResult
-Severity
-
-oddzielenie CLI od engine
+porządek modeli domenowych (Rule, Finding, Rule Outcome, Validation Result, Severity już istnieją)
+utrzymanie CLI jako cienkiego adaptera nad geolint_core
 likwidacja dużych bloków if/elif
 Rule Registry
-testy obecnego zachowania
+wydzielenie odczytu danych za interfejsem
 ```
+
+Kryterium: certyfikowane bajty wyników (korpus conformance, compatibility fingerprint) pozostają bez zmian.
 
 Nie zmieniamy jeszcze radykalnie modelu danych.
 
@@ -1850,24 +1949,13 @@ Cel:
 
 > Jeden deklaratywny język opisu reguł.
 
-Zakres:
+Status: w większości ukończona w Phase 01 (YAML, `schema_version: 1`, `rule_id`, severity, `suggested_action`, `expected_crs`, Boundary, Contract Validation Failure z exit code 3).
+
+Pozostało:
 
 ```text
-YAML/JSON
-schema contractu
-version: 1
-rule IDs
-severity
-dataset metadata
-rules
-reference datasets
-contract validation
-```
-
-Efekt:
-
-```bash
-geolint contract validate contract.yaml
+reference datasets (odłożone, §34)
+geolint contract validate contract.yaml (milestone „Format-independent core”)
 ```
 
 ---
@@ -1893,6 +1981,8 @@ czy dane pochodzą z GPKG czy Parquet
 
 tam, gdzie nie jest to konieczne.
 
+GeoParquet wchodzi razem z result schema version 2: zmianą nazwy `delivery_package` na Dataset Artifact i provenance dla GeoParquet.
+
 ---
 
 ## Faza 3 — batch processing
@@ -1907,7 +1997,7 @@ Zakres:
 record batches
 projection
 batch size
-streaming diagnostics
+streaming Findings
 memory benchmarks
 ```
 
@@ -1937,6 +2027,8 @@ Wprowadzić:
 ExecutionBackend
 ```
 
+Warunek: DuckDB odtwarza referencyjne Validation Results bajt w bajt ([ADR 0002](adr/0002-backend-invariant-validation-result.md)).
+
 ---
 
 ## Faza 5 — PostGIS source + backend
@@ -1944,6 +2036,8 @@ ExecutionBackend
 Cel:
 
 > Walidować duże zbiory bez eksportowania ich z bazy.
+
+Tabela PostGIS to Live Dataset: Result Provenance opisuje źródło i oznacza wynik jako nieodtwarzalny.
 
 Zakres:
 
@@ -1979,15 +2073,15 @@ Nie budujemy jeszcze optimizer cost model.
 
 ## Faza 7 — raporty
 
-Zakres:
+Ukończone w Phase 01: kanoniczny JSON, Findings GeoPackage, stabilne exit codes.
+
+Pozostały zakres:
 
 ```text
-JSON
 HTML
 GeoJSON
-GeoParquet diagnostics
-metrics
-execution details
+GeoParquet z Findings
+metrics i execution details (z Run Record, nie z Validation Result)
 ```
 
 Raport HTML powinien być możliwy do otwarcia bez uruchamiania serwera.
@@ -2010,6 +2104,8 @@ range requests where possible
 ---
 
 ## Faza 9 — REST API
+
+Fazy 9–11 należą do osobnego produktu webowego i jego repozytorium ([ADR 0003](adr/0003-delivery-acceptance-is-a-separate-web-product.md)).
 
 Zakres:
 
@@ -2069,7 +2165,7 @@ auditability
 
 ## Faza 12 — Rust hot paths
 
-Uruchamiana tylko wtedy, gdy benchmarki ją uzasadniają.
+To polityka, a nie milestone ([ADR 0004](adr/0004-python-first-native-code-on-evidence.md)). Uruchamiana tylko wtedy, gdy benchmark i profil ją uzasadniają.
 
 Możliwe kierunki:
 
@@ -2090,7 +2186,10 @@ Każdy etap powinien zakończyć się działającym artefaktem.
 Przykładowo:
 
 ```text
-Faza 1
+Faza 0
+→ fingerprint conformance bez zmian
+
+Faza 1 (Phase 01, ukończona)
 → documented contract v1
 → parser
 → schema validation
@@ -2114,11 +2213,11 @@ Faza 6
 Faza 7
 → standalone HTML report
 
-Faza 9
+Faza 9 (repo webowe)
 → ten sam engine działa przez HTTP API
 
-Faza 10
-→ błędy można analizować na mapie
+Faza 10 (repo webowe)
+→ Findings można analizować na mapie
 ```
 
 ---
@@ -2141,9 +2240,13 @@ regression
 ```text
 Rule parsing
 rule semantics
-Diagnostic
+Finding
 planner decisions
 ```
+
+## Conformance (istniejące)
+
+Certyfikowany korpus (`tests/conformance/v1/`, `tests/corpus/json_v1/`) z dokładnymi goldenami JSON i reviewed manifest/fingerprint. Na Linux x86-64 blokuje każdy PR (`docs/linux-certification.md`). To główny dowód, że refaktor albo nowy backend nie zmienił wyników.
 
 ## Contract tests
 
@@ -2191,7 +2294,7 @@ i weryfikacja:
 ```text
 exit code
 JSON
-diagnostics
+Findings
 report
 ```
 
@@ -2236,14 +2339,14 @@ Dla kluczowych operacji warto jednak przechowywać historię wyników.
 
 # 50. Suggested package structure
 
-Kierunek, nie bezwzględny wymóg:
+Dziś repozytorium ma dwa pakiety: `src/geolint_core` (silnik) i `src/geolint_cli` (adapter Click). Poniższy podział to kierunek dla wnętrza `geolint_core`, nie bezwzględny wymóg. `cli/` odpowiada `geolint_cli`, a `api/` należy do repozytorium webowego:
 
 ```text
-src/geolint/
+src/geolint_core/
 
     domain/
         rules/
-        diagnostics.py
+        findings.py
         contract.py
         dataset.py
 
@@ -2314,13 +2417,15 @@ Domain
 Domain nie powinien importować:
 
 ```text
-Typer
+Click
 FastAPI
+Django / Celery / Redis
 SQLAlchemy
+S3 clients
 MapLibre
 ```
 
-Logika domenowa powinna być możliwa do testowania bez infrastruktury.
+Logika domenowa powinna być możliwa do testowania bez infrastruktury. Pełna lista zakazanych importów w core: `standards.md`.
 
 ---
 
@@ -2341,13 +2446,15 @@ Rust rewrite
 microservices
 Kubernetes-only architecture
 AI-first validation
+naprawy danych („self-healing”)
+produktu webowego w tym repozytorium
 ```
 
 ---
 
 # 53. Monolith first
 
-Backend webowy powinien zacząć jako modularny monolit.
+Backend produktu webowego (osobne repozytorium) powinien zacząć jako modularny monolit. Silnik jest dla niego biblioteką, a nie usługą.
 
 Nie:
 
@@ -2368,7 +2475,7 @@ Preferowane:
 modular application
         │
         ├── API
-        ├── engine
+        ├── geolint_core (wersjonowana zależność)
         ├── workers
         └── persistence
 ```
@@ -2456,39 +2563,43 @@ diagnostic codes
 
 # 57. ADR — Architecture Decision Records
 
-Duże decyzje zapisujemy jako ADR.
+Duże decyzje zapisujemy jako ADR w `docs/adr/NNNN-slug.md`.
 
-Przykłady:
+Przyjęte:
 
 ```text
-ADR-001 Python remains primary language
-ADR-002 Validation Contract is backend-independent
-ADR-003 DataSource abstraction
-ADR-004 Arrow adoption
-ADR-005 DuckDB execution backend
-ADR-006 PostGIS pushdown
-ADR-007 Web frontend uses TypeScript + MapLibre
-ADR-008 Rust optimization policy
+ADR 0001 Use Click directly for Local Validation CLI parsing
+ADR 0002 Validation Results are invariant to how Rules are executed
+ADR 0003 Delivery acceptance is a separate web product
+ADR 0004 Python first; native code only on profiler evidence
+ADR 0005 Validation Contracts carry no execution hints
 ```
 
-Template:
+Kandydaci na kolejne ADR, gdy decyzja zapadnie:
+
+```text
+DataSource abstraction
+Arrow adoption
+DuckDB execution backend
+PostGIS pushdown
+Reference Dataset pinned by checksum
+```
+
+Format (zgodny z istniejącymi ADR): krótki tekst, a nie formularz z sekcjami.
 
 ```markdown
-# ADR-XXX: Title
+# ADR NNNN: Title
 
-## Status
-Accepted / Proposed / Superseded
+Status: accepted
 
-## Context
+Decyzja i jej zakres.
 
-## Decision
+Dlaczego tak, z nazwaną odrzuconą alternatywą.
 
-## Consequences
-
-## Alternatives considered
+Konsekwencje.
 ```
 
-LLM nie powinien arbitralnie zmieniać zaakceptowanych ADR bez jawnego powodu.
+LLM nie powinien arbitralnie zmieniać zaakceptowanych ADR bez jawnego powodu. Zmianę decyzji zapisuje się jako nowy ADR, który zastępuje poprzedni (jak ADR 0001 zastąpił wybór Typer z #6).
 
 ---
 
@@ -2549,42 +2660,47 @@ w wielu miejscach.
 
 # 60. Zasada deterministyczności
 
+Decyzja: [ADR 0002](adr/0002-backend-invariant-validation-result.md).
+
 Te same:
 
 ```text
-data
-contract
-engine version
+bajty Dataset Artifact
+bajty Validation Contract
+kompatybilny build silnika
 ```
 
-powinny generować ten sam logiczny wynik walidacji.
-
-Jeżeli dwa backendy implementują tę samą regułę:
+muszą dać bajtowo identyczny kanoniczny JSON Validation Result, niezależnie od tego, który backend wykonał każdą Rule:
 
 ```text
 PythonBackend
+DuckDBBackend
 PostGISBackend
 ```
 
-wyniki powinny być semantycznie zgodne.
+Rozbieżność wynikająca np. z różnych bibliotek geometrii to defekt do naprawy albo ograniczenie widoczne w kontrakcie, a nie inny wynik. Szybszy backend nie wchodzi, dopóki nie odtworzy wyników referencyjnych.
 
-Jeżeli istnieją różnice wynikające np. z implementacji geometrii, muszą być udokumentowane.
+Gwarancja bajtowa dotyczy wejść z tożsamością treści. Live Dataset jej nie ma: jego Result Provenance oznacza wynik jako nieodtwarzalny, ale w ramach jednego Validation Run wynik nadal nie zależy od backendu.
+
+Ograniczenia i badane perturbacje środowiska: `docs/determinism-evidence.md`.
 
 ---
 
 # 61. Execution metadata
 
-Raport powinien w przyszłości umożliwiać sprawdzenie:
+Run Record powinien w przyszłości umożliwiać sprawdzenie:
 
 ```text
-który backend wykonał daną regułę
+który backend wykonał daną Rule
 ```
 
-Przykład:
+Ta informacja nigdy nie trafia do Validation Result ani do Result Provenance ([ADR 0002](adr/0002-backend-invariant-validation-result.md)).
+
+Przykład wpisu w Run Record:
 
 ```json
 {
-  "rule_id": "geometry-valid",
+  "rule_id": "buildings_geometry_valid",
   "backend": "postgis",
   "duration_ms": 821
 }
@@ -2603,50 +2719,59 @@ porównania backendów
 
 # 62. Error model
 
-Należy rozdzielić:
+Należy rozdzielić trzy typy zdarzeń (`CONTEXT.md`):
 
 ```text
-validation failure
-```
+Finding (+ Verdict FAIL)
+→ Dataset nie spełnia kontraktu; walidacja się zakończyła, jest Validation Result
 
-od:
+Contract Validation Failure
+→ nie da się wczytać jednego kompletnego Validation Contract; walidacja nie startuje
 
-```text
-engine failure
+Technical Failure
+→ nie da się ukończyć walidacji (Datasetu nie da się odczytać, zostaje odrzucony,
+  mechanizm zawodzi, przerwanie); brak Validation Result i Verdictu
 ```
 
 Przykład:
 
 ```text
 building_id is null
-→ validation diagnostic
+→ Finding
+
+contract YAML has an unknown rule type
+→ Contract Validation Failure
 
 cannot connect to PostgreSQL
-→ execution error
+→ Technical Failure
 ```
 
-To są dwa różne typy zdarzeń.
+Technical Failure nie oznacza, że Dataset nie spełnił kontraktu.
 
 ---
 
 # 63. Exit codes
 
-Przykładowy kierunek:
+Ustalone w Phase 01 i utrzymywane jako stabilne API CLI (źródło: `README.md`, `standards.md`):
 
 ```text
-0 → validation completed, policy passed
-1 → validation completed, policy failed
-2 → invalid CLI usage
-3 → invalid contract
-4 → source access failure
-5 → internal execution failure
+0   → PASS: brak blocking Findings
+1   → FAIL: co najmniej jeden blocking Finding
+2   → Technical Failure (poza nieobsługiwaną treścią)
+3   → Contract Validation Failure
+4   → nieobsługiwany format treści Datasetu
+5   → nie udało się opublikować artefaktu (JSON, Findings GeoPackage)
+64  → usage error i błędna konfiguracja Execution Profile
+130 → cancellation przed ukończeniem walidacji
 ```
 
-Dokładne wartości należy ustalić później i utrzymywać jako stabilne API CLI.
+Nowy exit code dodajemy tylko wtedy, gdy wywołujący musi podjąć inną akcję (np. ponowić próbę przy chwilowo niedostępnym źródle). W pozostałych przypadkach używamy istniejącej klasy, a przyczynę rozróżniamy stabilnym diagnostycznym `code`.
 
 ---
 
 # 64. Web execution model
+
+Dotyczy produktu webowego (osobne repozytorium). Każde uruchomienie to jeden Validation Run, który kończy się Validation Result albo Technical Failure.
 
 Małe datasety:
 
@@ -2680,9 +2805,9 @@ Nie należy jednak wprowadzać kolejki, dopóki synchroniczne API nie zacznie by
 
 # 65. Persistence
 
-Pierwsza wersja CLI nie potrzebuje centralnej bazy projektu.
+Silnik i CLI nie potrzebują centralnej bazy projektu.
 
-Web application prawdopodobnie będzie potrzebowała:
+Produkt webowy prawdopodobnie będzie potrzebował:
 
 ```text
 users
@@ -2708,7 +2833,7 @@ S3-compatible object storage
 
 Auth nie jest częścią validation core.
 
-W wersji webowej może zostać dodany jako osobna warstwa.
+Należy do produktu webowego.
 
 Validation Engine powinien działać niezależnie od:
 
@@ -2725,7 +2850,7 @@ JWT
 
 Nie projektujemy pełnego multi-tenancy przed powstaniem produktu wymagającego tej funkcji.
 
-Należy natomiast unikać konstrukcji, które uniemożliwią późniejszą izolację:
+Należy natomiast unikać w produkcie webowym konstrukcji, które uniemożliwią późniejszą izolację. Kontekst audytowy (Delivery, projekt, aktor) celowo nie wchodzi do Result Provenance:
 
 ```text
 project_id
@@ -2741,15 +2866,15 @@ job identity
 Możliwe poziomy użycia:
 
 ```text
-Open-source CLI
+Open-source CLI                    (to repo)
         ↓
-Python library
+Python library                     (to repo)
         ↓
-Docker / CI integrations
+Docker / CI integrations           (to repo)
         ↓
-self-hosted web application
+self-hosted web application        (repo webowe)
         ↓
-hosted SaaS / enterprise
+hosted SaaS / enterprise           (repo webowe)
 ```
 
 Nie oznacza to decyzji biznesowej o SaaS.
@@ -2776,7 +2901,7 @@ execution pushdown
 large dataset support
 CLI + CI
 web reporting
-map diagnostics
+Findings na mapie
 reproducibility
 ```
 
@@ -2797,9 +2922,9 @@ sample data
 performance notes
 ```
 
-Ten dokument powinien być aktualizowany przy zmianach kierunkowych.
+Ten dokument powinien być aktualizowany przy zmianach kierunkowych (§82).
 
-Nie powinien natomiast przechowywać tymczasowych TODO dotyczących pojedynczego PR.
+Nie powinien natomiast przechowywać tymczasowych TODO dotyczących pojedynczego PR. Te trafiają do GitHub Issues.
 
 ---
 
@@ -2817,7 +2942,11 @@ This project is a Geospatial Data Quality Engine.
 
 Do not treat it merely as a GeoPackage validator.
 
-The long-term system must support:
+Use the domain terms defined in `CONTEXT.md` (Dataset, Dataset Artifact, Live Dataset, Finding, Verdict, Validation Run, Run Record, Technical Failure, and so on).
+
+This repository holds the engine (`geolint_core`) and the CLI (`geolint_cli`). Delivery acceptance, REST API and web UI belong to a separate web product (ADR 0003).
+
+The long-term engine must support:
 
 ```text
 files
@@ -2829,15 +2958,14 @@ HTTP
 object storage
 CLI
 CI/CD
-REST API
-web reporting
+Python API consumed by the web product
 ```
 
 ### Primary language
 
-Python is the primary implementation language.
+Python is the primary implementation language (ADR 0004).
 
-Do not propose rewriting the project in Rust without benchmark and profiler evidence.
+Native code (Rust or other) requires a committed benchmark and a profile showing a dominant hotspot in project-controlled code.
 
 Rust is reserved for isolated performance-critical components and possible future WASM execution.
 
@@ -2851,9 +2979,10 @@ Rule
 DataSource
 ExecutionBackend
 Validation Planner
-Diagnostic
+Validation Result / Finding
+Run Record
 Reporter
-CLI/API/UI
+CLI
 ```
 
 Do not merge them into one large validation module.
@@ -2914,25 +3043,30 @@ typed rule definitions
 backend capability matching
 ```
 
+### Validation Contract
+
+The contract declares what to check, never how (ADR 0005): no backend, engine, SQL dialect, batch size or pushdown hints. Execution tuning belongs to the Execution Profile or engine configuration.
+
+### Determinism
+
+The same input bytes, contract bytes and compatible engine build produce byte-identical canonical Validation Result JSON whatever backend ran each Rule (ADR 0002). Backend choice, timings and metrics go to the Run Record only. A new backend ships after it reproduces the reference results.
+
 ### CLI
 
-CLI must remain a thin interface over the application layer.
+CLI (Click, ADR 0001) must remain a thin interface over `geolint_core`.
 
 Business logic must be reusable from:
 
 ```text
 CLI
 Python API
-REST API
-workers
+the web product (through the public core API)
 tests
 ```
 
 ### Web
 
-Frontend should use TypeScript and MapLibre.
-
-Do not propose replacing MapLibre with Rust/WASM.
+The web product lives in its own repository. Its frontend should use TypeScript and MapLibre.
 
 WASM may later be used as a CPU computation layer for local/browser-side geospatial processing.
 
@@ -2950,15 +3084,17 @@ backend equivalence tests when applicable
 
 Every new DataSource or ExecutionBackend should pass shared contract tests.
 
+Refactors keep the certified conformance corpus and compatibility fingerprint unchanged.
+
 ### Backward compatibility
 
 Treat these as public interfaces when marked stable:
 
 ```text
-CLI
-Validation Contract
-diagnostic schema
-Python public API
+CLI and its exit codes
+Validation Contract (schema_version 1)
+Validation Result JSON (result_schema_version 1)
+geolint_core public API
 ```
 
 Avoid unnecessary breaking changes.
@@ -2996,8 +3132,9 @@ until there is a concrete requirement.
 For major architectural changes:
 
 ```text
-update architecture documentation
-create/update ADR
+create an ADR (supersede, never silently rewrite, an accepted one)
+update CONTEXT.md when a term is added or sharpened
+update this document when direction changes (§82)
 add migration notes when required
 ```
 
@@ -3021,11 +3158,12 @@ Agent powinien przed implementacją określić:
 1. której warstwy dotyczy zmiana,
 2. czy zmienia publiczne API,
 3. czy zmienia Validation Contract,
-4. czy wpływa na więcej niż jeden DataSource,
-5. czy wymaga nowego ExecutionBackend,
-6. jakie testy będą potrzebne,
-7. czy istnieją konsekwencje wydajnościowe,
-8. czy potrzebny jest ADR.
+4. czy zmienia bajty kanonicznego Validation Result (korpus conformance, result_schema_version),
+5. czy wpływa na więcej niż jeden DataSource,
+6. czy wymaga nowego ExecutionBackend,
+7. jakie testy będą potrzebne,
+8. czy istnieją konsekwencje wydajnościowe,
+9. czy potrzebny jest ADR.
 ```
 
 Dopiero potem powinien modyfikować kod.
@@ -3044,6 +3182,8 @@ if/elif rule dispatch explosion
 format-specific logic inside rules
 CLI logic inside validation engine
 duplicated validation logic in web API
+execution hints in the Validation Contract
+backend or timing data in the Validation Result
 premature multiprocessing
 premature Rust rewrite
 premature microservices
@@ -3055,32 +3195,36 @@ unmeasured performance optimization
 
 # 74. Pierwszy konkretny plan implementacyjny
 
-Najbliższy kierunek pracy:
+Najbliższy kierunek pracy (milestone „Format-independent core”; aktualny status i tickety: `docs/roadmap.md`, GitHub Issues):
 
 ```text
 STEP 1
 Inventory obecnej architektury.
 
 STEP 2
-Zidentyfikować:
+Zidentyfikować w geolint_core:
 Rule
-Diagnostic
-ValidationResult
+Finding
+Rule Outcome
+Validation Result
 Severity
-obecną warstwę wejściową
+obecną warstwę wejściową (_ingestion.py)
 CLI dependencies.
 
 STEP 3
-Dodać testy regresyjne obecnego działania.
+Testy regresyjne obecnego działania.
+Istnieją: certyfikowany korpus conformance i goldeny JSON.
 
 STEP 4
-Wydzielić Validation Engine z CLI.
+Validation Engine oddzielony od CLI.
+Istnieje: geolint_core / geolint_cli.
 
 STEP 5
 Zastąpić duże if/elif przez Rule Registry.
 
 STEP 6
-Zaprojektować Validation Contract v1.
+Validation Contract v1.
+Ukończone w Phase 01.
 
 STEP 7
 Zaprojektować minimalny DataSource Protocol.
@@ -3089,7 +3233,8 @@ STEP 8
 Przenieść obecny GeoPackage reader za GeoPackageSource.
 
 STEP 9
-Dodać GeoParquetSource.
+Dodać GeoParquetSource
+razem z result schema version 2 (Dataset Artifact zamiast delivery_package, provenance GeoParquet).
 
 STEP 10
 Uruchomić te same reguły dla GPKG i GeoParquet.
@@ -3107,7 +3252,7 @@ To powinno być pierwszym realnym milestone projektu.
 
 # 75. Pierwszy milestone
 
-## Milestone: format-independent validation core
+## Milestone: Format-independent core
 
 Po jego zakończeniu powinno być możliwe:
 
@@ -3128,7 +3273,7 @@ z użyciem:
 ```text
 tych samych reguł
 tego samego Validation Engine
-tego samego modelu Diagnostic
+tego samego modelu Finding i Validation Result
 tego samego CLI
 ```
 
@@ -3138,13 +3283,23 @@ Różnić powinien się tylko:
 DataSource
 ```
 
+oraz dodatkowo:
+
+```bash
+geolint contract validate contract.yaml
+geolint inspect buildings.gpkg
+geolint rules list
+```
+
+Restrukturyzacja z Fazy 0 nie zmienia certyfikowanych bajtów wyników. Zmiana nazwy na Dataset Artifact w publicznym API wchodzi później w tym samym milestone'ie, z result schema version 2.
+
 To będzie pierwszy mocny dowód, że architektura zmierza w dobrą stronę.
 
 ---
 
 # 76. Drugi milestone
 
-## Milestone: execution pushdown
+## Milestone: Large datasets & pushdown
 
 Po jego zakończeniu:
 
@@ -3166,7 +3321,7 @@ SQL execution
 część reguł wykonywana w bazie
 ```
 
-Planner powinien generować metadata:
+Planner powinien zapisywać w Run Record:
 
 ```text
 Rule A → DuckDB
@@ -3174,20 +3329,28 @@ Rule B → Python/Shapely
 Rule C → PostGIS
 ```
 
+Validation Result pozostaje bajtowo identyczny z wynikiem referencyjnym ([ADR 0002](adr/0002-backend-invariant-validation-result.md)).
+
 ---
 
 # 77. Trzeci milestone
 
-## Milestone: product-grade reporting
+## Milestone: Reporting
 
-Powinny istnieć:
+Istnieją już od Phase 01:
 
 ```text
 machine-readable JSON
-HTML report
-spatial diagnostic export
+spatial Findings export (Findings GeoPackage)
 stable exit codes
-execution metrics
+```
+
+Do zrobienia:
+
+```text
+HTML report
+GeoJSON
+execution metrics (z Run Record)
 ```
 
 W tym momencie narzędzie zaczyna mieć bardzo praktyczną wartość w:
@@ -3202,7 +3365,9 @@ manual GIS QA
 
 # 78. Czwarty milestone
 
-## Milestone: Web Validation Console
+## Milestone: Web product (osobne repozytorium)
+
+Zaczyna się dopiero, gdy silnik i CLI dojrzeją ([ADR 0003](adr/0003-delivery-acceptance-is-a-separate-web-product.md)). Obejmuje odbiór dostaw: Delivery, Contract Publication, Formal Validation.
 
 Web application:
 
@@ -3217,7 +3382,7 @@ history
 
 Nie tworzy własnej logiki walidacyjnej.
 
-Wszystko korzysta z istniejącego engine.
+Wszystko korzysta z `geolint_core` jako wersjonowanej biblioteki.
 
 ---
 
@@ -3253,17 +3418,17 @@ czy tylko zwiększa złożoność?
 Docelowo użytkownik powinien móc powiedzieć:
 
 ```text
-Mam dane przestrzenne.
-Nieważne, czy są w GeoPackage, GeoParquet, DuckDB, PostGIS,
+Mam Dataset przestrzenny.
+Nieważne, czy jest w GeoPackage, GeoParquet, DuckDB, PostGIS,
 S3 czy pod URL-em.
 
-Mam kontrakt opisujący, jak powinny wyglądać.
+Mam Validation Contract opisujący, jak powinien wyglądać.
 
 Uruchamiam jeden silnik.
 
 Silnik wybiera najefektywniejszy sposób walidacji.
 
-Dostaję deterministyczny raport,
+Dostaję deterministyczny Validation Result,
 który mogę analizować w terminalu, CI albo na mapie.
 ```
 
@@ -3276,10 +3441,19 @@ Jeżeli oddala — powinna wymagać mocnego uzasadnienia.
 # 81. Najważniejsze decyzje na dziś
 
 ```text
-Python zostaje.
+Python zostaje (ADR 0004).
 
 Rust odkładamy do momentu,
-w którym benchmark i profiler wskażą konkretny problem.
+w którym benchmark i profiler wskażą konkretny problem (ADR 0004).
+
+CLI używa bezpośrednio Click (ADR 0001).
+
+Validation Result nie zależy od backendu wykonawczego;
+backend i metryki trafiają do Run Record (ADR 0002).
+
+Validation Contract nie zawiera wskazówek wykonawczych (ADR 0005).
+
+Odbiór dostaw to osobny produkt webowy na geolint_core (ADR 0003).
 
 TypeScript + MapLibre pozostają naturalnym wyborem dla Web UI.
 
@@ -3296,7 +3470,7 @@ jako warstwę wymiany danych.
 
 DuckDB i PostGIS powinny wykonywać walidację blisko danych.
 
-CLI, API i Web mają korzystać z jednego Validation Engine.
+CLI i produkt webowy mają korzystać z jednego Validation Engine.
 
 Performance musi być mierzony.
 
@@ -3309,19 +3483,32 @@ Correctness jest ważniejszy niż benchmark marketingowy.
 
 Ten dokument jest **living document**.
 
-Powinien być aktualizowany, gdy zmieniają się:
+Powinien być aktualizowany w tym samym PR, który zmienia:
 
 ```text
-główne decyzje architektoniczne
-publiczne kontrakty
-roadmapa
-strategia wykonania
-rola technologii
+główne decyzje architektoniczne (nowy lub zastąpiony ADR)
+słownictwo domenowe (CONTEXT.md)
+publiczne kontrakty (CLI, exit codes, Validation Contract, Validation Result JSON)
+zakres lub skład milestone'ów (docs/roadmap.md)
+strategię wykonania
+rolę technologii
 ```
 
 Nie powinien być aktualizowany po każdej małej zmianie implementacyjnej.
 
-Szczegółowe decyzje techniczne powinny trafiać do ADR.
+Podział odpowiedzialności, każda treść w jednym miejscu:
+
+```text
+CONTEXT.md         → znaczenie terminów
+docs/adr/          → decyzje i ich uzasadnienie
+standards.md       → zasady inżynierskie
+README.md          → publiczny kontrakt CLI i JSON
+docs/roadmap.md    → kolejność i status milestone'ów
+ten dokument       → kierunek i streszczenie, z odnośnikami do powyższych
+GitHub Issues      → zadania i TODO pojedynczych PR
+```
+
+Przy sprzeczności wygrywają pliki z góry listy. Sprzeczność należy naprawić tutaj, a nie przenosić do kodu.
 
 ---
 
@@ -3338,11 +3525,11 @@ Nie implementuj od razu dużego refaktoru.
 Najpierw przygotuj raport:
 
 1. jak obecnie przebiega przepływ:
-   CLI → loading → validation → diagnostics → output,
+   CLI → loading → validation → Findings / Validation Result → output,
 
 2. które moduły odpowiadają dziś za:
    - reguły,
-   - modele diagnostyczne,
+   - Finding, Rule Outcome i Validation Result,
    - odczyt danych,
    - CLI,
    - raportowanie,
@@ -3353,7 +3540,8 @@ Najpierw przygotuj raport:
 
 5. które elementy można wydzielić bez zmiany zachowania,
 
-6. jakie testy regresyjne należy dodać przed refaktorem,
+6. jakie testy regresyjne należy dodać przed refaktorem
+   (poza istniejącym korpusem conformance),
 
 7. zaproponuj minimalny plan dojścia do:
    Rule Registry + format-independent Validation Engine.
