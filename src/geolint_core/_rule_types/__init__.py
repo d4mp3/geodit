@@ -10,6 +10,7 @@ from geolint_core._rule_types import (
     coordinate_range,
     crs_matches,
     crs_present,
+    endpoint_near_feature,
     field_types,
     geometry_not_empty,
     geometry_valid,
@@ -35,6 +36,7 @@ REGISTRY: Mapping[str, _RuleType[Any]] = MappingProxyType(
             geometry_valid.RULE_TYPE,
             coordinate_range.RULE_TYPE,
             within_boundary.RULE_TYPE,
+            endpoint_near_feature.RULE_TYPE,
         )
     }
 )

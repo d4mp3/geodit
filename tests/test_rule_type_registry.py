@@ -5,7 +5,6 @@ import sys
 from dataclasses import fields
 from typing import get_type_hints
 
-from geolint_core._contracts import RULE_TYPES as CONTRACT_RULE_TYPES
 from geolint_core._rule_types import REGISTRY
 
 _HISTORICAL_RULE_TYPES = {
@@ -33,9 +32,8 @@ def test_every_configuration_specification_matches_its_field_type() -> None:
             assert field_types[field_name] == specification.value_type, (name, field_name)
 
 
-def test_registered_rule_types_belong_to_the_historical_sealed_set() -> None:
-    assert set(REGISTRY) <= _HISTORICAL_RULE_TYPES
-    assert set(CONTRACT_RULE_TYPES) == _HISTORICAL_RULE_TYPES
+def test_the_registry_holds_exactly_the_historical_sealed_set() -> None:
+    assert set(REGISTRY) == _HISTORICAL_RULE_TYPES
 
 
 def test_loading_the_rule_type_registry_imports_no_native_geometry_or_projection_library() -> None:
@@ -56,3 +54,13 @@ def test_unique_values_is_defined_by_the_rule_type_registry() -> None:
     rule_type = REGISTRY["unique_values"]
 
     assert dict(rule_type.specifications).keys() == {"layer", "field", "null_policy"}
+
+
+def test_endpoint_near_feature_is_defined_by_the_rule_type_registry() -> None:
+    rule_type = REGISTRY["endpoint_near_feature"]
+
+    assert dict(rule_type.specifications).keys() == {
+        "line_layer",
+        "target_layer",
+        "max_distance_m",
+    }

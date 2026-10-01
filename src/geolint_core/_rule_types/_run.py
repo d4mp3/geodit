@@ -102,13 +102,15 @@ class _RuleRun:
         return tuple(self._emitted)
 
     def eligible_features(self, layer: str) -> Iterator[int]:
-        guard = self._context.guard
         for feature_index in self._context.eligible_feature_indexes(
             self._prerequisites, layer=layer, feature_count=self._layers[layer].feature_count
         ):
-            if guard is not None:
-                guard.check()
+            self.check_interruption()
             yield feature_index
+
+    def check_interruption(self) -> None:
+        if self._context.guard is not None:
+            self._context.guard.check()
 
     def emit(
         self,

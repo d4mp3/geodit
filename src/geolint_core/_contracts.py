@@ -50,9 +50,6 @@ REQUIRED_ROOT_FIELDS = {
 }
 RULE_FIELDS = {"rule_id", "type", "severity", "suggested_action", "config"}
 REQUIRED_RULE_FIELDS = {"rule_id", "type", "severity", "suggested_action", "config"}
-# Rule Types not yet behind the registry keep their branches below until they migrate.
-_UNREGISTERED_RULE_TYPES = {"endpoint_near_feature"}
-RULE_TYPES = _UNREGISTERED_RULE_TYPES | set(REGISTRY)
 SEVERITIES = {"info", "warning", "error", "critical"}
 ALLOWED_NODE_TAGS = {
     "tag:yaml.org,2002:map",
@@ -62,17 +59,6 @@ ALLOWED_NODE_TAGS = {
     "tag:yaml.org,2002:float",
     "tag:yaml.org,2002:null",
 }
-
-
-@dataclass(frozen=True)
-class _EndpointNearFeatureRule:
-    header: _RuleHeader
-    line_layer: str
-    target_layer: str
-    max_distance_m: float
-
-
-_RuleDeclaration = _DeclaredRule[Any] | _EndpointNearFeatureRule
 
 
 @dataclass(frozen=True)
@@ -88,7 +74,7 @@ class _ValidationContract:
     contract_version: str
     expected_crs: str
     boundary: _Boundary | None
-    rules: tuple[_RuleDeclaration, ...]
+    rules: tuple[_DeclaredRule[Any], ...]
 
 
 def load_validation_contract(source: bytes) -> _ValidationContract:
@@ -146,30 +132,17 @@ def load_validation_contract(source: bytes) -> _ValidationContract:
 
 def _build_validation_contract(document: dict[object, object]) -> _ValidationContract:
     rule_mappings = cast(list[object], document["rules"])
-    rules: list[_RuleDeclaration] = []
+    rules: list[_DeclaredRule[Any]] = []
     for rule in rule_mappings:
         rule_mapping = cast(dict[object, object], rule)
         config = cast(dict[object, object], rule_mapping["config"])
-        rule_type = cast(str, rule_mapping["type"])
         header = _RuleHeader(
             rule_id=cast(str, rule_mapping["rule_id"]),
             severity=Severity(cast(str, rule_mapping["severity"])),
             suggested_action=cast(str, rule_mapping["suggested_action"]),
         )
-        if rule_type in REGISTRY:
-            registered = REGISTRY[rule_type]
-            rules.append(_DeclaredRule(header, registered, build_configuration(registered, config)))
-        elif rule_type == "endpoint_near_feature":
-            rules.append(
-                _EndpointNearFeatureRule(
-                    header=header,
-                    line_layer=cast(str, config["line_layer"]),
-                    target_layer=cast(str, config["target_layer"]),
-                    max_distance_m=float(cast(int | float, config["max_distance_m"])),
-                )
-            )
-        else:
-            raise AssertionError("sealed Rule type is unknown")
+        registered = REGISTRY[cast(str, rule_mapping["type"])]
+        rules.append(_DeclaredRule(header, registered, build_configuration(registered, config)))
     boundary = None
     if "boundary" in document:
         definition = cast(dict[str, object], document["boundary"])
@@ -439,14 +412,8 @@ def _validate_root_mapping(document: dict[object, object]) -> list[_Diagnostic]:
     else:
         diagnostics.extend(_validate_rules(rules, text_values, identifier_values))
         needs = _registered_needs(rules)
-        if (
-            any(
-                isinstance(rule, dict) and rule.get("type") == "endpoint_near_feature"
-                for rule in rules
-            )
-            or _ContractNeed.PROJECTED_METRIC_CRS in needs
-        ):
-            diagnostics.extend(_validate_endpoint_crs(expected_crs))
+        if _ContractNeed.PROJECTED_METRIC_CRS in needs:
+            diagnostics.extend(_validate_projected_metric_crs(expected_crs))
         if "boundary" not in document and _ContractNeed.BOUNDARY in needs:
             diagnostics.append(
                 _Diagnostic(
@@ -462,8 +429,7 @@ def _validate_root_mapping(document: dict[object, object]) -> list[_Diagnostic]:
 
 
 def _registered_needs(rules: list[object]) -> frozenset[_ContractNeed]:
-    # As for unregistered Rule Types, the raw rule type triggers its needs even when
-    # that Rule's own declaration is invalid.
+    # The raw rule type triggers its needs even when that Rule's own declaration is invalid.
     return frozenset(
         need
         for rule in rules
@@ -535,7 +501,7 @@ def _validate_rules(
 
         rule_type = rule_mapping.get("type")
         text_values.append((f"{path}.type", rule_type))
-        if not isinstance(rule_type, str) or rule_type not in RULE_TYPES:
+        if not isinstance(rule_type, str) or rule_type not in REGISTRY:
             diagnostics.append(
                 _Diagnostic(
                     "unknown_rule_type",
@@ -579,57 +545,10 @@ def _validate_rules(
             diagnostics.extend(
                 diagnose_configuration(REGISTRY[rule_type], config, f"{path}.config", text_values)
             )
-        elif rule_type == "endpoint_near_feature":
-            diagnostics.extend(_validate_endpoint_near_feature_config(config, path, text_values))
     return diagnostics
 
 
-def _validate_endpoint_near_feature_config(
-    config: dict[object, object],
-    rule_path: str,
-    text_values: list[tuple[str, object]],
-) -> list[_Diagnostic]:
-    config_path = f"{rule_path}.config"
-    diagnostics = _validate_config_fields(
-        config,
-        config_path=config_path,
-        rule_type="endpoint_near_feature",
-        required=frozenset({"line_layer", "target_layer", "max_distance_m"}),
-    )
-    diagnostics.extend(
-        _validate_name(
-            config.get("line_layer"),
-            f"{config_path}.line_layer",
-            "layer",
-            text_values,
-        )
-    )
-    diagnostics.extend(
-        _validate_name(
-            config.get("target_layer"),
-            f"{config_path}.target_layer",
-            "layer",
-            text_values,
-        )
-    )
-    max_distance = config.get("max_distance_m")
-    if (
-        isinstance(max_distance, bool)
-        or not isinstance(max_distance, int | float)
-        or not isfinite(max_distance)
-        or max_distance <= 0
-    ):
-        diagnostics.append(
-            _Diagnostic(
-                "invalid_max_distance",
-                f"{config_path}.max_distance_m",
-                "endpoint_near_feature max_distance_m must be positive and finite.",
-            )
-        )
-    return diagnostics
-
-
-def _validate_endpoint_crs(expected_crs: object) -> list[_Diagnostic]:
+def _validate_projected_metric_crs(expected_crs: object) -> list[_Diagnostic]:
     if not isinstance(expected_crs, str):
         return []
     try:
@@ -655,53 +574,6 @@ def _validate_endpoint_crs(expected_crs: object) -> list[_Diagnostic]:
             "$.expected_crs",
             "endpoint_near_feature requires a projected CRS with compatible "
             "known metre conversions.",
-        )
-    ]
-
-
-def _validate_config_fields(
-    config: dict[object, object],
-    *,
-    config_path: str,
-    rule_type: str,
-    required: frozenset[str],
-) -> list[_Diagnostic]:
-    diagnostics: list[_Diagnostic] = []
-    for key in sorted(config, key=lambda item: str(item)):
-        if isinstance(key, str) and key not in required:
-            diagnostics.append(
-                _Diagnostic(
-                    "unknown_field",
-                    f"{config_path}.{key}",
-                    f"{rule_type} config contains an unknown field.",
-                )
-            )
-    for field in sorted(required):
-        if field not in config:
-            diagnostics.append(
-                _Diagnostic(
-                    "missing_required_field",
-                    f"{config_path}.{field}",
-                    f"{rule_type} config is missing {field}.",
-                )
-            )
-    return diagnostics
-
-
-def _validate_name(
-    value: object,
-    path: str,
-    name: str,
-    text_values: list[tuple[str, object]],
-) -> list[_Diagnostic]:
-    text_values.append((path, value))
-    if isinstance(value, str) and value:
-        return []
-    return [
-        _Diagnostic(
-            f"invalid_{name}_name",
-            path,
-            f"Rule {name} must be non-empty text.",
         )
     ]
 

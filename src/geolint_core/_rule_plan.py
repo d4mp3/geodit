@@ -2,25 +2,18 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
+from typing import Any
 
-from geolint_core._contracts import (
-    _EndpointNearFeatureRule,
-    _RuleDeclaration,
-    _ValidationContract,
-)
+from geolint_core._contracts import _ValidationContract
 from geolint_core._diagnostics import _Diagnostic, _raise_contract_error
-from geolint_core._facts import (
-    _coordinate_range_fact,
-    _Fact,
-    _spatial_requirements,
-)
+from geolint_core._facts import _Fact
 from geolint_core._rule_types._rule_type import _DeclaredRule
 
 
 @dataclass(frozen=True)
 class _PlannedRule:
     declaration_index: int
-    declaration: _RuleDeclaration
+    declaration: _DeclaredRule[Any]
     requires: tuple[_Fact, ...]
     optional_requires: tuple[_Fact, ...]
     produces: tuple[_Fact, ...]
@@ -129,19 +122,11 @@ def _validate_plan(
     return diagnostics
 
 
-def _semantic_selector(declaration: _RuleDeclaration) -> tuple[str, ...] | None:
-    if isinstance(declaration, _DeclaredRule):
-        rule_type = declaration.rule_type
-        if rule_type.repeated_selector is None:
-            return None
-        return (rule_type.name, *rule_type.repeated_selector(declaration.configuration))
-    if isinstance(declaration, _EndpointNearFeatureRule):
-        return (
-            "endpoint_near_feature",
-            declaration.line_layer,
-            declaration.target_layer,
-        )
-    return None
+def _semantic_selector(declaration: _DeclaredRule[Any]) -> tuple[str, ...] | None:
+    rule_type = declaration.rule_type
+    if rule_type.repeated_selector is None:
+        return None
+    return (rule_type.name, *rule_type.repeated_selector(declaration.configuration))
 
 
 def _fact_description(fact: _Fact) -> str:
@@ -149,24 +134,9 @@ def _fact_description(fact: _Fact) -> str:
     return f"the {fact.kind} prerequisite for {selectors}"
 
 
-def _plan_rule(index: int, declaration: _RuleDeclaration) -> _PlannedRule:
-    if isinstance(declaration, _DeclaredRule):
-        facts = declaration.rule_type.facts(declaration.configuration)
-        return _PlannedRule(
-            index, declaration, facts.requires, facts.optional_requires, facts.produces
-        )
-    if isinstance(declaration, _EndpointNearFeatureRule):
-        requires = tuple(
-            fact
-            for layer in (declaration.line_layer, declaration.target_layer)
-            for fact in _spatial_requirements(layer)
-        )
-        optional_requires = (
-            _coordinate_range_fact(declaration.line_layer),
-            _coordinate_range_fact(declaration.target_layer),
-        )
-        return _PlannedRule(index, declaration, requires, optional_requires, ())
-    raise AssertionError("sealed Rule declaration type is unknown")
+def _plan_rule(index: int, declaration: _DeclaredRule[Any]) -> _PlannedRule:
+    facts = declaration.rule_type.facts(declaration.configuration)
+    return _PlannedRule(index, declaration, facts.requires, facts.optional_requires, facts.produces)
 
 
 def _resolve_optional_requirements(

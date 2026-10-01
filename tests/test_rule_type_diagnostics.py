@@ -33,6 +33,22 @@ _LINES_SPATIALLY_USABLE = (
     )
     + _RULE.format(rule_id="lines_valid", rule_type="geometry_valid", config="{layer: lines}")
 )
+_POINTS_SPATIALLY_USABLE = (
+    _RULE.format(
+        rule_id="points_required", rule_type="required_layers", config="{layers: [points]}"
+    )
+    + _RULE.format(rule_id="points_crs", rule_type="crs_present", config="{layer: points}")
+    + _RULE.format(rule_id="points_crs_matches", rule_type="crs_matches", config="{layer: points}")
+    + _RULE.format(
+        rule_id="points_not_empty", rule_type="geometry_not_empty", config="{layer: points}"
+    )
+    + _RULE.format(rule_id="points_valid", rule_type="geometry_valid", config="{layer: points}")
+)
+_INVALID_ENDPOINT_CRS = (
+    "invalid_endpoint_crs",
+    "$.expected_crs",
+    "endpoint_near_feature requires a projected CRS with compatible known metre conversions.",
+)
 _MISSING_BOUNDARY = (
     "missing_boundary",
     "$.boundary",
@@ -41,12 +57,12 @@ _MISSING_BOUNDARY = (
 _BOUNDARY = "boundary: {bbox: [0, 0, 10, 10]}\n"
 
 
-def _contract(rules: str, boundary: str = "") -> bytes:
+def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -> bytes:
     return (
         "schema_version: 1\n"
         "contract_id: phase01-reference\n"
         "contract_version: 1.0.0\n"
-        "expected_crs: EPSG:2180\n"
+        f"expected_crs: {expected_crs}\n"
         f"{boundary}"
         f"rules:\n{rules}"
     ).encode()
@@ -609,6 +625,176 @@ def test_boundary_rule_type_plan_diagnostics_keep_their_exact_wording(
     expected: tuple[tuple[str, str, str], ...],
 ) -> None:
     assert _diagnostics(_contract(rules, _BOUNDARY)) == expected
+
+
+@pytest.mark.parametrize(
+    ("rules", "expected_crs", "expected"),
+    [
+        pytest.param(
+            _RULE.format(rule_id="a", rule_type="endpoint_near_feature", config="{unexpected: 1}"),
+            "EPSG:2180",
+            (
+                (
+                    "invalid_layer_name",
+                    "$.rules[0].config.line_layer",
+                    "Rule layer must be non-empty text.",
+                ),
+                (
+                    "missing_required_field",
+                    "$.rules[0].config.line_layer",
+                    "endpoint_near_feature config is missing line_layer.",
+                ),
+                (
+                    "invalid_max_distance",
+                    "$.rules[0].config.max_distance_m",
+                    "endpoint_near_feature max_distance_m must be positive and finite.",
+                ),
+                (
+                    "missing_required_field",
+                    "$.rules[0].config.max_distance_m",
+                    "endpoint_near_feature config is missing max_distance_m.",
+                ),
+                (
+                    "invalid_layer_name",
+                    "$.rules[0].config.target_layer",
+                    "Rule layer must be non-empty text.",
+                ),
+                (
+                    "missing_required_field",
+                    "$.rules[0].config.target_layer",
+                    "endpoint_near_feature config is missing target_layer.",
+                ),
+                (
+                    "unknown_field",
+                    "$.rules[0].config.unexpected",
+                    "endpoint_near_feature config contains an unknown field.",
+                ),
+            ),
+            id="endpoint_near_feature-missing-fields-are-also-invalid",
+        ),
+        pytest.param(
+            _RULE.format(
+                rule_id="a",
+                rule_type="endpoint_near_feature",
+                config="{line_layer: '', target_layer: " + "x" * 4097 + ", max_distance_m: 0}",
+            ),
+            "EPSG:2180",
+            (
+                (
+                    "invalid_layer_name",
+                    "$.rules[0].config.line_layer",
+                    "Rule layer must be non-empty text.",
+                ),
+                (
+                    "invalid_max_distance",
+                    "$.rules[0].config.max_distance_m",
+                    "endpoint_near_feature max_distance_m must be positive and finite.",
+                ),
+                (
+                    "text_too_large",
+                    "$.rules[0].config.target_layer",
+                    "Validation Contract text exceeds the byte limit.",
+                ),
+            ),
+            id="endpoint_near_feature-empty-layer-oversized-layer-and-zero-distance",
+        ),
+        pytest.param(
+            _RULE.format(
+                rule_id="a",
+                rule_type="endpoint_near_feature",
+                config="{line_layer: lines, target_layer: points, max_distance_m: .inf}",
+            ),
+            "EPSG:2180",
+            (
+                (
+                    "invalid_max_distance",
+                    "$.rules[0].config.max_distance_m",
+                    "endpoint_near_feature max_distance_m must be positive and finite.",
+                ),
+            ),
+            id="endpoint_near_feature-infinite-distance",
+        ),
+        pytest.param(
+            _RULE.format(rule_id="a", rule_type="endpoint_near_feature", config="lines"),
+            "EPSG:4326",
+            (
+                _INVALID_ENDPOINT_CRS,
+                (
+                    "invalid_rule_config",
+                    "$.rules[0].config",
+                    "Rule config must be a mapping.",
+                ),
+            ),
+            id="endpoint_near_feature-needs-projected-crs-even-with-invalid-config",
+        ),
+        pytest.param(
+            _LINES_SPATIALLY_USABLE
+            + _POINTS_SPATIALLY_USABLE
+            + _RULE.format(
+                rule_id="near",
+                rule_type="endpoint_near_feature",
+                config="{line_layer: lines, target_layer: points, max_distance_m: 5}",
+            )
+            + _RULE.format(
+                rule_id="nearer",
+                rule_type="endpoint_near_feature",
+                config="{line_layer: lines, target_layer: points, max_distance_m: 1}",
+            ),
+            "EPSG:2180",
+            (
+                (
+                    "repeated_rule_selector",
+                    "$.rules[10]",
+                    "Only one Rule of this type may use the same exact selector.",
+                ),
+                (
+                    "repeated_rule_selector",
+                    "$.rules[11]",
+                    "Only one Rule of this type may use the same exact selector.",
+                ),
+            ),
+            id="endpoint_near_feature-repeated-selector",
+        ),
+        pytest.param(
+            _LINES_SPATIALLY_USABLE
+            + _RULE.format(
+                rule_id="near",
+                rule_type="endpoint_near_feature",
+                config="{line_layer: lines, target_layer: points, max_distance_m: 5}",
+            ),
+            "EPSG:2180",
+            (
+                (
+                    "missing_prerequisite_provider",
+                    "$.rules[5]",
+                    "No Rule provides the layer_present prerequisite for 'points'.",
+                ),
+                (
+                    "missing_prerequisite_provider",
+                    "$.rules[5]",
+                    "No Rule provides the crs_matches prerequisite for 'points'.",
+                ),
+                (
+                    "missing_prerequisite_provider",
+                    "$.rules[5]",
+                    "No Rule provides the geometry_usable prerequisite for 'points'.",
+                ),
+                (
+                    "missing_prerequisite_provider",
+                    "$.rules[5]",
+                    "No Rule provides the geometry_valid prerequisite for 'points'.",
+                ),
+            ),
+            id="endpoint_near_feature-requires-target-spatial-providers",
+        ),
+    ],
+)
+def test_endpoint_near_feature_diagnostics_keep_their_exact_wording(
+    rules: str,
+    expected_crs: str,
+    expected: tuple[tuple[str, str, str], ...],
+) -> None:
+    assert _diagnostics(_contract(rules, expected_crs=expected_crs)) == expected
 
 
 def _diagnostics(contract: bytes) -> tuple[tuple[object, object, object], ...]:
