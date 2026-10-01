@@ -14,7 +14,6 @@ from shapely.geometry import LineString, MultiLineString, Point
 from shapely.geometry.base import BaseGeometry
 
 from geolint_core import (
-    Finding,
     ResourceBudget,
     ResultProvenance,
     RuleOutcome,
@@ -25,7 +24,6 @@ from geolint_core import (
     Verdict,
     __version__,
 )
-from geolint_core._canonical_json import canonical_json_bytes
 from geolint_core._contracts import (
     _Boundary,
     _EndpointNearFeatureRule,
@@ -37,6 +35,15 @@ from geolint_core._contracts import (
     _ValidationContract,
 )
 from geolint_core._execution import _ExecutionGuard
+from geolint_core._findings import (
+    _CollectedFindings,
+    _FeatureTarget,
+    _FieldTarget,
+    _FindingHandle,
+    _FindingsCollector,
+    _LayerTarget,
+    _RuleFindings,
+)
 from geolint_core._ingestion import (
     _CrsStatus,
     _DeliverySnapshot,
@@ -77,20 +84,6 @@ _LOGICAL_FIELD_TYPES = {
 
 
 @dataclass(frozen=True)
-class _FindingDraft:
-    declaration_index: int
-    reference: str
-    rule_id: str
-    severity: Severity
-    suggested_action: str
-    sort_key: tuple[bytes, ...]
-    message: str
-    target: dict[str, object]
-    details: dict[str, object]
-    diagnostic_geometry: dict[str, object] | None = None
-
-
-@dataclass(frozen=True)
 class _ObservedValue:
     canonical_bytes: bytes
     value_type: str
@@ -114,12 +107,12 @@ class _ObservedValue:
 @dataclass(frozen=True)
 class _OutcomeDraft:
     status: RuleOutcomeStatus
-    root_references: tuple[str, ...] = ()
+    root_references: tuple[_FindingHandle, ...] = ()
 
 
 @dataclass(frozen=True)
 class _FactAvailability:
-    root_references: tuple[str, ...] = ()
+    root_references: tuple[_FindingHandle, ...] = ()
     excluded_feature_indexes: tuple[int, ...] = ()
 
 
@@ -136,7 +129,7 @@ class _ExecutionContext:
     def record(self, fact: _Fact, availability: _FactAvailability) -> None:
         self.facts[fact] = availability
 
-    def root_references_for(self, facts: tuple[_Fact, ...]) -> tuple[str, ...]:
+    def root_references_for(self, facts: tuple[_Fact, ...]) -> tuple[_FindingHandle, ...]:
         return tuple(
             dict.fromkeys(
                 root for required in facts for root in self.facts[required].root_references
@@ -171,7 +164,7 @@ def evaluate_rule_plan(
 ) -> ValidationResult:
     available_layers = {layer.name: layer for layer in package_snapshot.layers}
     context = _ExecutionContext(guard=guard)
-    finding_drafts: list[_FindingDraft] = []
+    collector = _FindingsCollector(max_findings=resource_budget.max_findings)
     outcome_drafts: dict[int, _OutcomeDraft] = {}
 
     for planned_rule in plan.execution_order:
@@ -190,167 +183,103 @@ def evaluate_rule_plan(
             continue
 
         rule = planned_rule.declaration
+        rule_findings = collector.for_rule(planned_rule)
         if isinstance(rule, _RequiredLayersRule):
             for layer in rule.layers:
                 fact = _Fact(_FactKind.LAYER_PRESENT, (layer,))
-                reference = f"{planned_rule.declaration_index}:layer:{layer}"
-                if _record_required_fact(
-                    context,
-                    fact,
-                    is_available=layer in available_layers,
-                    missing_reference=reference,
-                ):
+                if layer in available_layers:
+                    context.record(fact, _FactAvailability())
                     continue
-                _append_finding_draft(
-                    finding_drafts,
-                    _FindingDraft(
-                        declaration_index=planned_rule.declaration_index,
-                        reference=reference,
-                        rule_id=rule.rule_id,
-                        severity=rule.severity,
-                        suggested_action=rule.suggested_action,
-                        sort_key=(layer.encode("utf-8"),),
-                        message=f"Required layer '{layer}' is missing.",
-                        target={"kind": "layer", "layer": layer},
-                        details={"layer": layer},
-                    ),
-                    max_findings=resource_budget.max_findings,
+                finding = rule_findings.emit(
+                    _LayerTarget(layer),
+                    f"Required layer '{layer}' is missing.",
+                    {"layer": layer},
                 )
+                context.record(fact, _FactAvailability(root_references=(finding,)))
         elif isinstance(rule, _RequiredColumnsRule):
             available_fields = {field.name for field in available_layers[rule.layer].fields}
             for column in rule.columns:
                 fact = _Fact(_FactKind.FIELD_PRESENT, (rule.layer, column))
-                reference = f"{planned_rule.declaration_index}:field:{column}"
-                if _record_required_fact(
-                    context,
-                    fact,
-                    is_available=column in available_fields,
-                    missing_reference=reference,
-                ):
+                if column in available_fields:
+                    context.record(fact, _FactAvailability())
                     continue
-                _append_finding_draft(
-                    finding_drafts,
-                    _FindingDraft(
-                        declaration_index=planned_rule.declaration_index,
-                        reference=reference,
-                        rule_id=rule.rule_id,
-                        severity=rule.severity,
-                        suggested_action=rule.suggested_action,
-                        sort_key=(rule.layer.encode("utf-8"), column.encode("utf-8")),
-                        message=f"Required column '{column}' is missing from layer '{rule.layer}'.",
-                        target={"kind": "field", "layer": rule.layer, "field": column},
-                        details={"layer": rule.layer, "field": column},
-                    ),
-                    max_findings=resource_budget.max_findings,
+                finding = rule_findings.emit(
+                    _FieldTarget(rule.layer, column),
+                    f"Required column '{column}' is missing from layer '{rule.layer}'.",
+                    {"layer": rule.layer, "field": column},
                 )
+                context.record(fact, _FactAvailability(root_references=(finding,)))
         elif isinstance(rule, _FieldTypesRule):
             field_snapshot = next(
                 field for field in available_layers[rule.layer].fields if field.name == rule.field
             )
             actual_type = (field_snapshot.ogr_type, field_snapshot.ogr_subtype)
             if actual_type not in _LOGICAL_FIELD_TYPES[rule.expected_type]:
-                _append_finding_draft(
-                    finding_drafts,
-                    _FindingDraft(
-                        declaration_index=planned_rule.declaration_index,
-                        reference=(
-                            f"{planned_rule.declaration_index}:field_type:{rule.layer}:{rule.field}"
-                        ),
-                        rule_id=rule.rule_id,
-                        severity=rule.severity,
-                        suggested_action=rule.suggested_action,
-                        sort_key=(rule.layer.encode("utf-8"), rule.field.encode("utf-8")),
-                        message=(
-                            f"Field '{rule.field}' in layer '{rule.layer}' has source type "
-                            f"'{field_snapshot.ogr_type}/{field_snapshot.ogr_subtype}', not "
-                            f"expected logical type '{rule.expected_type}'."
-                        ),
-                        target={"kind": "field", "layer": rule.layer, "field": rule.field},
-                        details={
-                            "layer": rule.layer,
-                            "field": rule.field,
-                            "expected_type": rule.expected_type,
-                            "actual_ogr_type": field_snapshot.ogr_type,
-                            "actual_ogr_subtype": field_snapshot.ogr_subtype,
-                        },
+                rule_findings.emit(
+                    _FieldTarget(rule.layer, rule.field),
+                    (
+                        f"Field '{rule.field}' in layer '{rule.layer}' has source type "
+                        f"'{field_snapshot.ogr_type}/{field_snapshot.ogr_subtype}', not "
+                        f"expected logical type '{rule.expected_type}'."
                     ),
-                    max_findings=resource_budget.max_findings,
+                    {
+                        "layer": rule.layer,
+                        "field": rule.field,
+                        "expected_type": rule.expected_type,
+                        "actual_ogr_type": field_snapshot.ogr_type,
+                        "actual_ogr_subtype": field_snapshot.ogr_subtype,
+                    },
                 )
         elif isinstance(rule, _UniqueValuesRule):
             _evaluate_unique_values(
-                finding_drafts,
-                planned_rule,
+                rule_findings,
                 rule,
                 available_layers[rule.layer],
                 expected_crs=contract.expected_crs,
-                max_findings=resource_budget.max_findings,
                 guard=guard,
             )
         elif isinstance(rule, _LayerRule) and rule.rule_type == "crs_present":
-            _evaluate_crs_present(
-                context,
-                finding_drafts,
-                planned_rule,
-                rule,
-                available_layers[rule.layer],
-                max_findings=resource_budget.max_findings,
-            )
+            _evaluate_crs_present(context, rule_findings, rule, available_layers[rule.layer])
         elif isinstance(rule, _LayerRule) and rule.rule_type == "crs_matches":
             _evaluate_crs_matches(
                 context,
-                finding_drafts,
-                planned_rule,
+                rule_findings,
                 rule,
                 available_layers[rule.layer],
                 expected_crs=contract.expected_crs,
-                max_findings=resource_budget.max_findings,
             )
         elif isinstance(rule, _LayerRule) and rule.rule_type == "geometry_not_empty":
-            _evaluate_geometry_not_empty(
-                context,
-                finding_drafts,
-                planned_rule,
-                rule,
-                available_layers[rule.layer],
-                max_findings=resource_budget.max_findings,
-            )
+            _evaluate_geometry_not_empty(context, rule_findings, rule, available_layers[rule.layer])
         elif isinstance(rule, _LayerRule) and rule.rule_type == "geometry_valid":
             _evaluate_geometry_valid(
-                context,
-                finding_drafts,
-                planned_rule,
-                rule,
-                available_layers[rule.layer],
-                max_findings=resource_budget.max_findings,
+                context, rule_findings, planned_rule, rule, available_layers[rule.layer]
             )
         elif isinstance(rule, _LayerRule) and rule.rule_type == "coordinate_range":
             if contract.boundary is None:
                 raise AssertionError("coordinate_range requires a Boundary")
             _evaluate_coordinate_range(
                 context,
-                finding_drafts,
+                rule_findings,
                 planned_rule,
                 rule,
                 available_layers[rule.layer],
                 contract.boundary,
-                max_findings=resource_budget.max_findings,
             )
         elif isinstance(rule, _LayerRule) and rule.rule_type == "within_boundary":
             if contract.boundary is None:
                 raise AssertionError("within_boundary requires a Boundary")
             _evaluate_within_boundary(
                 context,
-                finding_drafts,
+                rule_findings,
                 planned_rule,
                 rule,
                 available_layers[rule.layer],
                 contract.boundary,
-                max_findings=resource_budget.max_findings,
             )
         elif isinstance(rule, _EndpointNearFeatureRule):
             _evaluate_endpoint_near_feature(
                 context,
-                finding_drafts,
+                rule_findings,
                 planned_rule,
                 rule,
                 available_layers[rule.line_layer],
@@ -365,31 +294,10 @@ def evaluate_rule_plan(
             )
         outcome_drafts[planned_rule.declaration_index] = _OutcomeDraft(RuleOutcomeStatus.COMPLETED)
 
-    finding_drafts.sort(key=_finding_order_key)
-    finding_ids = {
-        draft.reference: f"F{index:06d}" for index, draft in enumerate(finding_drafts, start=1)
-    }
-
-    findings = tuple(
-        Finding(
-            finding_id=finding_ids[draft.reference],
-            rule_id=draft.rule_id,
-            severity=draft.severity,
-            message=draft.message,
-            suggested_action=draft.suggested_action,
-            target=draft.target,
-            details=draft.details,
-            diagnostic_geometry=draft.diagnostic_geometry,
-        )
-        for draft in finding_drafts
-    )
+    collected = collector.collect()
+    findings = collected.findings
     rule_outcomes = tuple(
-        _finalize_outcome(
-            rule,
-            outcome_drafts[rule.declaration_index],
-            sum(draft.declaration_index == rule.declaration_index for draft in finding_drafts),
-            finding_ids,
-        )
+        _finalize_outcome(rule, outcome_drafts[rule.declaration_index], collected)
         for rule in plan.declaration_order
     )
     severity_counts = {
@@ -448,32 +356,14 @@ def evaluate_rule_plan(
     return result
 
 
-def _record_required_fact(
-    context: _ExecutionContext,
-    fact: _Fact,
-    *,
-    is_available: bool,
-    missing_reference: str,
-) -> bool:
-    context.record(
-        fact,
-        _FactAvailability(root_references=() if is_available else (missing_reference,)),
-    )
-    return is_available
-
-
 def _evaluate_crs_present(
     context: _ExecutionContext,
-    finding_drafts: list[_FindingDraft],
-    planned_rule: _PlannedRule,
+    findings: _RuleFindings,
     rule: _LayerRule,
     layer_snapshot: _LayerSnapshot,
-    *,
-    max_findings: int,
 ) -> None:
     geometry = layer_snapshot.geometry
     crs = None if geometry is None else geometry.crs
-    reference = f"{planned_rule.declaration_index}:crs:{rule.layer}"
     fact = _Fact(_FactKind.CRS_PRESENT, (rule.layer,))
     if geometry is not None and geometry.crs_status is _CrsStatus.UNUSABLE:
         reason = "unusable"
@@ -488,38 +378,26 @@ def _evaluate_crs_present(
     else:
         reason = "missing"
 
-    context.record(fact, _FactAvailability(root_references=(reference,)))
     message = (
         f"Layer '{rule.layer}' has no coordinate reference system."
         if reason == "missing"
         else f"Layer '{rule.layer}' has an unusable coordinate reference system."
     )
-    _append_finding_draft(
-        finding_drafts,
-        _FindingDraft(
-            declaration_index=planned_rule.declaration_index,
-            reference=reference,
-            rule_id=rule.rule_id,
-            severity=rule.severity,
-            suggested_action=rule.suggested_action,
-            sort_key=(rule.layer.encode("utf-8"),),
-            message=message,
-            target={"kind": "layer", "layer": rule.layer},
-            details={"layer": rule.layer, "reason": reason},
-        ),
-        max_findings=max_findings,
+    finding = findings.emit(
+        _LayerTarget(rule.layer),
+        message,
+        {"layer": rule.layer, "reason": reason},
     )
+    context.record(fact, _FactAvailability(root_references=(finding,)))
 
 
 def _evaluate_crs_matches(
     context: _ExecutionContext,
-    finding_drafts: list[_FindingDraft],
-    planned_rule: _PlannedRule,
+    findings: _RuleFindings,
     rule: _LayerRule,
     layer_snapshot: _LayerSnapshot,
     *,
     expected_crs: str,
-    max_findings: int,
 ) -> None:
     geometry = layer_snapshot.geometry
     if geometry is None or geometry.crs is None:
@@ -533,36 +411,25 @@ def _evaluate_crs_matches(
             "The validation engine could not evaluate a usable CRS.",
         ) from error
 
-    reference = f"{planned_rule.declaration_index}:crs_mismatch:{rule.layer}"
     fact = _Fact(_FactKind.CRS_MATCHES, (rule.layer,))
     if actual.equals(expected, ignore_axis_order=True):
         context.record(fact, _FactAvailability())
         return
 
-    context.record(fact, _FactAvailability(root_references=(reference,)))
     actual_identifier = _crs_identifier(actual)
-    _append_finding_draft(
-        finding_drafts,
-        _FindingDraft(
-            declaration_index=planned_rule.declaration_index,
-            reference=reference,
-            rule_id=rule.rule_id,
-            severity=rule.severity,
-            suggested_action=rule.suggested_action,
-            sort_key=(rule.layer.encode("utf-8"),),
-            message=(
-                f"Layer '{rule.layer}' uses coordinate reference system "
-                f"'{actual_identifier}', not expected '{expected_crs}'."
-            ),
-            target={"kind": "layer", "layer": rule.layer},
-            details={
-                "layer": rule.layer,
-                "actual_crs": actual_identifier,
-                "expected_crs": expected_crs,
-            },
+    finding = findings.emit(
+        _LayerTarget(rule.layer),
+        (
+            f"Layer '{rule.layer}' uses coordinate reference system "
+            f"'{actual_identifier}', not expected '{expected_crs}'."
         ),
-        max_findings=max_findings,
+        {
+            "layer": rule.layer,
+            "actual_crs": actual_identifier,
+            "expected_crs": expected_crs,
+        },
     )
+    context.record(fact, _FactAvailability(root_references=(finding,)))
 
 
 def _crs_identifier(crs: CRS) -> str:
@@ -575,33 +442,19 @@ def _crs_identifier(crs: CRS) -> str:
 
 def _evaluate_geometry_not_empty(
     context: _ExecutionContext,
-    finding_drafts: list[_FindingDraft],
-    planned_rule: _PlannedRule,
+    findings: _RuleFindings,
     rule: _LayerRule,
     layer_snapshot: _LayerSnapshot,
-    *,
-    max_findings: int,
 ) -> None:
     fact = _Fact(_FactKind.GEOMETRY_USABLE, (rule.layer,))
     geometry = layer_snapshot.geometry
     if geometry is None:
-        reference = f"{planned_rule.declaration_index}:geometry_column:{rule.layer}"
-        context.record(fact, _FactAvailability(root_references=(reference,)))
-        _append_finding_draft(
-            finding_drafts,
-            _FindingDraft(
-                declaration_index=planned_rule.declaration_index,
-                reference=reference,
-                rule_id=rule.rule_id,
-                severity=rule.severity,
-                suggested_action=rule.suggested_action,
-                sort_key=(rule.layer.encode("utf-8"),),
-                message=f"Layer '{rule.layer}' has no geometry column.",
-                target={"kind": "layer", "layer": rule.layer},
-                details={"layer": rule.layer, "reason": "missing_geometry_column"},
-            ),
-            max_findings=max_findings,
+        finding = findings.emit(
+            _LayerTarget(rule.layer),
+            f"Layer '{rule.layer}' has no geometry column.",
+            {"layer": rule.layer, "reason": "missing_geometry_column"},
         )
+        context.record(fact, _FactAvailability(root_references=(finding,)))
         return
 
     excluded: list[int] = []
@@ -615,36 +468,20 @@ def _evaluate_geometry_not_empty(
         else:
             continue
         excluded.append(feature_index)
-        _append_finding_draft(
-            finding_drafts,
-            _FindingDraft(
-                declaration_index=planned_rule.declaration_index,
-                reference=f"{planned_rule.declaration_index}:feature:{feature_index}",
-                rule_id=rule.rule_id,
-                severity=rule.severity,
-                suggested_action=rule.suggested_action,
-                sort_key=(rule.layer.encode("utf-8"), feature_index.to_bytes(8, "big")),
-                message=(f"Feature {feature_index} in layer '{rule.layer}' has {reason} geometry."),
-                target={
-                    "kind": "feature",
-                    "layer": rule.layer,
-                    "feature_ref": {"index": feature_index},
-                },
-                details={"layer": rule.layer, "reason": reason},
-            ),
-            max_findings=max_findings,
+        findings.emit(
+            _FeatureTarget(rule.layer, feature_index),
+            f"Feature {feature_index} in layer '{rule.layer}' has {reason} geometry.",
+            {"layer": rule.layer, "reason": reason},
         )
     context.record(fact, _FactAvailability(excluded_feature_indexes=tuple(excluded)))
 
 
 def _evaluate_geometry_valid(
     context: _ExecutionContext,
-    finding_drafts: list[_FindingDraft],
+    findings: _RuleFindings,
     planned_rule: _PlannedRule,
     rule: _LayerRule,
     layer_snapshot: _LayerSnapshot,
-    *,
-    max_findings: int,
 ) -> None:
     geometry = layer_snapshot.geometry
     if geometry is None:
@@ -661,30 +498,16 @@ def _evaluate_geometry_valid(
         if state.is_valid is not False:
             continue
         excluded.append(feature_index)
-        _append_finding_draft(
-            finding_drafts,
-            _FindingDraft(
-                declaration_index=planned_rule.declaration_index,
-                reference=f"{planned_rule.declaration_index}:feature:{feature_index}",
-                rule_id=rule.rule_id,
-                severity=rule.severity,
-                suggested_action=rule.suggested_action,
-                sort_key=(rule.layer.encode("utf-8"), feature_index.to_bytes(8, "big")),
-                message=f"Feature {feature_index} in layer '{rule.layer}' has invalid geometry.",
-                target={
-                    "kind": "feature",
-                    "layer": rule.layer,
-                    "feature_ref": {"index": feature_index},
-                },
-                details={
-                    "layer": rule.layer,
-                    "reason": "invalid",
-                    "geometry_type": state.geometry_type,
-                    "has_z": state.has_z,
-                    "has_m": state.has_m,
-                },
-            ),
-            max_findings=max_findings,
+        findings.emit(
+            _FeatureTarget(rule.layer, feature_index),
+            f"Feature {feature_index} in layer '{rule.layer}' has invalid geometry.",
+            {
+                "layer": rule.layer,
+                "reason": "invalid",
+                "geometry_type": state.geometry_type,
+                "has_z": state.has_z,
+                "has_m": state.has_m,
+            },
         )
     context.record(
         _Fact(_FactKind.GEOMETRY_VALID, (rule.layer,)),
@@ -694,13 +517,11 @@ def _evaluate_geometry_valid(
 
 def _evaluate_coordinate_range(
     context: _ExecutionContext,
-    finding_drafts: list[_FindingDraft],
+    findings: _RuleFindings,
     planned_rule: _PlannedRule,
     rule: _LayerRule,
     layer_snapshot: _LayerSnapshot,
     boundary: _Boundary,
-    *,
-    max_findings: int,
 ) -> None:
     geometry_column = layer_snapshot.geometry
     if geometry_column is None:
@@ -724,32 +545,14 @@ def _evaluate_coordinate_range(
         if out_of_range is None:
             continue
         excluded.append(feature_index)
-        _append_finding_draft(
-            finding_drafts,
-            _FindingDraft(
-                declaration_index=planned_rule.declaration_index,
-                reference=f"{planned_rule.declaration_index}:feature:{feature_index}",
-                rule_id=rule.rule_id,
-                severity=rule.severity,
-                suggested_action=rule.suggested_action,
-                sort_key=(rule.layer.encode("utf-8"), feature_index.to_bytes(8, "big")),
-                message=(
-                    f"Feature {feature_index} in layer '{rule.layer}' has coordinates "
-                    "outside the Boundary BBOX."
-                ),
-                target={
-                    "kind": "feature",
-                    "layer": rule.layer,
-                    "feature_ref": {"index": feature_index},
-                },
-                details={"layer": rule.layer, "reason": "out_of_range"},
-                diagnostic_geometry=(
-                    {"type": "Point", "coordinates": out_of_range}
-                    if all(isfinite(value) for value in out_of_range)
-                    else None
-                ),
+        findings.emit(
+            _FeatureTarget(rule.layer, feature_index),
+            (
+                f"Feature {feature_index} in layer '{rule.layer}' has coordinates "
+                "outside the Boundary BBOX."
             ),
-            max_findings=max_findings,
+            {"layer": rule.layer, "reason": "out_of_range"},
+            out_of_range if all(isfinite(value) for value in out_of_range) else None,
         )
     context.record(
         _Fact(_FactKind.COORDINATE_IN_RANGE, (rule.layer,)),
@@ -759,13 +562,11 @@ def _evaluate_coordinate_range(
 
 def _evaluate_within_boundary(
     context: _ExecutionContext,
-    finding_drafts: list[_FindingDraft],
+    findings: _RuleFindings,
     planned_rule: _PlannedRule,
     rule: _LayerRule,
     layer_snapshot: _LayerSnapshot,
     boundary: _Boundary,
-    *,
-    max_findings: int,
 ) -> None:
     geometry_column = layer_snapshot.geometry
     if geometry_column is None:
@@ -787,36 +588,20 @@ def _evaluate_within_boundary(
             ) from error
         if covered:
             continue
-        diagnostic: dict[str, object] | None = None
+        diagnostic_point: tuple[float, float] | None = None
         try:
             outside = geometry.difference(boundary.geometry)
             if not outside.is_empty:
                 point = outside.representative_point()
                 if isfinite(point.x) and isfinite(point.y):
-                    diagnostic = {"type": "Point", "coordinates": (point.x, point.y)}
+                    diagnostic_point = (point.x, point.y)
         except ShapelyError:
             pass
-        _append_finding_draft(
-            finding_drafts,
-            _FindingDraft(
-                declaration_index=planned_rule.declaration_index,
-                reference=f"{planned_rule.declaration_index}:feature:{feature_index}",
-                rule_id=rule.rule_id,
-                severity=rule.severity,
-                suggested_action=rule.suggested_action,
-                sort_key=(rule.layer.encode("utf-8"), feature_index.to_bytes(8, "big")),
-                message=(
-                    f"Feature {feature_index} in layer '{rule.layer}' extends outside the Boundary."
-                ),
-                target={
-                    "kind": "feature",
-                    "layer": rule.layer,
-                    "feature_ref": {"index": feature_index},
-                },
-                details={"layer": rule.layer, "reason": "outside_boundary"},
-                diagnostic_geometry=diagnostic,
-            ),
-            max_findings=max_findings,
+        findings.emit(
+            _FeatureTarget(rule.layer, feature_index),
+            f"Feature {feature_index} in layer '{rule.layer}' extends outside the Boundary.",
+            {"layer": rule.layer, "reason": "outside_boundary"},
+            diagnostic_point,
         )
 
 
@@ -840,7 +625,7 @@ def _outer_line_endpoints(geometry: BaseGeometry) -> tuple[tuple[float, float], 
 
 def _evaluate_endpoint_near_feature(
     context: _ExecutionContext,
-    finding_drafts: list[_FindingDraft],
+    findings: _RuleFindings,
     planned_rule: _PlannedRule,
     rule: _EndpointNearFeatureRule,
     line_layer: _LayerSnapshot,
@@ -906,32 +691,18 @@ def _evaluate_endpoint_near_feature(
         endpoints = context.endpoint_cache[endpoint_key]
         if endpoints is None or not endpoints:
             reason = "nonlinear_geometry" if endpoints is None else "closed_line"
-            _append_finding_draft(
-                finding_drafts,
-                _FindingDraft(
-                    declaration_index=planned_rule.declaration_index,
-                    reference=f"{planned_rule.declaration_index}:feature:{feature_index}",
-                    rule_id=rule.rule_id,
-                    severity=rule.severity,
-                    suggested_action=rule.suggested_action,
-                    sort_key=(rule.line_layer.encode(), feature_index.to_bytes(8, "big")),
-                    message=(
-                        f"Feature {feature_index} in layer '{rule.line_layer}' "
-                        "has no outer line endpoints."
-                    ),
-                    target={
-                        "kind": "feature",
-                        "layer": rule.line_layer,
-                        "feature_ref": {"index": feature_index},
-                    },
-                    details={
-                        "reason": reason,
-                        "nearest_target_feature_ref": None,
-                        "distance_m": None,
-                        "max_distance_m": rule.max_distance_m,
-                    },
+            findings.emit(
+                _FeatureTarget(rule.line_layer, feature_index),
+                (
+                    f"Feature {feature_index} in layer '{rule.line_layer}' "
+                    "has no outer line endpoints."
                 ),
-                max_findings=resource_budget.max_findings,
+                {
+                    "reason": reason,
+                    "nearest_target_feature_ref": None,
+                    "distance_m": None,
+                    "max_distance_m": rule.max_distance_m,
+                },
             )
             continue
         for endpoint_index, endpoint in enumerate(endpoints):
@@ -939,8 +710,7 @@ def _evaluate_endpoint_near_feature(
             if len(batch) == batch_size:
                 rule_candidate_pairs += _evaluate_endpoint_batch(
                     context,
-                    finding_drafts,
-                    planned_rule,
+                    findings,
                     rule,
                     tree,
                     target_indexes,
@@ -953,8 +723,7 @@ def _evaluate_endpoint_near_feature(
     if batch:
         _evaluate_endpoint_batch(
             context,
-            finding_drafts,
-            planned_rule,
+            findings,
             rule,
             tree,
             target_indexes,
@@ -967,8 +736,7 @@ def _evaluate_endpoint_near_feature(
 
 def _evaluate_endpoint_batch(
     context: _ExecutionContext,
-    finding_drafts: list[_FindingDraft],
-    planned_rule: _PlannedRule,
+    findings: _RuleFindings,
     rule: _EndpointNearFeatureRule,
     tree: STRtree | None,
     target_indexes: tuple[int, ...],
@@ -1021,52 +789,32 @@ def _evaluate_endpoint_batch(
         if distance_m is not None and distance_m <= rule.max_distance_m:
             continue
         nearest_index = nearest[1] if nearest is not None else None
-        _append_finding_draft(
-            finding_drafts,
-            _FindingDraft(
-                declaration_index=planned_rule.declaration_index,
-                reference=f"{planned_rule.declaration_index}:feature:{feature_index}:endpoint:{endpoint_index}",
-                rule_id=rule.rule_id,
-                severity=rule.severity,
-                suggested_action=rule.suggested_action,
-                sort_key=(
-                    rule.line_layer.encode(),
-                    feature_index.to_bytes(8, "big"),
-                    endpoint_index.to_bytes(8, "big"),
-                ),
-                message=(
-                    f"Endpoint {endpoint_index} of feature {feature_index} in layer "
-                    f"'{rule.line_layer}' is not within {rule.max_distance_m} metres "
-                    f"of an eligible feature in layer '{rule.target_layer}'."
-                ),
-                target={
-                    "kind": "feature",
-                    "layer": rule.line_layer,
-                    "feature_ref": {"index": feature_index},
-                },
-                details={
-                    "endpoint": endpoint,
-                    "nearest_target_feature_ref": (
-                        {"index": nearest_index} if nearest_index is not None else None
-                    ),
-                    "distance_m": distance_m,
-                    "max_distance_m": rule.max_distance_m,
-                },
-                diagnostic_geometry={"type": "Point", "coordinates": endpoint},
+        findings.emit(
+            _FeatureTarget(rule.line_layer, feature_index, part=endpoint_index),
+            (
+                f"Endpoint {endpoint_index} of feature {feature_index} in layer "
+                f"'{rule.line_layer}' is not within {rule.max_distance_m} metres "
+                f"of an eligible feature in layer '{rule.target_layer}'."
             ),
-            max_findings=resource_budget.max_findings,
+            {
+                "endpoint": endpoint,
+                "nearest_target_feature_ref": (
+                    {"index": nearest_index} if nearest_index is not None else None
+                ),
+                "distance_m": distance_m,
+                "max_distance_m": rule.max_distance_m,
+            },
+            endpoint,
         )
     return pair_count
 
 
 def _evaluate_unique_values(
-    finding_drafts: list[_FindingDraft],
-    planned_rule: _PlannedRule,
+    findings: _RuleFindings,
     rule: _UniqueValuesRule,
     layer_snapshot: _LayerSnapshot,
     *,
     expected_crs: str,
-    max_findings: int,
     guard: _ExecutionGuard | None = None,
 ) -> None:
     field_snapshot = next(field for field in layer_snapshot.fields if field.name == rule.field)
@@ -1099,37 +847,25 @@ def _evaluate_unique_values(
             if observed_value.is_null
             else f"Field '{rule.field}' in layer '{rule.layer}' contains a duplicate value."
         )
-        _append_finding_draft(
-            finding_drafts,
-            _FindingDraft(
-                declaration_index=planned_rule.declaration_index,
-                reference=f"{planned_rule.declaration_index}:feature:{feature_index}",
-                rule_id=rule.rule_id,
-                severity=rule.severity,
-                suggested_action=rule.suggested_action,
-                sort_key=(
-                    rule.layer.encode("utf-8"),
-                    rule.field.encode("utf-8"),
-                    feature_index.to_bytes(8, "big"),
-                ),
-                message=message,
-                target={
-                    "kind": "feature",
-                    "layer": rule.layer,
-                    "feature_ref": {"index": feature_index},
-                },
-                details={
-                    "layer": rule.layer,
-                    "field": rule.field,
-                    "observed_value": observed_value.as_details(),
-                },
-                diagnostic_geometry=_safe_representative_point(
-                    layer_snapshot,
-                    feature_index,
-                    transformer=diagnostic_transformer,
-                ),
+        findings.emit(
+            _FeatureTarget(rule.layer, feature_index),
+            message,
+            {
+                "layer": rule.layer,
+                "field": rule.field,
+                "observed_value": observed_value.as_details(),
+            },
+            _safe_representative_point(
+                layer_snapshot,
+                feature_index,
+                transformer=diagnostic_transformer,
             ),
-            max_findings=max_findings,
+            # Result schema version 1 orders these feature Findings by their field too.
+            sort_key=(
+                rule.layer.encode("utf-8"),
+                rule.field.encode("utf-8"),
+                feature_index.to_bytes(8, "big"),
+            ),
         )
 
 
@@ -1233,7 +969,7 @@ def _safe_representative_point(
     feature_index: int,
     *,
     transformer: Transformer | None,
-) -> dict[str, object] | None:
+) -> tuple[float, float] | None:
     geometry_column = layer_snapshot.geometry
     if geometry_column is None or transformer is None:
         return None
@@ -1249,7 +985,7 @@ def _safe_representative_point(
         return None
     if not isfinite(x) or not isfinite(y):
         return None
-    return {"type": "Point", "coordinates": (x, y)}
+    return (x, y)
 
 
 def _diagnostic_transformer(
@@ -1269,64 +1005,21 @@ def _diagnostic_transformer(
         return None
 
 
-def _append_finding_draft(
-    finding_drafts: list[_FindingDraft],
-    draft: _FindingDraft,
-    *,
-    max_findings: int,
-) -> None:
-    if len(finding_drafts) >= max_findings:
-        raise TechnicalFailure(
-            "validation_work_limit_exceeded",
-            "Validation exceeds the configured Finding limit.",
-        )
-    finding_drafts.append(draft)
-
-
 def _finalize_outcome(
     rule: _PlannedRule,
     draft: _OutcomeDraft,
-    finding_count: int,
-    finding_ids: dict[str, str],
+    collected: _CollectedFindings,
 ) -> RuleOutcome:
     if draft.status is RuleOutcomeStatus.COMPLETED:
         return RuleOutcome(
             rule_id=rule.declaration.rule_id,
             status=draft.status,
-            finding_count=finding_count,
+            finding_count=collected.finding_count(rule.declaration_index),
         )
     return RuleOutcome(
         rule_id=rule.declaration.rule_id,
         status=draft.status,
-        root_blocking_finding_ids=tuple(
-            sorted(
-                {finding_ids[reference] for reference in draft.root_references},
-                key=lambda finding_id: int(finding_id[1:]),
-            )
-        ),
-    )
-
-
-def _finding_order_key(draft: _FindingDraft) -> tuple[object, ...]:
-    target = draft.target
-    kind = cast(str, target["kind"])
-    kind_order = {"package": 0, "layer": 1, "field": 2, "feature": 3}
-    feature_ref = cast(dict[str, int], target["feature_ref"]) if kind == "feature" else None
-    try:
-        details = canonical_json_bytes(draft.details)
-    except (TypeError, ValueError, UnicodeError) as error:
-        raise TechnicalFailure(
-            "validation_engine_failed", "The validation engine produced an invalid detail value."
-        ) from error
-    return (
-        draft.declaration_index,
-        kind_order[kind],
-        cast(str, target.get("layer", "")).encode("utf-8"),
-        cast(str, target.get("field", "")).encode("utf-8"),
-        feature_ref["index"] if feature_ref is not None else -1,
-        details,
-        draft.message.encode("utf-8"),
-        draft.sort_key,
+        root_blocking_finding_ids=collected.ids_of(draft.root_references),
     )
 
 
