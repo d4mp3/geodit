@@ -25,7 +25,7 @@ from geolint_core import (
     Verdict,
     validate_delivery_package,
 )
-from geolint_core._ingestion import (
+from geolint_core._dataset import (
     _CrsStatus,
     _GeometryColumnSnapshot,
     _GeometryState,

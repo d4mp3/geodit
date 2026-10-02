@@ -39,7 +39,7 @@ def _evaluate(run: _RuleRun, configuration: _CrsPresentConfiguration) -> None:
     from pyproj import CRS
     from pyproj.exceptions import CRSError
 
-    from geolint_core._ingestion import _CrsStatus
+    from geolint_core._dataset import _CrsStatus
 
     layer = configuration.layer
     geometry = run.layers[layer].geometry

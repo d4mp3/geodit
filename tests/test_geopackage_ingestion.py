@@ -17,7 +17,7 @@ from geolint_core import (
     TechnicalFailure,
     Verdict,
 )
-from geolint_core._ingestion import ingest_delivery_package
+from geolint_core._dataset_artifact import read_dataset_artifact
 
 
 def _geopackage_bytes(path: Path) -> bytes:
@@ -90,7 +90,7 @@ def _geometry_state_geopackage_bytes(path: Path) -> bytes:
 def test_ingestion_detects_geopackage_from_bytes(tmp_path: Path) -> None:
     package_bytes = _geopackage_bytes(tmp_path / "source.gpkg")
 
-    snapshot = ingest_delivery_package(package_bytes)
+    snapshot = read_dataset_artifact(package_bytes)
 
     assert getattr(snapshot, "format", None) == "geopackage"
 
@@ -137,7 +137,7 @@ def test_public_validation_accepts_legacy_geopackage_application_ids(
 def test_ingestion_preserves_all_layer_names_in_discovery_order(tmp_path: Path) -> None:
     package_bytes = _geopackage_bytes(tmp_path / "source.gpkg")
 
-    snapshot = ingest_delivery_package(package_bytes)
+    snapshot = read_dataset_artifact(package_bytes)
 
     layers = getattr(snapshot, "layers", ())
     assert tuple(layer.name for layer in layers) == ("Points Exact", "Lookup Exact")
@@ -146,7 +146,7 @@ def test_ingestion_preserves_all_layer_names_in_discovery_order(tmp_path: Path) 
 def test_ingestion_preserves_fields_values_and_feature_order(tmp_path: Path) -> None:
     package_bytes = _geopackage_bytes(tmp_path / "source.gpkg")
 
-    snapshot = ingest_delivery_package(package_bytes)
+    snapshot = read_dataset_artifact(package_bytes)
 
     points, lookup = snapshot.layers
     assert tuple(field.name for field in points.fields) == (
@@ -168,7 +168,7 @@ def test_ingestion_preserves_fields_values_and_feature_order(tmp_path: Path) -> 
 def test_ingestion_preserves_declared_field_types(tmp_path: Path) -> None:
     package_bytes = _geopackage_bytes(tmp_path / "source.gpkg")
 
-    snapshot = ingest_delivery_package(package_bytes)
+    snapshot = read_dataset_artifact(package_bytes)
 
     points = snapshot.layers[0]
     assert tuple(field.ogr_type for field in points.fields) == (
@@ -186,7 +186,7 @@ def test_ingestion_preserves_declared_field_types(tmp_path: Path) -> None:
 def test_ingestion_preserves_crs_and_geometry_states(tmp_path: Path) -> None:
     package_bytes = _geopackage_bytes(tmp_path / "source.gpkg")
 
-    snapshot = ingest_delivery_package(package_bytes)
+    snapshot = read_dataset_artifact(package_bytes)
 
     points, lookup = snapshot.layers
     assert points.geometry is not None
@@ -207,7 +207,7 @@ def test_ingestion_preserves_invalid_z_m_and_mixed_geometry_observations(
 ) -> None:
     package_bytes = _geometry_state_geopackage_bytes(tmp_path / "source.gpkg")
 
-    snapshot = ingest_delivery_package(package_bytes)
+    snapshot = read_dataset_artifact(package_bytes)
 
     layer = next(layer for layer in snapshot.layers if layer.name == "Geometry States")
     assert layer.geometry is not None

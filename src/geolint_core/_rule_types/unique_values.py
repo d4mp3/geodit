@@ -14,7 +14,7 @@ from geolint_core._rule_types._rule_type import _RuleFacts, _RuleType
 if TYPE_CHECKING:
     from pyproj import Transformer
 
-    from geolint_core._ingestion import _FieldSnapshot, _LayerSnapshot
+    from geolint_core._dataset import _FieldSnapshot, _LayerSnapshot
     from geolint_core._rule_types._run import _RuleRun
 
 _OBSERVED_VALUE_DISPLAY_BYTES = 512

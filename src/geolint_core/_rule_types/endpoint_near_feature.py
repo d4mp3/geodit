@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from shapely import STRtree
     from shapely.geometry.base import BaseGeometry
 
-    from geolint_core._ingestion import _GeometryColumnSnapshot
+    from geolint_core._dataset import _GeometryColumnSnapshot
     from geolint_core._rule_types._run import _RuleRun
 
 _Endpoint = tuple[float, float]

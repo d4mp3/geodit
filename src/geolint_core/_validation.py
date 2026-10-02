@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 
 from geolint_core import ResourceBudget, RuleOutcomeStatus
 from geolint_core._contracts import _ValidationContract
+from geolint_core._dataset import _Dataset
 from geolint_core._execution import _ExecutionGuard
 from geolint_core._facts import _Fact, _FactKind
 from geolint_core._findings import (
@@ -14,7 +15,6 @@ from geolint_core._findings import (
     _FindingTarget,
     _LayerTarget,
 )
-from geolint_core._ingestion import _DeliverySnapshot
 from geolint_core._rule_plan import _RulePlan
 from geolint_core._rule_types._run import _RuleRun, _RunState
 from geolint_core._validation_result import _OutcomeDraft, _RulePlanEvaluation
@@ -60,12 +60,12 @@ class _ExecutionContext:
 def evaluate_rule_plan(
     plan: _RulePlan,
     contract: _ValidationContract,
-    package_snapshot: _DeliverySnapshot,
+    dataset: _Dataset,
     *,
     resource_budget: ResourceBudget,
     guard: _ExecutionGuard | None = None,
 ) -> _RulePlanEvaluation:
-    available_layers = {layer.name: layer for layer in package_snapshot.layers}
+    available_layers = {layer.name: layer for layer in dataset.layers}
     context = _ExecutionContext(guard=guard)
     run_state = _RunState()
     collector = _FindingsCollector(max_findings=resource_budget.max_findings)

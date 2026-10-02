@@ -8,9 +8,9 @@ from geolint_core._rule_types._rule_type import _ContractNeed, _RuleType
 
 if TYPE_CHECKING:
     from geolint_core._contracts import _Boundary
+    from geolint_core._dataset import _LayerSnapshot
     from geolint_core._facts import _Fact
     from geolint_core._findings import _FindingHandle, _FindingTarget, _RuleFindings
-    from geolint_core._ingestion import _LayerSnapshot
     from geolint_core._validation import _ExecutionContext
 
 

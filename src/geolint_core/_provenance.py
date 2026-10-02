@@ -13,13 +13,13 @@ import shapely
 
 from geolint_core import ResultProvenance, TechnicalFailure, __version__
 from geolint_core._contracts import _ValidationContract
+from geolint_core._dataset import _Dataset
 
 
 def build_result_provenance(
     contract: _ValidationContract,
+    dataset: _Dataset,
     *,
-    delivery_package_bytes: bytes,
-    delivery_package_format: str,
     validation_contract_bytes: bytes,
 ) -> ResultProvenance:
     try:
@@ -31,7 +31,7 @@ def build_result_provenance(
             "validation_engine_failed", "The validation engine build could not be identified."
         ) from error
     return ResultProvenance(
-        delivery_package_sha256=f"sha256:{sha256(delivery_package_bytes).hexdigest()}",
+        delivery_package_sha256=dataset.content_sha256,
         validation_contract_sha256=f"sha256:{sha256(validation_contract_bytes).hexdigest()}",
         engine_name="geolint_core",
         engine_version=__version__,
@@ -39,7 +39,7 @@ def build_result_provenance(
         compatibility_manifest=compatibility_manifest,
         compatibility_fingerprint=compatibility_fingerprint,
         details={
-            "delivery_package_format": delivery_package_format,
+            "delivery_package_format": dataset.format,
             "validation_contract_schema_version": contract.schema_version,
             "validation_contract_id": contract.contract_id,
             "validation_contract_version": contract.contract_version,

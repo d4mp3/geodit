@@ -417,8 +417,8 @@ def validate_delivery_package(
 
     try:
         # Lazy imports keep the public entrypoint lightweight and isolate C-extension modules.
+        from geolint_core._dataset_artifact import read_dataset_artifact
         from geolint_core._execution import _ExecutionGuard
-        from geolint_core._ingestion import ingest_delivery_package
         from geolint_core._provenance import build_result_provenance
         from geolint_core._validation import evaluate_rule_plan
         from geolint_core._validation_result import assemble_validation_result
@@ -431,19 +431,14 @@ def validate_delivery_package(
         )
         contract, plan = validation_contract._contract, validation_contract._plan
         guard.check()
-        package_snapshot = ingest_delivery_package(
-            delivery_package_bytes, resource_budget, guard=guard
-        )
+        dataset = read_dataset_artifact(delivery_package_bytes, resource_budget, guard=guard)
         guard.check()
 
         evaluation = evaluate_rule_plan(
-            plan, contract, package_snapshot, resource_budget=resource_budget, guard=guard
+            plan, contract, dataset, resource_budget=resource_budget, guard=guard
         )
         provenance = build_result_provenance(
-            contract,
-            delivery_package_bytes=delivery_package_bytes,
-            delivery_package_format=package_snapshot.format,
-            validation_contract_bytes=validation_contract_bytes,
+            contract, dataset, validation_contract_bytes=validation_contract_bytes
         )
         result = assemble_validation_result(plan, evaluation, provenance)
         guard.check()
