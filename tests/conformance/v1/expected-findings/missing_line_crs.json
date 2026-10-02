@@ -472,13 +472,13 @@
       1,
       1,
       "fail",
-      "sha256:38215eaf32c8daee48848d8cf68d31a433c881aeb698a69e86dcfd2fdc1854d1",
+      "sha256:4f9d015f9859ba762908d8d8bd8e4fc31edcef54021125b2efaf2d32b6a28961",
       "sha256:0b1bd606470e74549c98b5ac8e43b6b0b2bf909702c46f9e6c3964e3ae927f32",
       "sha256:e012e841884986db2cffbfaa51d546d255b3f7c8050356aa6fef45bbdd2f9a12",
       "geolint-phase01-reference",
       "1.0.0",
-      "43dcac1211c40a225c9511d840a58c06ce8588c91d43b2b556f676171b3e122c",
-      "{\"compatibility_fingerprint\":\"43dcac1211c40a225c9511d840a58c06ce8588c91d43b2b556f676171b3e122c\",\"compatibility_manifest\":{\"engine\":{\"build_content_sha256\":\"sha256:c3912f4fd5f4f313730552da1751103ef9e1c2a82326d776a08e0cacd219ffb9\",\"name\":\"geolint_core\",\"version\":\"0.1.0\"},\"native_stack\":{\"gdal\":\"3.12.4\",\"geos\":\"3.13.1\",\"numpy\":\"2.5.1\",\"proj\":\"9.5.1\",\"pyogrio\":\"0.13.0\",\"pyproj\":\"3.7.2\",\"shapely\":\"2.1.2\"},\"platform\":{\"byte_order\":\"little\",\"machine\":\"x86_64\",\"os_family\":\"Linux\"},\"python\":{\"implementation\":\"CPython\",\"version\":\"3.14.5\"}},\"delivery_package_sha256\":\"sha256:0b1bd606470e74549c98b5ac8e43b6b0b2bf909702c46f9e6c3964e3ae927f32\",\"details\":{\"delivery_package_format\":\"shapefile_zip\",\"geometry_crs\":\"EPSG:2180\",\"validation_contract_id\":\"geolint-phase01-reference\",\"validation_contract_schema_version\":1,\"validation_contract_version\":\"1.0.0\"},\"engine_build_sha256\":\"sha256:c3912f4fd5f4f313730552da1751103ef9e1c2a82326d776a08e0cacd219ffb9\",\"engine_name\":\"geolint_core\",\"engine_version\":\"0.1.0\",\"validation_contract_sha256\":\"sha256:e012e841884986db2cffbfaa51d546d255b3f7c8050356aa6fef45bbdd2f9a12\"}"
+      "e5c31faa006baf8940f6c4e83bad4699c4bdb7f81bd2bc4ed1a6529ad46c2103",
+      "{\"compatibility_fingerprint\":\"e5c31faa006baf8940f6c4e83bad4699c4bdb7f81bd2bc4ed1a6529ad46c2103\",\"compatibility_manifest\":{\"engine\":{\"build_content_sha256\":\"sha256:dea7698b81350cd03f559b79d66164c93f798588206067f57a9fbcd241d6d649\",\"name\":\"geolint_core\",\"version\":\"0.1.0\"},\"native_stack\":{\"gdal\":\"3.12.4\",\"geos\":\"3.13.1\",\"numpy\":\"2.5.1\",\"proj\":\"9.5.1\",\"pyogrio\":\"0.13.0\",\"pyproj\":\"3.7.2\",\"shapely\":\"2.1.2\"},\"platform\":{\"byte_order\":\"little\",\"machine\":\"x86_64\",\"os_family\":\"Linux\"},\"python\":{\"implementation\":\"CPython\",\"version\":\"3.14.5\"}},\"delivery_package_sha256\":\"sha256:0b1bd606470e74549c98b5ac8e43b6b0b2bf909702c46f9e6c3964e3ae927f32\",\"details\":{\"delivery_package_format\":\"shapefile_zip\",\"geometry_crs\":\"EPSG:2180\",\"validation_contract_id\":\"geolint-phase01-reference\",\"validation_contract_schema_version\":1,\"validation_contract_version\":\"1.0.0\"},\"engine_build_sha256\":\"sha256:dea7698b81350cd03f559b79d66164c93f798588206067f57a9fbcd241d6d649\",\"engine_name\":\"geolint_core\",\"engine_version\":\"0.1.0\",\"validation_contract_sha256\":\"sha256:e012e841884986db2cffbfaa51d546d255b3f7c8050356aa6fef45bbdd2f9a12\"}"
     ]
   ],
   "rows": [

@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Annotated
 
 from geolint_core._dataset import _LogicalType
 from geolint_core._facts import _field_fact, _layer_fact
-from geolint_core._findings import _actual_source_type_details, _FieldTarget
+from geolint_core._findings import _FieldTarget
 from geolint_core._rule_types._configuration import _Choice, _FieldName, _LayerName, _Rejection
 from geolint_core._rule_types._rule_type import _RuleFacts, _RuleType
 
@@ -79,7 +79,7 @@ def _evaluate(run: _RuleRun, configuration: _FieldTypesConfiguration) -> None:
             "layer": layer,
             "field": field_name,
             "expected_type": expected_type,
-            **_actual_source_type_details(field.source_type),
+            "actual_source_type": field.source_type,
         },
     )
 

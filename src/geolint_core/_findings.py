@@ -7,11 +7,11 @@ from typing import TYPE_CHECKING, assert_never, final
 
 from geolint_core import Finding, Severity, TechnicalFailure
 from geolint_core._canonical_json import canonical_json_bytes
+from geolint_core._dataset import _SourceType
 
 # Rule Type modules import Finding targets from here, and planning pulls in contract
 # loading with Shapely and pyproj, so the plan is imported for typing only.
 if TYPE_CHECKING:
-    from geolint_core._dataset import _SourceType
     from geolint_core._rule_plan import _PlannedRule
 
 
@@ -135,7 +135,7 @@ class _RuleFindings:
                 target=target,
                 sort_key=_default_sort_key(target) if sort_key is None else sort_key,
                 message=message,
-                details=details,
+                details=_schema_v1_details(details),
                 diagnostic_point=diagnostic_point,
             )
         )
@@ -173,9 +173,16 @@ def _target_json(target: _FindingTarget) -> dict[str, object]:
             assert_never(target)
 
 
-def _actual_source_type_details(source_type: _SourceType) -> dict[str, object]:
-    """Detail keys under which result schema version 1 certifies a field's source type."""
-    return {"actual_ogr_type": source_type.name, "actual_ogr_subtype": source_type.subtype}
+def _schema_v1_details(details: dict[str, object]) -> dict[str, object]:
+    """Rules report a field's source type as `actual_source_type`; result schema version 1
+    certifies it under OGR type and subtype keys."""
+    source_type = details.get("actual_source_type")
+    if not isinstance(source_type, _SourceType):
+        return details
+    return {key: value for key, value in details.items() if key != "actual_source_type"} | {
+        "actual_ogr_type": source_type.name,
+        "actual_ogr_subtype": source_type.subtype,
+    }
 
 
 def _default_sort_key(target: _FindingTarget) -> tuple[bytes, ...]:
