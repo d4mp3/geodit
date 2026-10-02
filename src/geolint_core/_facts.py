@@ -19,6 +19,10 @@ class _Fact:
     kind: _FactKind
     selectors: tuple[str, ...]
 
+    @property
+    def layer(self) -> str:
+        return self.selectors[0]
+
 
 def _layer_fact(layer: str) -> _Fact:
     return _Fact(_FactKind.LAYER_PRESENT, (layer,))

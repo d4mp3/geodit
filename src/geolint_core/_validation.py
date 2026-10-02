@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import dataclass, field
 
 from geolint_core import ResourceBudget, RuleOutcomeStatus
@@ -27,8 +28,7 @@ class _FactAvailability:
 
 
 @dataclass
-class _ExecutionContext:
-    guard: _ExecutionGuard | None = None
+class _FactTable:
     facts: dict[_Fact, _FactAvailability] = field(default_factory=dict)
 
     def record(self, fact: _Fact, availability: _FactAvailability) -> None:
@@ -41,20 +41,11 @@ class _ExecutionContext:
             )
         )
 
-    def eligible_feature_indexes(
-        self,
-        facts: tuple[_Fact, ...],
-        *,
-        layer: str,
-        feature_count: int,
-    ) -> tuple[int, ...]:
-        excluded = {
-            feature_index
-            for required in facts
-            if required.selectors and required.selectors[0] == layer
-            for feature_index in self.facts[required].excluded_feature_indexes
-        }
-        return tuple(index for index in range(feature_count) if index not in excluded)
+    def excluded_features_by_layer(self, facts: tuple[_Fact, ...]) -> dict[str, frozenset[int]]:
+        excluded: defaultdict[str, set[int]] = defaultdict(set)
+        for required in facts:
+            excluded[required.layer].update(self.facts[required].excluded_feature_indexes)
+        return {layer: frozenset(indexes) for layer, indexes in excluded.items()}
 
 
 def evaluate_rule_plan(
@@ -66,7 +57,7 @@ def evaluate_rule_plan(
     guard: _ExecutionGuard | None = None,
 ) -> _RulePlanEvaluation:
     available_layers = {layer.name: layer for layer in dataset.layers}
-    context = _ExecutionContext(guard=guard)
+    fact_table = _FactTable()
     run_state = _RunState()
     collector = _FindingsCollector(max_findings=resource_budget.max_findings)
     outcome_drafts: dict[int, _OutcomeDraft] = {}
@@ -76,31 +67,36 @@ def evaluate_rule_plan(
             guard.check()
         # Feature exclusions are deliberately absent here: only whole-target roots can
         # prevent a Rule from completing on its remaining eligible features.
-        roots = context.root_references_for(planned_rule.requires + planned_rule.optional_requires)
+        prerequisites = planned_rule.requires + planned_rule.optional_requires
+        roots = fact_table.root_references_for(prerequisites)
         if roots:
             outcome_drafts[planned_rule.declaration_index] = _OutcomeDraft(
                 RuleOutcomeStatus.NOT_EVALUATED,
                 roots,
             )
             for produced in planned_rule.produces:
-                context.record(produced, _FactAvailability(root_references=roots))
+                fact_table.record(produced, _FactAvailability(root_references=roots))
             continue
 
         declaration = planned_rule.declaration
         run = _RuleRun(
             rule_type=declaration.rule_type,
             findings=collector.for_rule(planned_rule),
-            prerequisites=planned_rule.requires + planned_rule.optional_requires,
-            context=context,
+            excluded_features=fact_table.excluded_features_by_layer(prerequisites),
+            guard=guard,
             state=run_state,
-            layers=available_layers,
+            layers={
+                name: available_layers[name]
+                for name in planned_rule.layers
+                if name in available_layers
+            },
             expected_crs=contract.expected_crs,
             boundary=contract.boundary,
             resource_budget=resource_budget,
         )
         declaration.rule_type.evaluate(run, declaration.configuration)
         for produced in planned_rule.produces:
-            context.record(produced, _settled_availability(produced, run.emitted))
+            fact_table.record(produced, _settled_availability(produced, run.emitted))
         outcome_drafts[planned_rule.declaration_index] = _OutcomeDraft(RuleOutcomeStatus.COMPLETED)
 
     return _RulePlanEvaluation(outcomes=outcome_drafts, collected_findings=collector.collect())
@@ -110,7 +106,7 @@ def _settled_availability(
     fact: _Fact,
     emitted: tuple[tuple[_FindingTarget, _FindingHandle], ...],
 ) -> _FactAvailability:
-    layer = fact.selectors[0]
+    layer = fact.layer
     fact_target: _FindingTarget = (
         _FieldTarget(layer, fact.selectors[1])
         if fact.kind is _FactKind.FIELD_PRESENT

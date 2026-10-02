@@ -151,7 +151,6 @@ def _read_geometry_values(
         raise DataLayerError("GeoPackage geometry SRS identifier is inconsistent.")
     return _GeometryValues(
         wkb=np.asarray([geometry[0] for geometry in ordered_geometries], dtype=object),
-        srs_ids=tuple(geometry[1] for geometry in ordered_geometries),
     )
 
 

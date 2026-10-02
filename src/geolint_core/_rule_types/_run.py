@@ -9,9 +9,8 @@ from geolint_core._rule_types._rule_type import _ContractNeed, _RuleType
 if TYPE_CHECKING:
     from geolint_core._contracts import _Boundary
     from geolint_core._dataset import _Layer
-    from geolint_core._facts import _Fact
+    from geolint_core._execution import _ExecutionGuard
     from geolint_core._findings import _FindingHandle, _FindingTarget, _RuleFindings
-    from geolint_core._validation import _ExecutionContext
 
 
 class _RunState:
@@ -57,8 +56,8 @@ class _RuleRun:
         *,
         rule_type: _RuleType[Any],
         findings: _RuleFindings,
-        prerequisites: tuple[_Fact, ...],
-        context: _ExecutionContext,
+        excluded_features: Mapping[str, frozenset[int]],
+        guard: _ExecutionGuard | None,
         state: _RunState,
         layers: Mapping[str, _Layer],
         expected_crs: str,
@@ -67,8 +66,8 @@ class _RuleRun:
     ) -> None:
         self._rule_type = rule_type
         self._findings = findings
-        self._prerequisites = prerequisites
-        self._context = context
+        self._excluded_features = excluded_features
+        self._guard = guard
         self._state = state
         self._layers = layers
         self._expected_crs = expected_crs
@@ -102,15 +101,16 @@ class _RuleRun:
         return tuple(self._emitted)
 
     def eligible_features(self, layer: str) -> Iterator[int]:
-        for feature_index in self._context.eligible_feature_indexes(
-            self._prerequisites, layer=layer, feature_count=self._layers[layer].feature_count
-        ):
+        excluded = self._excluded_features.get(layer, frozenset())
+        for feature_index in range(self._layers[layer].feature_count):
+            if feature_index in excluded:
+                continue
             self.check_interruption()
             yield feature_index
 
     def check_interruption(self) -> None:
-        if self._context.guard is not None:
-            self._context.guard.check()
+        if self._guard is not None:
+            self._guard.check()
 
     def emit(
         self,

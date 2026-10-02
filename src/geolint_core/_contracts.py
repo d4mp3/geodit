@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from functools import cached_property
 from math import isfinite
 from re import fullmatch
 from typing import TYPE_CHECKING, Any, cast
@@ -17,7 +18,8 @@ from geolint_core._rule_types._configuration import build_configuration, diagnos
 from geolint_core._rule_types._rule_type import _ContractNeed, _DeclaredRule, _RuleHeader
 
 # Shapely and pyproj are imported inside the functions that need them, so loading a
-# Validation Contract without a Boundary or a metric CRS need stays free of native libraries.
+# Validation Contract without a WKT Boundary or a metric CRS need stays free of native
+# libraries.
 if TYPE_CHECKING:
     from shapely.geometry.base import BaseGeometry
 
@@ -63,7 +65,17 @@ ALLOWED_NODE_TAGS = {
 @dataclass(frozen=True)
 class _Boundary:
     bbox: tuple[float, float, float, float]
-    geometry: BaseGeometry
+    wkt_geometry: BaseGeometry | None = None
+
+    @cached_property
+    def geometry(self) -> BaseGeometry:
+        # A bbox Boundary builds its polygon on first use in evaluation, so checking a
+        # Validation Contract that declares only a bbox does not import Shapely.
+        if self.wkt_geometry is not None:
+            return self.wkt_geometry
+        from shapely.geometry import box
+
+        return box(*self.bbox)
 
 
 @dataclass(frozen=True)
@@ -144,18 +156,17 @@ def _build_validation_contract(document: dict[object, object]) -> _ValidationCon
         rules.append(_DeclaredRule(header, registered, build_configuration(registered, config)))
     boundary = None
     if "boundary" in document:
-        from shapely import wkt
-        from shapely.geometry import box
-
         definition = cast(dict[str, object], document["boundary"])
         if "bbox" in definition:
             bbox_values = cast(list[int | float], definition["bbox"])
             bbox = tuple(float(value) for value in bbox_values)
-            geometry = box(*bbox)
+            boundary = _Boundary(cast(tuple[float, float, float, float], bbox))
         else:
+            from shapely import wkt
+
             geometry = wkt.loads(cast(str, definition["wkt"]))
             bbox = tuple(float(value) for value in geometry.bounds)
-        boundary = _Boundary(cast(tuple[float, float, float, float], bbox), geometry)
+            boundary = _Boundary(cast(tuple[float, float, float, float], bbox), geometry)
     return _ValidationContract(
         schema_version=cast(int, document["schema_version"]),
         contract_id=cast(str, document["contract_id"]),

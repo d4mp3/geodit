@@ -49,10 +49,6 @@ def _evaluate(run: _RuleRun, configuration: _GeometryNotEmptyConfiguration) -> N
         )
         return
 
-    # Eligible features are counted from the Layer, while every Rule downstream of the
-    # geometry-usable fact indexes geometry states by feature, so both must line up here.
-    if len(geometry_column.states) != dataset_layer.feature_count:
-        raise AssertionError("geometry states must cover every feature of the Layer")
     for feature_index in run.eligible_features(layer):
         state = geometry_column.states[feature_index]
         if state.is_null:

@@ -16,23 +16,22 @@ _ADAPTERS: tuple[_DatasetArtifactAdapter, ...] = (geopackage.ADAPTER, shapefile_
 
 def read_dataset_artifact(
     source: bytes,
-    resource_budget: ResourceBudget | None = None,
+    resource_budget: ResourceBudget,
     *,
     guard: _ExecutionGuard | None = None,
 ) -> _Dataset:
     """Read one complete Dataset from exactly these bytes or raise a Technical Failure."""
 
-    budget = resource_budget or ResourceBudget.phase01_local_v1()
     if guard is not None:
         guard.check()
-    enforce_limit(len(source), budget.max_source_bytes, "source byte")
+    enforce_limit(len(source), resource_budget.max_source_bytes, "source byte")
     adapter = next((adapter for adapter in _ADAPTERS if adapter.recognizes(source)), None)
     if adapter is None:
         raise TechnicalFailure(
             "unsupported_package_format",
             "Delivery Package content is not a supported format.",
         )
-    layers = adapter.read(source, budget, guard)
+    layers = adapter.read(source, resource_budget, guard)
     return _Dataset(
         format=adapter.format,
         content_sha256=f"sha256:{sha256(source).hexdigest()}",

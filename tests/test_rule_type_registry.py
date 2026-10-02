@@ -5,6 +5,8 @@ import sys
 from dataclasses import fields
 from typing import get_type_hints
 
+import pytest
+
 from geolint_core._rule_types import REGISTRY
 
 _HISTORICAL_RULE_TYPES = {
@@ -36,18 +38,46 @@ def test_the_registry_holds_exactly_the_historical_sealed_set() -> None:
     assert set(REGISTRY) == _HISTORICAL_RULE_TYPES
 
 
-def test_loading_the_registry_and_a_contract_imports_no_native_geometry_or_projection_library() -> (
-    None
-):
-    contract = (
-        b"schema_version: 1\n"
-        b"contract_id: phase01-reference\n"
-        b"contract_version: 1.0.0\n"
-        b"expected_crs: EPSG:2180\n"
-        b"rules:\n"
-        b"  - {rule_id: lines_required, type: required_layers, severity: error,\n"
-        b"     suggested_action: Add lines., config: {layers: [lines]}}\n"
-    )
+_CONTRACT_HEADER = (
+    b"schema_version: 1\n"
+    b"contract_id: phase01-reference\n"
+    b"contract_version: 1.0.0\n"
+    b"expected_crs: EPSG:2180\n"
+)
+
+
+@pytest.mark.parametrize(
+    "contract",
+    [
+        pytest.param(
+            _CONTRACT_HEADER + b"rules:\n"
+            b"  - {rule_id: lines_required, type: required_layers, severity: error,\n"
+            b"     suggested_action: Add lines., config: {layers: [lines]}}\n",
+            id="layer-rule",
+        ),
+        pytest.param(
+            _CONTRACT_HEADER + b"boundary: {bbox: [100000, 100000, 900000, 900000]}\n"
+            b"rules:\n"
+            + b"".join(
+                b"  - {rule_id: lines_%s, type: %s, severity: error,\n"
+                b"     suggested_action: Fix lines., config: {%s}}\n" % (name, name, config)
+                for name, config in (
+                    (b"required_layers", b"layers: [lines]"),
+                    (b"crs_present", b"layer: lines"),
+                    (b"crs_matches", b"layer: lines"),
+                    (b"geometry_not_empty", b"layer: lines"),
+                    (b"geometry_valid", b"layer: lines"),
+                    (b"coordinate_range", b"layer: lines"),
+                    (b"within_boundary", b"layer: lines"),
+                )
+            ),
+            id="bbox-boundary",
+        ),
+    ],
+)
+def test_loading_the_registry_and_a_contract_imports_no_native_geometry_or_projection_library(
+    contract: bytes,
+) -> None:
     probe = (
         "import sys\n"
         "import geolint_core._rule_types\n"

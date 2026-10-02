@@ -66,7 +66,7 @@ def _evaluate(run: _RuleRun, configuration: _FieldTypesConfiguration) -> None:
         configuration.field,
         configuration.expected_type,
     )
-    field = next(field for field in run.layers[layer].fields if field.name == field_name)
+    field = run.layers[layer].fields[field_name]
     if field.logical_type == expected_type:
         return
     run.emit(

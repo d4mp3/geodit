@@ -18,6 +18,15 @@ class _PlannedRule:
     optional_requires: tuple[_Fact, ...]
     produces: tuple[_Fact, ...]
 
+    @property
+    def layers(self) -> tuple[str, ...]:
+        """The Layers this Rule's facts name, which are the only Layers it may read."""
+        return tuple(
+            dict.fromkeys(
+                fact.layer for fact in self.requires + self.optional_requires + self.produces
+            )
+        )
+
 
 @dataclass(frozen=True)
 class _RulePlan:

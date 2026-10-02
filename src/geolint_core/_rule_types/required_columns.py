@@ -48,7 +48,7 @@ def _facts(configuration: _RequiredColumnsConfiguration) -> _RuleFacts:
 
 def _evaluate(run: _RuleRun, configuration: _RequiredColumnsConfiguration) -> None:
     layer = configuration.layer
-    available_fields = {field.name for field in run.layers[layer].fields}
+    available_fields = run.layers[layer].fields
     for column in configuration.columns:
         if column not in available_fields:
             run.emit(

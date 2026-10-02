@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, cast
@@ -90,7 +91,6 @@ class _Field:
 @dataclass(frozen=True)
 class _GeometryState:
     geometry_type: str | None
-    srs_id: int | None
     is_null: bool
     is_empty: bool | None
     is_valid: bool | None
@@ -107,7 +107,6 @@ class _GeometryColumn:
 
     crs: str | None
     crs_status: _CrsStatus
-    declared_type: str | None
     geometries: NDArray[np.object_]
     states: tuple[_GeometryState, ...]
 
@@ -121,9 +120,17 @@ class _GeometryColumn:
 @dataclass(frozen=True)
 class _Layer:
     name: str
-    fields: tuple[_Field, ...]
+    fields: Mapping[str, _Field]
     feature_count: int
     geometry: _GeometryColumn | None
+
+    def __post_init__(self) -> None:
+        # Rules iterate features by index and look geometry up by that index, so every
+        # adapter must deliver exactly one geometry and one state per feature.
+        if self.geometry is not None and not (
+            len(self.geometry.states) == len(self.geometry.geometries) == self.feature_count
+        ):
+            raise AssertionError("geometry states must cover every feature of the Layer")
 
 
 @dataclass(frozen=True)

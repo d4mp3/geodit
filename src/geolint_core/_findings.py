@@ -9,8 +9,8 @@ from geolint_core import Finding, Severity, TechnicalFailure
 from geolint_core._canonical_json import canonical_json_bytes
 from geolint_core._dataset import _SourceType
 
-# Rule Type modules import Finding targets from here, and planning pulls in contract
-# loading with Shapely and pyproj, so the plan is imported for typing only.
+# Rule Type modules import Finding targets from here, and planning imports the Rule
+# Type registry, so importing the plan at runtime would be circular.
 if TYPE_CHECKING:
     from geolint_core._rule_plan import _PlannedRule
 

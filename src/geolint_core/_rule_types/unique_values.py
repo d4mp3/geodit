@@ -88,7 +88,7 @@ def _repeated_selector(configuration: _UniqueValuesConfiguration) -> tuple[str, 
 def _evaluate(run: _RuleRun, configuration: _UniqueValuesConfiguration) -> None:
     layer, field_name = configuration.layer, configuration.field
     dataset_layer = run.layers[layer]
-    field = next(field for field in dataset_layer.fields if field.name == field_name)
+    field = dataset_layer.fields[field_name]
     diagnostic_transformer = _diagnostic_transformer(dataset_layer, run.expected_crs)
 
     value_members: dict[bytes, list[tuple[int, _ObservedValue]]] = {}

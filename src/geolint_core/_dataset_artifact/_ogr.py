@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, cast
 
 import numpy as np
@@ -31,7 +32,6 @@ from geolint_core._execution import _ExecutionGuard
 @dataclass(frozen=True)
 class _GeometryValues:
     wkb: NDArray[np.object_]
-    srs_ids: tuple[int | None, ...]
 
 
 _ReadGeometryValues = Callable[[NDArray[np.generic], object], _GeometryValues | None]
@@ -121,7 +121,7 @@ def read_layer(
 
     return _Layer(
         name=layer_name,
-        fields=tuple(fields),
+        fields=MappingProxyType({field.name: field for field in fields}),
         feature_count=len(fids),
         geometry=_geometry_column(
             metadata,
@@ -327,19 +327,15 @@ def _geometry_column(
 
     geometries = np.empty(len(geometry_value.wkb), dtype=object)
     states: list[_GeometryState] = []
-    for index, (wkb, srs_id) in enumerate(
-        zip(geometry_value.wkb, geometry_value.srs_ids, strict=True)
-    ):
-        geometries[index], state = _decoded_geometry(wkb, srs_id, consumption)
+    for index, wkb in enumerate(geometry_value.wkb):
+        geometries[index], state = _decoded_geometry(wkb, consumption)
         states.append(state)
     # A read-only array keeps the Dataset immutable while Rules share its geometries.
     geometries.setflags(write=False)
     crs_value = metadata.get("crs")
-    declared_type_value = metadata.get("geometry_type")
     return _GeometryColumn(
         crs=None if crs_value is None else str(crs_value),
         crs_status=_CrsStatus.MISSING if crs_value is None else _CrsStatus.USABLE,
-        declared_type=None if declared_type_value is None else str(declared_type_value),
         geometries=geometries,
         states=tuple(states),
     )
@@ -347,7 +343,6 @@ def _geometry_column(
 
 def _decoded_geometry(
     wkb: object,
-    srs_id: int | None,
     consumption: _WorkloadConsumption,
 ) -> tuple[BaseGeometry | None, _GeometryState]:
     if consumption.guard is not None:
@@ -355,7 +350,6 @@ def _decoded_geometry(
     if wkb is None:
         return None, _GeometryState(
             geometry_type=None,
-            srs_id=None,
             is_null=True,
             is_empty=None,
             is_valid=None,
@@ -367,7 +361,6 @@ def _decoded_geometry(
     consumption.consume_coordinates(int(get_num_coordinates(geometry)))
     return geometry, _GeometryState(
         geometry_type=geometry.geom_type,
-        srs_id=srs_id,
         is_null=False,
         is_empty=bool(geometry.is_empty),
         is_valid=bool(geometry.is_valid),

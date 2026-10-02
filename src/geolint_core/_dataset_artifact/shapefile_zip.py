@@ -4,7 +4,6 @@ import stat
 import zlib
 from codecs import lookup
 from dataclasses import dataclass, replace
-from functools import partial
 from io import BytesIO
 from pathlib import Path, PurePosixPath
 from re import fullmatch
@@ -105,7 +104,7 @@ def _read(
                             package_path,
                             layer_name,
                             consumption=consumption,
-                            read_geometry_values=partial(_read_geometry_values, guard=guard),
+                            read_geometry_values=_read_geometry_values,
                         ),
                         declared_crs_status,
                     )
@@ -361,21 +360,10 @@ def _with_declared_crs_status(layer: _Layer, declared: _CrsStatus) -> _Layer:
 def _read_geometry_values(
     fids: NDArray[np.generic],
     ogr_geometry_value: object,
-    *,
-    guard: _ExecutionGuard | None,
 ) -> _GeometryValues | None:
     if ogr_geometry_value is None:
         return None
-    wkb = cast(NDArray[np.object_], ogr_geometry_value)
-    srs_ids: list[int | None] = []
-    for _ in wkb:
-        if guard is not None:
-            guard.check()
-        srs_ids.append(None)
-    return _GeometryValues(
-        wkb=wkb,
-        srs_ids=tuple(srs_ids),
-    )
+    return _GeometryValues(wkb=cast(NDArray[np.object_], ogr_geometry_value))
 
 
 ADAPTER = _DatasetArtifactAdapter(format="shapefile_zip", recognizes=_recognizes, read=_read)
