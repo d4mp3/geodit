@@ -113,3 +113,81 @@ def test_engine_fault_while_loading_is_a_technical_failure(
     assert error.value.diagnostic is not None
     assert error.value.diagnostic.details == {}
     assert "secret" not in error.value.message
+
+
+def _diagnostic(code: str, path: str, message: str) -> dict[str, str]:
+    return {"code": code, "path": path, "message": message}
+
+
+_UNCLOSED_FLOW = (
+    "Validation Contract YAML is malformed: expected ',' or ']', but got '<stream end>'."
+)
+
+
+@pytest.mark.parametrize(
+    ("contract_bytes", "diagnostics"),
+    [
+        pytest.param(
+            b"\xff" + _CONTRACT,
+            [_diagnostic("invalid_utf8", "$", "Validation Contract source must be UTF-8.")],
+            id="invalid-utf8",
+        ),
+        pytest.param(
+            # The event scan and the composition both report the same parser error.
+            b"rules: [unclosed\n",
+            [_diagnostic("malformed_yaml", "$", _UNCLOSED_FLOW)] * 2,
+            id="malformed-yaml-while-scanning",
+        ),
+        pytest.param(
+            _CONTRACT + b"  - *undefined\n",
+            [
+                _diagnostic(
+                    "forbidden_yaml_alias", "$", "Validation Contract YAML must not use aliases."
+                ),
+                # An alias event carries its alias name as an anchor.
+                _diagnostic(
+                    "forbidden_yaml_alias", "$", "Validation Contract YAML must not use anchors."
+                ),
+                _diagnostic(
+                    "malformed_yaml",
+                    "$",
+                    "Validation Contract YAML is malformed: found undefined alias 'undefined'.",
+                ),
+            ],
+            id="malformed-yaml-while-composing",
+        ),
+        pytest.param(
+            _CONTRACT.replace(b"contract_id:", b"1: one\ncontract_id:"),
+            [
+                _diagnostic(
+                    "invalid_mapping_key",
+                    "$.<key>",
+                    "Validation Contract mapping keys must be strings.",
+                )
+            ],
+            id="invalid-mapping-key",
+        ),
+        pytest.param(
+            _CONTRACT + b"  - not a mapping\n",
+            [_diagnostic("invalid_rule", "$.rules[3]", "Each Rule declaration must be a mapping.")],
+            id="invalid-rule",
+        ),
+        pytest.param(
+            _CONTRACT.replace(b"rule_id: line_id_required", b"rule_id: line_id_text"),
+            [
+                _diagnostic(
+                    "duplicate_rule_id", "$.rules[1].rule_id", "Rule identifiers must be unique."
+                )
+            ],
+            id="duplicate-rule-id",
+        ),
+    ],
+)
+def test_contract_diagnostics_are_reported_with_their_code_path_and_message(
+    contract_bytes: bytes, diagnostics: list[dict[str, str]]
+) -> None:
+    with pytest.raises(ContractValidationError) as error:
+        load_validation_contract(contract_bytes)
+
+    assert error.value.code == "contract_validation_failed"
+    assert error.value.details["diagnostics"] == tuple(diagnostics)
