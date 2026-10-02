@@ -129,7 +129,8 @@ def _diagnose_value(
             valid = isinstance(value, str) and value != ""
         case _Choice(invalid=invalid, choices=choices):
             text_values.append((path, value))
-            valid = value in choices
+            # YAML sequences and mappings are unhashable, so the set lookup needs text first.
+            valid = isinstance(value, str) and value in choices
         case _NameList(invalid=invalid):
             if not isinstance(value, list) or not value:
                 return [_Diagnostic(invalid.code, path, invalid.message)]

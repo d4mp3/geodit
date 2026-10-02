@@ -797,6 +797,112 @@ def test_endpoint_near_feature_diagnostics_keep_their_exact_wording(
     assert _diagnostics(_contract(rules, expected_crs=expected_crs)) == expected
 
 
+_INVALID_EXPECTED_TYPE = (
+    "invalid_expected_type",
+    "$.rules[0].config.expected_type",
+    "field_types expected_type must be a schema-v1 logical scalar type.",
+)
+_INVALID_LAYER_NAME = (
+    "invalid_layer_name",
+    "$.rules[0].config.layer",
+    "Rule layer must be non-empty text.",
+)
+_INVALID_NULL_POLICY = (
+    "invalid_null_policy",
+    "$.rules[0].config.null_policy",
+    "unique_values null_policy must be reject or ignore.",
+)
+_INVALID_RULE_ID = (
+    "invalid_rule_id",
+    "$.rules[0].rule_id",
+    "Rule rule_id must be lower_snake_case.",
+)
+_UNKNOWN_RULE_TYPE = (
+    "unknown_rule_type",
+    "$.rules[0].type",
+    "Rule type must be one of the sealed Phase 01 built-in types.",
+)
+
+
+# Each contract also carries an unrelated diagnostic, which must still be reported
+# alongside the rejected unhashable value.
+@pytest.mark.parametrize(
+    ("rules", "boundary", "expected"),
+    [
+        pytest.param(
+            _RULE.format(
+                rule_id="a",
+                rule_type="field_types",
+                config="{layer: '', field: line_id, expected_type: [string]}",
+            ),
+            "",
+            (_INVALID_EXPECTED_TYPE, _INVALID_LAYER_NAME),
+            id="expected_type-sequence",
+        ),
+        pytest.param(
+            _RULE.format(
+                rule_id="a",
+                rule_type="field_types",
+                config="{layer: '', field: line_id, expected_type: {string: 1}}",
+            ),
+            "",
+            (_INVALID_EXPECTED_TYPE, _INVALID_LAYER_NAME),
+            id="expected_type-mapping",
+        ),
+        pytest.param(
+            _RULE.format(
+                rule_id="a",
+                rule_type="unique_values",
+                config="{layer: '', field: line_id, null_policy: [reject]}",
+            ),
+            "",
+            (_INVALID_LAYER_NAME, _INVALID_NULL_POLICY),
+            id="null_policy-sequence",
+        ),
+        pytest.param(
+            _RULE.format(
+                rule_id="a",
+                rule_type="unique_values",
+                config="{layer: '', field: line_id, null_policy: {reject: 1}}",
+            ),
+            "",
+            (_INVALID_LAYER_NAME, _INVALID_NULL_POLICY),
+            id="null_policy-mapping",
+        ),
+        pytest.param(
+            _RULE.format(rule_id="A", rule_type="[field_types]", config="{}"),
+            "",
+            (_INVALID_RULE_ID, _UNKNOWN_RULE_TYPE),
+            id="rule-type-sequence",
+        ),
+        pytest.param(
+            _RULE.format(rule_id="A", rule_type="{field_types: 1}", config="{}"),
+            _BOUNDARY,
+            (_INVALID_RULE_ID, _UNKNOWN_RULE_TYPE),
+            id="rule-type-mapping-with-boundary",
+        ),
+        pytest.param(
+            _RULE.format(rule_id="A", rule_type="[within_boundary]", config="{layer: lines}"),
+            "",
+            (_INVALID_RULE_ID, _UNKNOWN_RULE_TYPE),
+            id="rule-type-sequence-does-not-need-a-boundary",
+        ),
+        pytest.param(
+            _RULE.format(rule_id="A", rule_type="{within_boundary: 1}", config="{layer: lines}"),
+            _BOUNDARY,
+            (_INVALID_RULE_ID, _UNKNOWN_RULE_TYPE),
+            id="rule-type-mapping-with-boundary-need",
+        ),
+    ],
+)
+def test_unhashable_choice_and_rule_type_values_are_contract_validation_failures(
+    rules: str,
+    boundary: str,
+    expected: tuple[tuple[str, str, str], ...],
+) -> None:
+    assert _diagnostics(_contract(rules, boundary)) == expected
+
+
 def _diagnostics(contract: bytes) -> tuple[tuple[object, object, object], ...]:
     with pytest.raises(ContractValidationError) as error:
         validate_through_core_and_cli(
