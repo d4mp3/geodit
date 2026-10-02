@@ -4,39 +4,17 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
 
 from geolint_core._facts import _field_fact, _layer_fact
-from geolint_core._findings import _FieldTarget
+from geolint_core._findings import _actual_source_type_details, _FieldTarget
 from geolint_core._rule_types._configuration import _Choice, _FieldName, _LayerName, _Rejection
 from geolint_core._rule_types._rule_type import _RuleFacts, _RuleType
 
 if TYPE_CHECKING:
     from geolint_core._rule_types._run import _RuleRun
 
-_LOGICAL_FIELD_TYPES = {
-    "boolean": frozenset({("OFTInteger", "OFSTBoolean")}),
-    "integer": frozenset(
-        {
-            ("OFTInteger", "OFSTNone"),
-            ("OFTInteger", "OFSTInt16"),
-            ("OFTInteger64", "OFSTNone"),
-        }
-    ),
-    "real": frozenset(
-        {
-            ("OFTReal", "OFSTNone"),
-            ("OFTReal", "OFSTFloat32"),
-        }
-    ),
-    "string": frozenset(
-        {
-            ("OFTString", "OFSTNone"),
-            ("OFTWideString", "OFSTNone"),
-        }
-    ),
-    "date": frozenset({("OFTDate", "OFSTNone")}),
-    "time": frozenset({("OFTTime", "OFSTNone")}),
-    "datetime": frozenset({("OFTDateTime", "OFSTNone")}),
-    "binary": frozenset({("OFTBinary", "OFSTNone")}),
-}
+# Result schema version 1 accepts only these logical types in a Validation Contract.
+_SCHEMA_V1_EXPECTED_TYPES = frozenset(
+    {"boolean", "integer", "real", "string", "date", "time", "datetime", "binary"}
+)
 
 
 @dataclass(frozen=True)
@@ -65,7 +43,7 @@ class _FieldTypesConfiguration:
                 "invalid_expected_type",
                 "field_types expected_type must be a schema-v1 logical scalar type.",
             ),
-            choices=frozenset(_LOGICAL_FIELD_TYPES),
+            choices=_SCHEMA_V1_EXPECTED_TYPES,
         ),
     ]
 
@@ -90,21 +68,19 @@ def _evaluate(run: _RuleRun, configuration: _FieldTypesConfiguration) -> None:
         configuration.expected_type,
     )
     field = next(field for field in run.layers[layer].fields if field.name == field_name)
-    if (field.ogr_type, field.ogr_subtype) in _LOGICAL_FIELD_TYPES[expected_type]:
+    if field.logical_type == expected_type:
         return
     run.emit(
         _FieldTarget(layer, field_name),
         (
             f"Field '{field_name}' in layer '{layer}' has source type "
-            f"'{field.ogr_type}/{field.ogr_subtype}', not "
-            f"expected logical type '{expected_type}'."
+            f"'{field.source_type}', not expected logical type '{expected_type}'."
         ),
         {
             "layer": layer,
             "field": field_name,
             "expected_type": expected_type,
-            "actual_ogr_type": field.ogr_type,
-            "actual_ogr_subtype": field.ogr_subtype,
+            **_actual_source_type_details(field.source_type),
         },
     )
 

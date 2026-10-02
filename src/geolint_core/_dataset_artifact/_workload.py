@@ -3,7 +3,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from geolint_core import ResourceBudget, TechnicalFailure
+from geolint_core._dataset import _Field, _LogicalType
 from geolint_core._execution import _ExecutionGuard
+
+_VARIABLE_WIDTH_TYPES = frozenset(
+    {_LogicalType.STRING, _LogicalType.JSON, _LogicalType.UUID, _LogicalType.BINARY}
+)
 
 
 @dataclass
@@ -40,7 +45,17 @@ class _WorkloadConsumption:
             "total coordinates",
         )
 
-    def consume_variable_width_value(self, value_bytes: int) -> None:
+    def consume_variable_width_values(self, field: _Field) -> None:
+        if field.logical_type not in _VARIABLE_WIDTH_TYPES or field.values is None:
+            return
+        for value, is_null in zip(field.values, field.nulls, strict=True):
+            if is_null:
+                continue
+            self._consume_variable_width_value(
+                len(value.encode("utf-8")) if isinstance(value, str) else len(value)
+            )
+
+    def _consume_variable_width_value(self, value_bytes: int) -> None:
         if self.guard is not None:
             self.guard.check()
         enforce_limit(

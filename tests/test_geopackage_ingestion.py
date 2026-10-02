@@ -15,9 +15,9 @@ from geolint_core import (
     ExecutionControl,
     ResourceBudget,
     TechnicalFailure,
+    ValidationResult,
     Verdict,
 )
-from geolint_core._dataset_artifact import read_dataset_artifact
 
 
 def _geopackage_bytes(path: Path) -> bytes:
@@ -87,12 +87,58 @@ def _geometry_state_geopackage_bytes(path: Path) -> bytes:
     return path.read_bytes()
 
 
-def test_ingestion_detects_geopackage_from_bytes(tmp_path: Path) -> None:
+def _contract_bytes(rules: str) -> bytes:
+    return f"""\
+schema_version: 1
+contract_id: phase01-reference
+contract_version: 1.0.0
+expected_crs: EPSG:2180
+rules:
+{rules}
+""".encode()
+
+
+def _rule(rule_id: str, rule_type: str, config: str) -> str:
+    return f"""\
+  - rule_id: {rule_id}
+    type: {rule_type}
+    severity: error
+    suggested_action: Correct the source data.
+    config: {config}
+"""
+
+
+def _present(layer: str, *fields: str) -> str:
+    rule_id = layer.lower().replace(" ", "_")
+    rules = _rule(f"{rule_id}_present", "required_layers", f'{{layers: ["{layer}"]}}')
+    if fields:
+        columns = ", ".join(f'"{field}"' for field in fields)
+        rules += _rule(
+            f"{rule_id}_fields_present",
+            "required_columns",
+            f'{{layer: "{layer}", columns: [{columns}]}}',
+        )
+    return rules
+
+
+def _validate(package_bytes: bytes, contract_bytes: bytes) -> ValidationResult:
+    return validate_through_core_and_cli(
+        package_bytes,
+        contract_bytes,
+        resource_budget=ResourceBudget.phase01_local_v1(),
+        execution_control=ExecutionControl(max_elapsed_seconds=5.0),
+    )
+
+
+def test_public_validation_reports_geopackage_content_as_its_format(
+    tmp_path: Path,
+    valid_contract_bytes: bytes,
+) -> None:
     package_bytes = _geopackage_bytes(tmp_path / "source.gpkg")
 
-    snapshot = read_dataset_artifact(package_bytes)
+    result = _validate(package_bytes, valid_contract_bytes)
 
-    assert getattr(snapshot, "format", None) == "geopackage"
+    assert result.provenance.details["delivery_package_format"] == "geopackage"
 
 
 def test_public_validation_accepts_geopackage_content_without_a_filename(
@@ -134,91 +180,121 @@ def test_public_validation_accepts_legacy_geopackage_application_ids(
     assert result.findings[0].target == {"kind": "layer", "layer": "lines"}
 
 
-def test_ingestion_preserves_all_layer_names_in_discovery_order(tmp_path: Path) -> None:
-    package_bytes = _geopackage_bytes(tmp_path / "source.gpkg")
-
-    snapshot = read_dataset_artifact(package_bytes)
-
-    layers = getattr(snapshot, "layers", ())
-    assert tuple(layer.name for layer in layers) == ("Points Exact", "Lookup Exact")
-
-
-def test_ingestion_preserves_fields_values_and_feature_order(tmp_path: Path) -> None:
-    package_bytes = _geopackage_bytes(tmp_path / "source.gpkg")
-
-    snapshot = read_dataset_artifact(package_bytes)
-
-    points, lookup = snapshot.layers
-    assert tuple(field.name for field in points.fields) == (
-        "Exact Name",
-        "source_order",
-        "Enabled",
-    )
-    assert points.fields[0].values.tolist() == ["first", None, "third"]
-    assert points.fields[1].values.tolist() == [2, 1, 3]
-    assert points.feature_count == 3
-    assert tuple(field.name for field in lookup.fields) == ("Code Value",)
-    assert lookup.fields[0].values.tolist() == ["alpha", "beta"]
-    assert lookup.feature_count == 2
-    assert all(
-        not field.values.flags.writeable for layer in snapshot.layers for field in layer.fields
-    )
-
-
-def test_ingestion_preserves_declared_field_types(tmp_path: Path) -> None:
-    package_bytes = _geopackage_bytes(tmp_path / "source.gpkg")
-
-    snapshot = read_dataset_artifact(package_bytes)
-
-    points = snapshot.layers[0]
-    assert tuple(field.ogr_type for field in points.fields) == (
-        "OFTString",
-        "OFTInteger64",
-        "OFTInteger",
-    )
-    assert tuple(field.ogr_subtype for field in points.fields) == (
-        "OFSTNone",
-        "OFSTNone",
-        "OFSTBoolean",
-    )
-
-
-def test_ingestion_preserves_crs_and_geometry_states(tmp_path: Path) -> None:
-    package_bytes = _geopackage_bytes(tmp_path / "source.gpkg")
-
-    snapshot = read_dataset_artifact(package_bytes)
-
-    points, lookup = snapshot.layers
-    assert points.geometry is not None
-    assert points.geometry.crs == "EPSG:2180"
-    assert points.geometry.declared_type == "Point"
-    assert points.geometry.states[0].geometry_type == "Point"
-    assert points.geometry.states[0].srs_id == 2180
-    assert points.geometry.states[0].is_valid is True
-    assert points.geometry.states[1].is_null is True
-    assert points.geometry.states[1].srs_id is None
-    assert points.geometry.states[2].is_empty is True
-    assert not points.geometry.values.flags.writeable
-    assert lookup.geometry is None
-
-
-def test_ingestion_preserves_invalid_z_m_and_mixed_geometry_observations(
+def test_public_validation_finds_layers_and_fields_by_their_exact_names(
     tmp_path: Path,
 ) -> None:
+    package_bytes = _geopackage_bytes(tmp_path / "source.gpkg")
+    contract_bytes = _contract_bytes(
+        _rule("layers", "required_layers", '{layers: ["Points Exact", "Lookup Exact"]}')
+        + _rule(
+            "point_fields",
+            "required_columns",
+            '{layer: "Points Exact", columns: ["Exact Name", source_order, Enabled]}',
+        )
+        + _rule(
+            "lookup_fields", "required_columns", '{layer: "Lookup Exact", columns: ["Code Value"]}'
+        )
+    )
+
+    result = _validate(package_bytes, contract_bytes)
+
+    assert result.verdict is Verdict.PASS
+    assert result.findings == ()
+
+
+def test_public_validation_reads_values_and_nulls_in_source_feature_order(
+    tmp_path: Path,
+) -> None:
+    package_bytes = _geopackage_bytes(tmp_path / "source.gpkg")
+    contract_bytes = _contract_bytes(
+        _rule(
+            "names_unique",
+            "unique_values",
+            '{layer: "Points Exact", field: "Exact Name", null_policy: reject}',
+        )
+        + _rule(
+            "order_unique",
+            "unique_values",
+            '{layer: "Points Exact", field: source_order, null_policy: reject}',
+        )
+        + _rule(
+            "codes_unique",
+            "unique_values",
+            '{layer: "Lookup Exact", field: "Code Value", null_policy: reject}',
+        )
+        + _present("Points Exact", "Exact Name", "source_order")
+        + _present("Lookup Exact", "Code Value")
+    )
+
+    result = _validate(package_bytes, contract_bytes)
+
+    assert [(finding.rule_id, finding.target) for finding in result.findings] == [
+        (
+            "names_unique",
+            {"kind": "feature", "layer": "Points Exact", "feature_ref": {"index": 1}},
+        ),
+    ]
+
+
+def test_public_validation_reports_declared_ogr_field_types(tmp_path: Path) -> None:
+    package_bytes = _geopackage_bytes(tmp_path / "source.gpkg")
+    contract_bytes = _contract_bytes(
+        "".join(
+            _rule(
+                f"field_{position}",
+                "field_types",
+                f'{{layer: "Points Exact", field: "{field}", expected_type: binary}}',
+            )
+            for position, field in enumerate(("Exact Name", "source_order", "Enabled"))
+        )
+        + _present("Points Exact", "Exact Name", "source_order", "Enabled")
+    )
+
+    result = _validate(package_bytes, contract_bytes)
+
+    assert [
+        (finding.details["actual_ogr_type"], finding.details["actual_ogr_subtype"])
+        for finding in result.findings
+    ] == [
+        ("OFTString", "OFSTNone"),
+        ("OFTInteger64", "OFSTNone"),
+        ("OFTInteger", "OFSTBoolean"),
+    ]
+
+
+def test_public_validation_reads_crs_and_null_and_empty_geometries(tmp_path: Path) -> None:
+    package_bytes = _geopackage_bytes(tmp_path / "source.gpkg")
+    contract_bytes = _contract_bytes(
+        _rule("crs_present", "crs_present", '{layer: "Points Exact"}')
+        + _rule("crs_matches", "crs_matches", '{layer: "Points Exact"}')
+        + _rule("geometry_valid", "geometry_valid", '{layer: "Points Exact"}')
+        + _rule("geometry_not_empty", "geometry_not_empty", '{layer: "Points Exact"}')
+        + _present("Points Exact")
+    )
+
+    result = _validate(package_bytes, contract_bytes)
+
+    assert [(finding.rule_id, finding.target["feature_ref"]) for finding in result.findings] == [
+        ("geometry_not_empty", {"index": 1}),
+        ("geometry_not_empty", {"index": 2}),
+    ]
+
+
+def test_public_validation_reads_invalid_z_m_and_mixed_geometries(tmp_path: Path) -> None:
     package_bytes = _geometry_state_geopackage_bytes(tmp_path / "source.gpkg")
+    contract_bytes = _contract_bytes(
+        _rule("geometry_valid", "geometry_valid", '{layer: "Geometry States"}')
+        + _rule("geometry_not_empty", "geometry_not_empty", '{layer: "Geometry States"}')
+        + _present("Geometry States")
+    )
 
-    snapshot = read_dataset_artifact(package_bytes)
+    result = _validate(package_bytes, contract_bytes)
 
-    layer = next(layer for layer in snapshot.layers if layer.name == "Geometry States")
-    assert layer.geometry is not None
-    states = layer.geometry.states
-    assert states[0].is_null is True
-    assert states[1].is_empty is True
-    assert states[2].geometry_type == "Polygon"
-    assert states[2].is_valid is False
-    assert states[3].has_z is True
-    assert states[4].has_m is True
-    assert states[5].geometry_type == "LineString"
+    assert [(finding.rule_id, finding.target["feature_ref"]) for finding in result.findings] == [
+        ("geometry_valid", {"index": 2}),
+        ("geometry_not_empty", {"index": 0}),
+        ("geometry_not_empty", {"index": 1}),
+    ]
 
 
 def test_public_validation_rejects_an_unreadable_discovered_layer_atomically(

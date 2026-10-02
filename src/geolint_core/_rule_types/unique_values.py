@@ -3,9 +3,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from hashlib import sha256
 from math import isfinite
-from typing import TYPE_CHECKING, Annotated, SupportsFloat, SupportsInt, cast
+from typing import TYPE_CHECKING, Annotated, cast
 
 from geolint_core import TechnicalFailure
+from geolint_core._dataset import _LogicalType
 from geolint_core._facts import _field_fact, _layer_fact
 from geolint_core._findings import _FeatureTarget
 from geolint_core._rule_types._configuration import _Choice, _FieldName, _LayerName, _Rejection
@@ -14,7 +15,7 @@ from geolint_core._rule_types._rule_type import _RuleFacts, _RuleType
 if TYPE_CHECKING:
     from pyproj import Transformer
 
-    from geolint_core._dataset import _FieldSnapshot, _LayerSnapshot
+    from geolint_core._dataset import _Field, _LayerSnapshot
     from geolint_core._rule_types._run import _RuleRun
 
 _OBSERVED_VALUE_DISPLAY_BYTES = 512
@@ -93,11 +94,11 @@ def _evaluate(run: _RuleRun, configuration: _UniqueValuesConfiguration) -> None:
     value_members: dict[bytes, list[tuple[int, _ObservedValue]]] = {}
     reported_values: dict[int, _ObservedValue] = {}
     for feature_index in run.eligible_features(layer):
-        observed_value = _observed_source_value(field, field.values[feature_index])
-        if observed_value is None:
+        if field.is_null(feature_index):
             if configuration.null_policy == "reject":
                 reported_values[feature_index] = _observed_null()
             continue
+        observed_value = _observed_source_value(field, feature_index)
         value_members.setdefault(observed_value.canonical_bytes, []).append(
             (feature_index, observed_value)
         )
@@ -138,80 +139,46 @@ def _evaluate(run: _RuleRun, configuration: _UniqueValuesConfiguration) -> None:
         )
 
 
-def _observed_source_value(
-    field_snapshot: _FieldSnapshot,
-    value: object,
-) -> _ObservedValue | None:
-    if _is_null(value):
-        return None
-
-    ogr_type = field_snapshot.ogr_type
-    if ogr_type == "OFTInteger" and field_snapshot.ogr_subtype == "OFSTBoolean":
-        value_type = "boolean"
-        display = "true" if bool(value) else "false"
-        payload = display.encode("ascii")
-    elif ogr_type in {"OFTInteger", "OFTInteger64"}:
-        value_type = "integer"
-        display = str(int(cast(SupportsInt, value)))
-        payload = display.encode("ascii")
-    elif ogr_type == "OFTReal":
-        value_type = "real"
-        real_value = float(cast(SupportsFloat, value))
-        if not isfinite(real_value):
-            display = "Infinity" if real_value > 0 else "-Infinity"
-        else:
-            display = repr(0.0 if real_value == 0.0 else real_value)
-        payload = display.encode("ascii")
-    elif ogr_type in {"OFTString", "OFTWideString"}:
-        if not isinstance(value, str):
+def _observed_source_value(field: _Field, feature_index: int) -> _ObservedValue:
+    match field.logical_type:
+        case _LogicalType.BOOLEAN:
+            value_type = "boolean"
+            display = "true" if field.value(feature_index) else "false"
+            payload = display.encode("ascii")
+        case _LogicalType.INTEGER:
+            value_type = "integer"
+            display = str(field.value(feature_index))
+            payload = display.encode("ascii")
+        case _LogicalType.REAL:
+            value_type = "real"
+            real_value = cast(float, field.value(feature_index))
+            if not isfinite(real_value):
+                display = "Infinity" if real_value > 0 else "-Infinity"
+            else:
+                display = repr(0.0 if real_value == 0.0 else real_value)
+            payload = display.encode("ascii")
+        case _LogicalType.STRING | _LogicalType.JSON | _LogicalType.UUID:
+            # Result schema version 1 compares and reports JSON and UUID text as strings.
+            value_type = "string"
+            display = cast(str, field.value(feature_index))
+            payload = display.encode("utf-8")
+        case _LogicalType.DATE | _LogicalType.TIME | _LogicalType.DATETIME:
+            value_type = str(field.logical_type)
+            display = cast(str, field.value(feature_index))
+            payload = display.encode("ascii")
+        case _LogicalType.BINARY:
+            value_type = "binary"
+            payload = cast(bytes, field.value(feature_index))
+            display = payload.hex()
+        case None:
             raise TechnicalFailure(
                 "delivery_package_unreadable",
-                "Delivery Package field value has an invalid source representation.",
+                f"Field type '{field.source_type.name}' cannot be evaluated for exact unique "
+                "values.",
             )
-        value_type = "string"
-        display = value
-        payload = value.encode("utf-8")
-    elif ogr_type == "OFTDate":
-        value_type = "date"
-        display = str(value)
-        payload = display.encode("ascii")
-    elif ogr_type == "OFTTime":
-        value_type = "time"
-        display = value.isoformat() if hasattr(value, "isoformat") else str(value)
-        payload = display.encode("ascii")
-    elif ogr_type == "OFTDateTime":
-        value_type = "datetime"
-        display = str(value)
-        payload = display.encode("ascii")
-    elif ogr_type == "OFTBinary":
-        if not isinstance(value, bytes | bytearray | memoryview):
-            raise TechnicalFailure(
-                "delivery_package_unreadable",
-                "Delivery Package field value has an invalid source representation.",
-            )
-        value_type = "binary"
-        payload = bytes(value)
-        display = payload.hex()
-    else:
-        raise TechnicalFailure(
-            "delivery_package_unreadable",
-            f"Field type '{ogr_type}' cannot be evaluated for exact unique values.",
-        )
 
     canonical_bytes = value_type.encode("ascii") + b":" + payload
     return _observed_value(value_type, display, canonical_bytes)
-
-
-def _is_null(value: object) -> bool:
-    import numpy as np
-
-    if value is None:
-        return True
-    if isinstance(value, np.datetime64):
-        return bool(np.isnat(value))
-    if isinstance(value, np.floating):
-        return bool(np.isnan(value))
-    return False
 
 
 def _observed_null() -> _ObservedValue:

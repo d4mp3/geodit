@@ -2,8 +2,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
+# Rule Type modules import the logical types from here, and loading the Rule Type
+# registry stays free of NumPy.
 if TYPE_CHECKING:
     import numpy as np
     from numpy.typing import NDArray
@@ -15,12 +17,60 @@ class _CrsStatus(StrEnum):
     USABLE = "usable"
 
 
+class _LogicalType(StrEnum):
+    BOOLEAN = "boolean"
+    INTEGER = "integer"
+    REAL = "real"
+    STRING = "string"
+    JSON = "json"
+    UUID = "uuid"
+    DATE = "date"
+    TIME = "time"
+    DATETIME = "datetime"
+    BINARY = "binary"
+
+
 @dataclass(frozen=True)
-class _FieldSnapshot:
+class _SourceType:
+    """A field type named in its format's own vocabulary, such as an OGR type and subtype."""
+
     name: str
-    ogr_type: str
-    ogr_subtype: str
-    values: NDArray[np.generic]
+    subtype: str
+
+    def __str__(self) -> str:
+        return f"{self.name}/{self.subtype}"
+
+
+# Date, time and datetime values are ISO 8601 text, so every adapter renders them alike.
+type _FieldValue = bool | int | float | str | bytes
+
+
+@dataclass(frozen=True)
+class _Field:
+    """A field whose adapter canonicalised every value for its logical type.
+
+    A field without a logical type carries only its null mask, because no Rule can
+    interpret its values. `values` stays a read-only NumPy array so a Layer at the
+    feature budget does not hold one Python object per value.
+    """
+
+    name: str
+    logical_type: _LogicalType | None
+    source_type: _SourceType
+    nulls: NDArray[np.bool_]
+    values: NDArray[np.generic] | None
+
+    def is_null(self, index: int) -> bool:
+        return bool(self.nulls[index])
+
+    def value(self, index: int) -> _FieldValue:
+        if self.values is None or self.nulls[index]:
+            raise AssertionError(f"field {self.name!r} has no value at feature {index}")
+        value = self.values[index]
+        if self.values.dtype.kind == "M":
+            return str(value)
+        # Only NumPy scalars have `item`; object-array elements are Python values already.
+        return cast(_FieldValue, value.item() if hasattr(value, "item") else value)
 
 
 @dataclass(frozen=True)
@@ -46,7 +96,7 @@ class _GeometryColumnSnapshot:
 @dataclass(frozen=True)
 class _LayerSnapshot:
     name: str
-    fields: tuple[_FieldSnapshot, ...]
+    fields: tuple[_Field, ...]
     feature_count: int
     geometry: _GeometryColumnSnapshot | None
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import numpy as np
 import pyogrio
@@ -16,10 +16,12 @@ from shapely.geometry.base import BaseGeometry
 from geolint_core import ResourceBudget
 from geolint_core._dataset import (
     _CrsStatus,
-    _FieldSnapshot,
+    _Field,
     _GeometryColumnSnapshot,
     _GeometryState,
     _LayerSnapshot,
+    _LogicalType,
+    _SourceType,
 )
 from geolint_core._dataset_artifact._workload import _WorkloadConsumption, enforce_limit
 from geolint_core._execution import _ExecutionGuard
@@ -97,7 +99,7 @@ def read_layer(
     normalized_field_names = [str(field_name).casefold() for field_name in field_names]
     if len(normalized_field_names) != len(set(normalized_field_names)):
         raise DataLayerError("Layer field names are ambiguous.")
-    fields: list[_FieldSnapshot] = []
+    fields: list[_Field] = []
     for field_name, field_type, field_subtype, values in zip(
         field_names,
         field_types,
@@ -107,17 +109,11 @@ def read_layer(
     ):
         if consumption.guard is not None:
             consumption.guard.check()
-        _consume_variable_width_values(values, str(field_type), consumption)
-        # Mark NumPy buffer read-only to preserve immutable snapshot semantics.
-        values.setflags(write=False)
-        fields.append(
-            _FieldSnapshot(
-                name=str(field_name),
-                ogr_type=str(field_type),
-                ogr_subtype=str(field_subtype),
-                values=values,
-            )
+        field = _canonical_field(
+            str(field_name), _SourceType(str(field_type), str(field_subtype)), values
         )
+        consumption.consume_variable_width_values(field)
+        fields.append(field)
 
     return _LayerSnapshot(
         name=layer_name,
@@ -131,23 +127,141 @@ def read_layer(
     )
 
 
-def _consume_variable_width_values(
+# Result schema version 1 certifies this mapping through field_types; an OGR type and
+# subtype pair missing here has no logical type.
+_LOGICAL_TYPES = {
+    ("OFTInteger", "OFSTBoolean"): _LogicalType.BOOLEAN,
+    ("OFTInteger", "OFSTNone"): _LogicalType.INTEGER,
+    ("OFTInteger", "OFSTInt16"): _LogicalType.INTEGER,
+    ("OFTInteger64", "OFSTNone"): _LogicalType.INTEGER,
+    ("OFTReal", "OFSTNone"): _LogicalType.REAL,
+    ("OFTReal", "OFSTFloat32"): _LogicalType.REAL,
+    ("OFTString", "OFSTNone"): _LogicalType.STRING,
+    ("OFTWideString", "OFSTNone"): _LogicalType.STRING,
+    ("OFTString", "OFSTJSON"): _LogicalType.JSON,
+    ("OFTString", "OFSTUUID"): _LogicalType.UUID,
+    ("OFTDate", "OFSTNone"): _LogicalType.DATE,
+    ("OFTTime", "OFSTNone"): _LogicalType.TIME,
+    ("OFTDateTime", "OFSTNone"): _LogicalType.DATETIME,
+    ("OFTBinary", "OFSTNone"): _LogicalType.BINARY,
+}
+
+
+def _canonical_field(name: str, source_type: _SourceType, values: NDArray[np.generic]) -> _Field:
+    logical_type = _LOGICAL_TYPES.get((source_type.name, source_type.subtype))
+    nulls = _null_mask(values)
+    canonical_values = (
+        None if logical_type is None else _canonical_values(logical_type, values, nulls)
+    )
+    # Read-only buffers keep the Dataset immutable while Rules share it.
+    nulls.setflags(write=False)
+    if canonical_values is not None:
+        canonical_values.setflags(write=False)
+    return _Field(
+        name=name,
+        logical_type=logical_type,
+        source_type=source_type,
+        nulls=nulls,
+        values=canonical_values,
+    )
+
+
+def _null_mask(values: NDArray[np.generic]) -> NDArray[np.bool_]:
+    # pyogrio signals a null as None, NaT, or NaN in an integer or boolean column it
+    # widened to float64 to hold the null; a stored NaN real is a null too.
+    match values.dtype.kind:
+        case "f":
+            return np.isnan(values)
+        case "M":
+            return np.isnat(values)
+        case "O":
+            return np.fromiter(
+                (_is_null(value) for value in values), dtype=np.bool_, count=len(values)
+            )
+        case _:
+            return np.zeros(len(values), dtype=np.bool_)
+
+
+def _is_null(value: object) -> bool:
+    if value is None:
+        return True
+    if isinstance(value, np.datetime64):
+        return bool(np.isnat(value))
+    if isinstance(value, np.floating):
+        return bool(np.isnan(value))
+    return False
+
+
+def _canonical_values(
+    logical_type: _LogicalType,
     values: NDArray[np.generic],
-    ogr_type: str,
-    consumption: _WorkloadConsumption,
-) -> None:
-    if ogr_type not in {"OFTString", "OFTWideString", "OFTBinary"}:
-        return
-    for value in values:
-        if value is None:
-            continue
-        if isinstance(value, str):
-            value_bytes = len(value.encode("utf-8"))
-        elif isinstance(value, bytes | bytearray | memoryview):
-            value_bytes = len(value)
-        else:
-            raise DataLayerError("Variable-width field value has an invalid representation.")
-        consumption.consume_variable_width_value(value_bytes)
+    nulls: NDArray[np.bool_],
+) -> NDArray[np.generic]:
+    kind = values.dtype.kind
+    match logical_type:
+        case _LogicalType.BOOLEAN if kind in "biuf":
+            return values.astype(np.bool_)
+        case _LogicalType.BOOLEAN:
+            return _converted(values, nulls, bool)
+        case _LogicalType.INTEGER if kind in "iu":
+            return values
+        case _LogicalType.INTEGER if kind == "f":
+            filled = np.where(nulls, 0.0, values)
+            # A widened int64 near its limit can round to 2**63, which only a Python
+            # integer holds.
+            if np.all(np.abs(filled) < 2.0**63):
+                return filled.astype(np.int64)
+            return _converted(values, nulls, int)
+        case _LogicalType.INTEGER:
+            return _converted(values, nulls, int)
+        case _LogicalType.REAL if kind == "f":
+            return values
+        case _LogicalType.REAL:
+            return _converted(values, nulls, float)
+        case _LogicalType.STRING | _LogicalType.JSON | _LogicalType.UUID:
+            _require_text(values, nulls)
+            return values
+        case _LogicalType.BINARY:
+            return _converted(values, nulls, _binary)
+        case _LogicalType.DATE | _LogicalType.DATETIME if kind == "M":
+            # The Dataset renders datetime64 as ISO 8601 text on access, which keeps
+            # eight bytes per value instead of one string object.
+            return values
+        case _LogicalType.DATE | _LogicalType.DATETIME:
+            return _converted(values, nulls, str)
+        case _LogicalType.TIME:
+            return _converted(values, nulls, _time_text)
+
+
+def _converted(
+    values: NDArray[np.generic],
+    nulls: NDArray[np.bool_],
+    # pyogrio leaves object-array elements untyped, so each converter takes whatever
+    # scalar the column holds.
+    convert: Callable[[Any], object],
+) -> NDArray[np.object_]:
+    return np.fromiter(
+        (None if is_null else convert(value) for value, is_null in zip(values, nulls, strict=True)),
+        dtype=object,
+        count=len(values),
+    )
+
+
+def _require_text(values: NDArray[np.generic], nulls: NDArray[np.bool_]) -> None:
+    for value, is_null in zip(values, nulls, strict=True):
+        if not is_null and not isinstance(value, str):
+            raise DataLayerError("Text field value has an invalid representation.")
+
+
+def _binary(value: object) -> bytes:
+    if not isinstance(value, bytes | bytearray | memoryview):
+        raise DataLayerError("Binary field value has an invalid representation.")
+    return bytes(value)
+
+
+def _time_text(value: object) -> str:
+    isoformat = getattr(value, "isoformat", None)
+    return str(isoformat() if callable(isoformat) else value)
 
 
 def _geometry_snapshot(

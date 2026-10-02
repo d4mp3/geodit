@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 import warnings
 from collections.abc import Mapping, Sequence
+from contextlib import closing
 from hashlib import sha256
 from pathlib import Path
 
@@ -24,6 +26,7 @@ from geolint_core import (
     Verdict,
     validate_delivery_package,
 )
+from gpkg_schema import declare_json_column
 
 
 def _geopackage_bytes(path: Path, values: Sequence[str | None]) -> bytes:
@@ -228,6 +231,173 @@ def test_reject_reports_each_null_while_ignore_excludes_nulls(tmp_path: Path) ->
     )
     assert ignored.verdict is Verdict.PASS
     assert ignored.findings == ()
+
+
+def _observed_summaries(result: ValidationResult) -> list[tuple[object, object, object]]:
+    summaries = []
+    for finding in result.findings:
+        observed = finding.details["observed_value"]
+        assert isinstance(observed, Mapping)
+        summaries.append((finding.target["feature_ref"], observed["type"], observed["display"]))
+    return summaries
+
+
+@pytest.mark.parametrize(
+    ("values", "value_type", "display"),
+    [
+        (np.asarray([7, 0, 7], dtype=np.int64), "integer", "7"),
+        (np.asarray([True, False, True], dtype=np.bool_), "boolean", "true"),
+        (
+            np.asarray(["2026-01-02", "2026-01-03", "2026-01-02"], dtype="datetime64[D]"),
+            "date",
+            "2026-01-02",
+        ),
+    ],
+)
+def test_nulls_beside_typed_duplicates_are_rejected_as_nulls(
+    tmp_path: Path,
+    values: NDArray[np.generic],
+    value_type: str,
+    display: str,
+) -> None:
+    delivery_path = tmp_path / f"{value_type}.gpkg"
+    pyogrio.raw.write(
+        delivery_path,
+        None,
+        [values],
+        ["typed_value"],
+        field_mask=[np.asarray([False, True, False])],
+        layer="records",
+        driver="GPKG",
+    )
+
+    result = _validate(delivery_path.read_bytes(), _contract_bytes(field="typed_value"))
+
+    assert _observed_summaries(result) == [
+        ({"index": 0}, value_type, display),
+        ({"index": 1}, "null", "null"),
+        ({"index": 2}, value_type, display),
+    ]
+
+
+def test_nullable_integers_at_the_int64_limit_keep_their_widened_value(tmp_path: Path) -> None:
+    delivery_path = tmp_path / "integer_limit.gpkg"
+    limit = np.iinfo(np.int64)
+    pyogrio.raw.write(
+        delivery_path,
+        None,
+        [np.asarray([limit.max, 0, limit.max, limit.min, limit.min], dtype=np.int64)],
+        ["integer_value"],
+        field_mask=[np.asarray([False, True, False, False, False])],
+        layer="records",
+        driver="GPKG",
+    )
+
+    result = _validate(delivery_path.read_bytes(), _contract_bytes(field="integer_value"))
+
+    # A null makes pyogrio widen the column to float64, which rounds the maximum up.
+    assert _observed_summaries(result) == [
+        ({"index": 0}, "integer", "9223372036854775808"),
+        ({"index": 1}, "null", "null"),
+        ({"index": 2}, "integer", "9223372036854775808"),
+        ({"index": 3}, "integer", "-9223372036854775808"),
+        ({"index": 4}, "integer", "-9223372036854775808"),
+    ]
+
+
+def test_real_values_treat_nan_as_null_and_name_infinities_and_zero(tmp_path: Path) -> None:
+    delivery_path = tmp_path / "real.gpkg"
+    pyogrio.raw.write(
+        delivery_path,
+        None,
+        [np.asarray([np.nan, np.inf, np.inf, -0.0, 0.0, -np.inf, -np.inf], dtype=np.float64)],
+        ["real_value"],
+        layer="records",
+        driver="GPKG",
+    )
+
+    result = _validate(delivery_path.read_bytes(), _contract_bytes(field="real_value"))
+
+    assert _observed_summaries(result) == [
+        ({"index": 0}, "null", "null"),
+        ({"index": 1}, "real", "Infinity"),
+        ({"index": 2}, "real", "Infinity"),
+        ({"index": 3}, "real", "0.0"),
+        ({"index": 4}, "real", "0.0"),
+        ({"index": 5}, "real", "-Infinity"),
+        ({"index": 6}, "real", "-Infinity"),
+    ]
+
+
+def test_single_precision_reals_are_compared_at_their_stored_precision(tmp_path: Path) -> None:
+    delivery_path = tmp_path / "real32.gpkg"
+    pyogrio.raw.write(
+        delivery_path,
+        None,
+        [np.asarray([0.1, 0.1], dtype=np.float32)],
+        ["real_value"],
+        layer="records",
+        driver="GPKG",
+    )
+
+    result = _validate(delivery_path.read_bytes(), _contract_bytes(field="real_value"))
+
+    assert _observed_summaries(result) == [
+        ({"index": 0}, "real", "0.10000000149011612"),
+        ({"index": 1}, "real", "0.10000000149011612"),
+    ]
+
+
+def test_binary_duplicates_are_displayed_as_hex(tmp_path: Path) -> None:
+    delivery_path = tmp_path / "binary.gpkg"
+    pyogrio.raw.write(
+        delivery_path,
+        None,
+        [np.asarray([1, 2, 3], dtype=np.int64)],
+        ["sequence"],
+        layer="records",
+        driver="GPKG",
+    )
+    with closing(sqlite3.connect(delivery_path)) as connection, connection:
+        connection.execute('ALTER TABLE "records" ADD COLUMN "binary_value" BLOB')
+        connection.execute('UPDATE "records" SET "binary_value" = ?', (b"\x00\xff",))
+        connection.execute('UPDATE "records" SET "binary_value" = ? WHERE fid = 2', (b"\x01",))
+
+    result = _validate(delivery_path.read_bytes(), _contract_bytes(field="binary_value"))
+
+    canonical = b"binary:\x00\xff"
+    assert [finding.target["feature_ref"] for finding in result.findings] == [
+        {"index": 0},
+        {"index": 2},
+    ]
+    assert result.findings[0].details["observed_value"] == {
+        "type": "binary",
+        "display": "00ff",
+        "truncated": False,
+        "byte_length": len(canonical),
+        "sha256": f"sha256:{sha256(canonical).hexdigest()}",
+    }
+
+
+def test_json_text_duplicates_are_compared_as_exact_strings(tmp_path: Path) -> None:
+    delivery_path = tmp_path / "json.gpkg"
+    pyogrio.raw.write(
+        delivery_path,
+        None,
+        [np.asarray(['{"a": 1}', '{"a":1}', '{"a": 1}'], dtype=object)],
+        ["json_value"],
+        layer="records",
+        driver="GPKG",
+    )
+    declare_json_column(delivery_path, "records", "json_value")
+
+    result = _validate(delivery_path.read_bytes(), _contract_bytes(field="json_value"))
+
+    assert [finding.target["feature_ref"] for finding in result.findings] == [
+        {"index": 0},
+        {"index": 2},
+    ]
+    assert result.findings[0].details["observed_value"] == _observed_string('{"a": 1}')
 
 
 def test_observed_value_display_is_utf8_bounded_and_retains_complete_identity(

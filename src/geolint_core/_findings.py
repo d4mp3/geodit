@@ -11,6 +11,7 @@ from geolint_core._canonical_json import canonical_json_bytes
 # Rule Type modules import Finding targets from here, and planning pulls in contract
 # loading with Shapely and pyproj, so the plan is imported for typing only.
 if TYPE_CHECKING:
+    from geolint_core._dataset import _SourceType
     from geolint_core._rule_plan import _PlannedRule
 
 
@@ -170,6 +171,11 @@ def _target_json(target: _FindingTarget) -> dict[str, object]:
             return {"kind": "feature", "layer": layer, "feature_ref": {"index": index}}
         case _:
             assert_never(target)
+
+
+def _actual_source_type_details(source_type: _SourceType) -> dict[str, object]:
+    """Detail keys under which result schema version 1 certifies a field's source type."""
+    return {"actual_ogr_type": source_type.name, "actual_ogr_subtype": source_type.subtype}
 
 
 def _default_sort_key(target: _FindingTarget) -> tuple[bytes, ...]:

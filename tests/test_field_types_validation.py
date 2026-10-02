@@ -21,6 +21,7 @@ from geolint_core import (
     Verdict,
     validate_delivery_package,
 )
+from gpkg_schema import declare_json_column
 
 
 def _geopackage_bytes(path: Path) -> bytes:
@@ -212,6 +213,33 @@ def test_field_types_do_not_coerce_numeric_text_to_integer(tmp_path: Path) -> No
     assert len(result.findings) == 1
     assert result.findings[0].details["actual_ogr_type"] == "OFTString"
     assert result.findings[0].details["expected_type"] == "integer"
+
+
+def test_json_text_is_not_the_string_logical_type(tmp_path: Path) -> None:
+    package_path = tmp_path / "source.gpkg"
+    _geopackage_bytes(package_path)
+    with sqlite3.connect(package_path) as connection:
+        connection.execute('ALTER TABLE "records" ADD COLUMN "json_value" TEXT')
+    declare_json_column(package_path, "records", "json_value")
+
+    result = _validate(
+        package_path.read_bytes(),
+        _field_type_contract(field="json_value", expected_type="string"),
+    )
+
+    assert result.verdict is Verdict.FAIL
+    assert len(result.findings) == 1
+    assert result.findings[0].details == {
+        "layer": "records",
+        "field": "json_value",
+        "expected_type": "string",
+        "actual_ogr_type": "OFTString",
+        "actual_ogr_subtype": "OFSTJSON",
+    }
+    assert result.findings[0].message == (
+        "Field 'json_value' in layer 'records' has source type "
+        "'OFTString/OFSTJSON', not expected logical type 'string'."
+    )
 
 
 def test_cli_reports_a_field_type_mismatch_as_a_completed_fail(tmp_path: Path) -> None:
