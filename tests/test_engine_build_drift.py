@@ -192,6 +192,11 @@ SEMANTIC_DRIFT = {
         b"$.rows[0][4]",
         edit=lambda document: document["rows"][0].__setitem__(4, "Reworded."),
     ),
+    "canonical_findings_geopackage": SemanticDrift(
+        "corpus/gpkg_v1.json",
+        b"$.cases.fail.findings",
+        edit=lambda manifest: manifest["cases"]["fail"]["findings"][0].update(severity="warning"),
+    ),
     "certified_manifest": SemanticDrift(
         "corpus/json_v1/manifest.json",
         b"$.certified_manifest.native_stack.gdal",
@@ -257,3 +262,41 @@ def test_write_requires_engine_build_drift_mode(workspace: Path) -> None:
     assert completed.returncode == 2
     assert b"--write requires --engine-build-drift" in completed.stderr
     assert _goldens(workspace) == original
+
+
+def test_write_refuses_a_golden_changed_after_the_proof(workspace: Path) -> None:
+    probe = """
+import sys
+from pathlib import Path
+
+from engine_build_drift import prove_engine_build_drift
+
+root = Path(sys.argv[1])
+proof = prove_engine_build_drift(
+    root / "corpus/json_v1/manifest.json", root / "conformance/v1/cases.json"
+)
+assert proof.passed, proof.diagnostics
+golden = root / "corpus/json_v1/fail.json"
+golden.write_bytes(golden.read_bytes() + b" ")
+try:
+    proof.write()
+except RuntimeError as error:
+    print(error)
+"""
+    original = _goldens(workspace)
+
+    completed = run(
+        [executable, "-c", probe, str(workspace)],
+        capture_output=True,
+        check=False,
+        timeout=120,
+        env={**os.environ, "PYTHONPATH": os.pathsep.join((str(workspace / "src"), str(ROOT)))},
+    )
+
+    assert completed.returncode == 0, completed.stderr.decode()
+    assert b"fail.json changed after the proof; nothing was written." in completed.stdout
+    edited = _goldens(workspace)
+    assert {path for path in original if edited[path] != original[path]} == {
+        "corpus/json_v1/fail.json"
+    }
+    assert not any(path.endswith(".recertified") for path in edited)
