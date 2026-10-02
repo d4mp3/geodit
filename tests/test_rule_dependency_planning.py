@@ -162,6 +162,27 @@ def test_invalid_prerequisite_providers_are_contract_validation_failures(
     }
 
 
+def test_planning_failure_takes_precedence_over_unsupported_package_content() -> None:
+    rules = """\
+  - rule_id: lines_required_columns
+    type: required_columns
+    severity: error
+    suggested_action: Add line_id.
+    config: {layer: lines, columns: [line_id]}
+"""
+
+    with pytest.raises(ContractValidationError) as error:
+        _validate(b"unsupported package", _contract_with_rules(rules))
+
+    assert error.value.details["diagnostics"] == (
+        {
+            "code": "missing_prerequisite_provider",
+            "path": "$.rules[0]",
+            "message": "No Rule provides the layer_present prerequisite for 'lines'.",
+        },
+    )
+
+
 def test_semantically_repeated_rule_is_a_contract_validation_failure() -> None:
     rules = """\
   - rule_id: lines_required
