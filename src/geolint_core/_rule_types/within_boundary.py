@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from math import isfinite
-from typing import TYPE_CHECKING, Annotated, cast
+from typing import TYPE_CHECKING, Annotated
 
 from geolint_core import TechnicalFailure
 from geolint_core._facts import _coordinate_range_fact, _spatial_requirements
@@ -40,9 +40,7 @@ def _repeated_selector(configuration: _WithinBoundaryConfiguration) -> tuple[str
 
 
 def _evaluate(run: _RuleRun, configuration: _WithinBoundaryConfiguration) -> None:
-    from shapely import from_wkb
     from shapely.errors import ShapelyError
-    from shapely.geometry.base import BaseGeometry
 
     layer = configuration.layer
     geometry_column = run.layers[layer].geometry
@@ -50,7 +48,7 @@ def _evaluate(run: _RuleRun, configuration: _WithinBoundaryConfiguration) -> Non
         raise AssertionError("within_boundary requires usable geometry")
     boundary = run.boundary
     for feature_index in run.eligible_features(layer):
-        geometry = cast(BaseGeometry, from_wkb(geometry_column.values[feature_index]))
+        geometry = geometry_column.geometry(feature_index)
         try:
             covered = boundary.geometry.covers(geometry)
         except ShapelyError as error:

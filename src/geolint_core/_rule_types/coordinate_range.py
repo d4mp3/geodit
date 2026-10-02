@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from math import isfinite
-from typing import TYPE_CHECKING, Annotated, cast
+from typing import TYPE_CHECKING, Annotated
 
 from geolint_core._facts import _coordinate_range_fact, _spatial_requirements
 from geolint_core._findings import _FeatureTarget
@@ -39,8 +39,7 @@ def _repeated_selector(configuration: _CoordinateRangeConfiguration) -> tuple[st
 
 
 def _evaluate(run: _RuleRun, configuration: _CoordinateRangeConfiguration) -> None:
-    from shapely import from_wkb, get_coordinates
-    from shapely.geometry.base import BaseGeometry
+    from shapely import get_coordinates
 
     layer = configuration.layer
     geometry_column = run.layers[layer].geometry
@@ -48,11 +47,10 @@ def _evaluate(run: _RuleRun, configuration: _CoordinateRangeConfiguration) -> No
         raise AssertionError("coordinate_range requires usable geometry")
     min_x, min_y, max_x, max_y = run.boundary.bbox
     for feature_index in run.eligible_features(layer):
-        geometry = cast(BaseGeometry, from_wkb(geometry_column.values[feature_index]))
         out_of_range = next(
             (
                 (float(x), float(y))
-                for x, y in get_coordinates(geometry)
+                for x, y in get_coordinates(geometry_column.geometry(feature_index))
                 if not (min_x <= x <= max_x and min_y <= y <= max_y)
             ),
             None,

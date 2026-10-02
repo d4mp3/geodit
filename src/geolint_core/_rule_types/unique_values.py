@@ -15,7 +15,7 @@ from geolint_core._rule_types._rule_type import _RuleFacts, _RuleType
 if TYPE_CHECKING:
     from pyproj import Transformer
 
-    from geolint_core._dataset import _Field, _LayerSnapshot
+    from geolint_core._dataset import _Field, _Layer
     from geolint_core._rule_types._run import _RuleRun
 
 _OBSERVED_VALUE_DISPLAY_BYTES = 512
@@ -87,9 +87,9 @@ def _repeated_selector(configuration: _UniqueValuesConfiguration) -> tuple[str, 
 
 def _evaluate(run: _RuleRun, configuration: _UniqueValuesConfiguration) -> None:
     layer, field_name = configuration.layer, configuration.field
-    snapshot = run.layers[layer]
-    field = next(field for field in snapshot.fields if field.name == field_name)
-    diagnostic_transformer = _diagnostic_transformer(snapshot, run.expected_crs)
+    dataset_layer = run.layers[layer]
+    field = next(field for field in dataset_layer.fields if field.name == field_name)
+    diagnostic_transformer = _diagnostic_transformer(dataset_layer, run.expected_crs)
 
     value_members: dict[bytes, list[tuple[int, _ObservedValue]]] = {}
     reported_values: dict[int, _ObservedValue] = {}
@@ -126,7 +126,7 @@ def _evaluate(run: _RuleRun, configuration: _UniqueValuesConfiguration) -> None:
                 "observed_value": reported_value.as_details(),
             },
             _safe_representative_point(
-                snapshot,
+                dataset_layer,
                 feature_index,
                 transformer=diagnostic_transformer,
             ),
@@ -203,17 +203,15 @@ def _observed_value(
 
 
 def _safe_representative_point(
-    layer_snapshot: _LayerSnapshot,
+    dataset_layer: _Layer,
     feature_index: int,
     *,
     transformer: Transformer | None,
 ) -> tuple[float, float] | None:
     from pyproj.exceptions import ProjError
-    from shapely import from_wkb
     from shapely.errors import ShapelyError
-    from shapely.geometry.base import BaseGeometry
 
-    geometry_column = layer_snapshot.geometry
+    geometry_column = dataset_layer.geometry
     if geometry_column is None or transformer is None:
         return None
     state = geometry_column.states[feature_index]
@@ -221,8 +219,7 @@ def _safe_representative_point(
         return None
 
     try:
-        geometry = cast(BaseGeometry, from_wkb(geometry_column.values[feature_index]))
-        representative_point = geometry.representative_point()
+        representative_point = geometry_column.geometry(feature_index).representative_point()
         x, y = transformer.transform(representative_point.x, representative_point.y)
     except ProjError, ShapelyError, TypeError, ValueError:
         return None
@@ -232,13 +229,13 @@ def _safe_representative_point(
 
 
 def _diagnostic_transformer(
-    layer_snapshot: _LayerSnapshot,
+    dataset_layer: _Layer,
     expected_crs: str,
 ) -> Transformer | None:
     from pyproj import CRS, Transformer
     from pyproj.exceptions import CRSError, ProjError
 
-    geometry_column = layer_snapshot.geometry
+    geometry_column = dataset_layer.geometry
     if geometry_column is None or geometry_column.crs is None:
         return None
     try:

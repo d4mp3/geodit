@@ -20,7 +20,7 @@ from pyproj.exceptions import CRSError
 from shapely.errors import ShapelyError
 
 from geolint_core import ResourceBudget, TechnicalFailure
-from geolint_core._dataset import _CrsStatus, _LayerSnapshot
+from geolint_core._dataset import _CrsStatus, _Layer
 from geolint_core._dataset_artifact._adapter import _DatasetArtifactAdapter
 from geolint_core._dataset_artifact._ogr import (
     _GeometryValues,
@@ -71,7 +71,7 @@ def _read(
     source: bytes,
     resource_budget: ResourceBudget,
     guard: _ExecutionGuard | None,
-) -> tuple[_LayerSnapshot, ...]:
+) -> tuple[_Layer, ...]:
     try:
         with ZipFile(BytesIO(source)) as archive:
             layer_members = _validate_shapefile_archive(archive, resource_budget, guard)
@@ -347,7 +347,7 @@ def _extract_archive(
                 target_file.write(chunk)
 
 
-def _with_declared_crs_status(layer: _LayerSnapshot, declared: _CrsStatus) -> _LayerSnapshot:
+def _with_declared_crs_status(layer: _Layer, declared: _CrsStatus) -> _Layer:
     geometry = layer.geometry
     if geometry is None or declared is _CrsStatus.MISSING:
         return layer
@@ -366,14 +366,14 @@ def _read_geometry_values(
 ) -> _GeometryValues | None:
     if ogr_geometry_value is None:
         return None
-    values = cast(NDArray[np.object_], ogr_geometry_value)
+    wkb = cast(NDArray[np.object_], ogr_geometry_value)
     srs_ids: list[int | None] = []
-    for _ in values:
+    for _ in wkb:
         if guard is not None:
             guard.check()
         srs_ids.append(None)
     return _GeometryValues(
-        values=values,
+        wkb=wkb,
         srs_ids=tuple(srs_ids),
     )
 

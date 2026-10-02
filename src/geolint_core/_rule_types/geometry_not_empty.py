@@ -39,9 +39,9 @@ def _repeated_selector(configuration: _GeometryNotEmptyConfiguration) -> tuple[s
 
 def _evaluate(run: _RuleRun, configuration: _GeometryNotEmptyConfiguration) -> None:
     layer = configuration.layer
-    snapshot = run.layers[layer]
-    geometry = snapshot.geometry
-    if geometry is None:
+    dataset_layer = run.layers[layer]
+    geometry_column = dataset_layer.geometry
+    if geometry_column is None:
         run.emit(
             _LayerTarget(layer),
             f"Layer '{layer}' has no geometry column.",
@@ -51,10 +51,10 @@ def _evaluate(run: _RuleRun, configuration: _GeometryNotEmptyConfiguration) -> N
 
     # Eligible features are counted from the Layer, while every Rule downstream of the
     # geometry-usable fact indexes geometry states by feature, so both must line up here.
-    if len(geometry.states) != snapshot.feature_count:
+    if len(geometry_column.states) != dataset_layer.feature_count:
         raise AssertionError("geometry states must cover every feature of the Layer")
     for feature_index in run.eligible_features(layer):
-        state = geometry.states[feature_index]
+        state = geometry_column.states[feature_index]
         if state.is_null:
             reason = "null"
         elif state.is_empty:

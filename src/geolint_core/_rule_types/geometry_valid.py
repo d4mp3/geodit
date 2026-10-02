@@ -37,11 +37,11 @@ def _repeated_selector(configuration: _GeometryValidConfiguration) -> tuple[str,
 
 def _evaluate(run: _RuleRun, configuration: _GeometryValidConfiguration) -> None:
     layer = configuration.layer
-    geometry = run.layers[layer].geometry
-    if geometry is None:
+    geometry_column = run.layers[layer].geometry
+    if geometry_column is None:
         raise AssertionError("geometry_valid requires the geometry-usable fact")
     for feature_index in run.eligible_features(layer):
-        state = geometry.states[feature_index]
+        state = geometry_column.states[feature_index]
         if state.is_valid is not False:
             continue
         run.emit(

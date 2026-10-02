@@ -14,7 +14,7 @@ from pyogrio.errors import DataLayerError, DataSourceError
 from shapely.errors import ShapelyError
 
 from geolint_core import ResourceBudget, TechnicalFailure
-from geolint_core._dataset import _LayerSnapshot
+from geolint_core._dataset import _Layer
 from geolint_core._dataset_artifact._adapter import _DatasetArtifactAdapter
 from geolint_core._dataset_artifact._ogr import (
     _GeometryValues,
@@ -40,7 +40,7 @@ def _read(
     source: bytes,
     resource_budget: ResourceBudget,
     guard: _ExecutionGuard | None,
-) -> tuple[_LayerSnapshot, ...]:
+) -> tuple[_Layer, ...]:
     application_id_end = _SQLITE_APPLICATION_ID_OFFSET + 4
     if len(source) < application_id_end:
         raise TechnicalFailure(
@@ -150,7 +150,7 @@ def _read_geometry_values(
     ):
         raise DataLayerError("GeoPackage geometry SRS identifier is inconsistent.")
     return _GeometryValues(
-        values=np.asarray([geometry[0] for geometry in ordered_geometries], dtype=object),
+        wkb=np.asarray([geometry[0] for geometry in ordered_geometries], dtype=object),
         srs_ids=tuple(geometry[1] for geometry in ordered_geometries),
     )
 

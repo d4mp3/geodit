@@ -17,9 +17,9 @@ from geolint_core import ResourceBudget, TechnicalFailure
 from geolint_core._dataset import (
     _CrsStatus,
     _Field,
-    _GeometryColumnSnapshot,
+    _GeometryColumn,
     _GeometryState,
-    _LayerSnapshot,
+    _Layer,
     _LogicalType,
     _SourceType,
     _UnreadableValue,
@@ -30,7 +30,7 @@ from geolint_core._execution import _ExecutionGuard
 
 @dataclass(frozen=True)
 class _GeometryValues:
-    values: NDArray[np.object_]
+    wkb: NDArray[np.object_]
     srs_ids: tuple[int | None, ...]
 
 
@@ -82,7 +82,7 @@ def read_layer(
     *,
     consumption: _WorkloadConsumption,
     read_geometry_values: _ReadGeometryValues,
-) -> _LayerSnapshot:
+) -> _Layer:
     metadata_value, fids_value, geometry_value, field_data_value = pyogrio.raw.read(
         package_path,
         layer=layer_name,
@@ -119,11 +119,11 @@ def read_layer(
             )
         )
 
-    return _LayerSnapshot(
+    return _Layer(
         name=layer_name,
         fields=tuple(fields),
         feature_count=len(fids),
-        geometry=_geometry_snapshot(
+        geometry=_geometry_column(
             metadata,
             read_geometry_values(fids, geometry_value),
             consumption,
@@ -317,40 +317,43 @@ def _time_text(value: object) -> object:
     return value.isoformat() if hasattr(value, "isoformat") else str(value)
 
 
-def _geometry_snapshot(
+def _geometry_column(
     metadata: Mapping[str, object],
     geometry_value: _GeometryValues | None,
     consumption: _WorkloadConsumption,
-) -> _GeometryColumnSnapshot | None:
+) -> _GeometryColumn | None:
     if geometry_value is None:
         return None
 
-    values = geometry_value.values
-    states = tuple(
-        _geometry_state(value, srs_id, consumption)
-        for value, srs_id in zip(values, geometry_value.srs_ids, strict=True)
-    )
-    values.setflags(write=False)
+    geometries = np.empty(len(geometry_value.wkb), dtype=object)
+    states: list[_GeometryState] = []
+    for index, (wkb, srs_id) in enumerate(
+        zip(geometry_value.wkb, geometry_value.srs_ids, strict=True)
+    ):
+        geometries[index], state = _decoded_geometry(wkb, srs_id, consumption)
+        states.append(state)
+    # A read-only array keeps the Dataset immutable while Rules share its geometries.
+    geometries.setflags(write=False)
     crs_value = metadata.get("crs")
     declared_type_value = metadata.get("geometry_type")
-    return _GeometryColumnSnapshot(
+    return _GeometryColumn(
         crs=None if crs_value is None else str(crs_value),
         crs_status=_CrsStatus.MISSING if crs_value is None else _CrsStatus.USABLE,
         declared_type=None if declared_type_value is None else str(declared_type_value),
-        values=values,
-        states=states,
+        geometries=geometries,
+        states=tuple(states),
     )
 
 
-def _geometry_state(
-    value: object,
+def _decoded_geometry(
+    wkb: object,
     srs_id: int | None,
     consumption: _WorkloadConsumption,
-) -> _GeometryState:
+) -> tuple[BaseGeometry | None, _GeometryState]:
     if consumption.guard is not None:
         consumption.guard.check()
-    if value is None:
-        return _GeometryState(
+    if wkb is None:
+        return None, _GeometryState(
             geometry_type=None,
             srs_id=None,
             is_null=True,
@@ -360,9 +363,9 @@ def _geometry_state(
             has_m=None,
         )
 
-    geometry = cast(BaseGeometry, from_wkb(value))
+    geometry = cast(BaseGeometry, from_wkb(wkb))
     consumption.consume_coordinates(int(get_num_coordinates(geometry)))
-    return _GeometryState(
+    return geometry, _GeometryState(
         geometry_type=geometry.geom_type,
         srs_id=srs_id,
         is_null=False,

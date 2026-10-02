@@ -27,9 +27,9 @@ from geolint_core import (
 )
 from geolint_core._dataset import (
     _CrsStatus,
-    _GeometryColumnSnapshot,
+    _GeometryColumn,
     _GeometryState,
-    _LayerSnapshot,
+    _Layer,
 )
 from geolint_core._rule_types import REGISTRY
 from geolint_core._rule_types._run import _RuleRun
@@ -260,15 +260,15 @@ def test_cli_reports_geometry_findings_without_unsafe_locations(tmp_path: Path) 
 
 def test_geometry_rules_refuse_geometry_states_that_do_not_cover_every_feature() -> None:
     state = _GeometryState("Point", 2180, False, False, True, False, False)
-    layer = _LayerSnapshot(
+    layer = _Layer(
         name="features",
         fields=(),
         feature_count=2,
-        geometry=_GeometryColumnSnapshot(
+        geometry=_GeometryColumn(
             crs="EPSG:2180",
             crs_status=_CrsStatus.USABLE,
             declared_type="Point",
-            values=np.asarray([b""], dtype=object),
+            geometries=np.asarray([Point(0, 0)], dtype=object),
             states=(state,),
         ),
     )

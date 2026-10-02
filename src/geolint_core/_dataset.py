@@ -5,10 +5,11 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, cast
 
 # Rule Type modules import the logical types from here, and loading the Rule Type
-# registry stays free of NumPy.
+# registry stays free of NumPy and Shapely.
 if TYPE_CHECKING:
     import numpy as np
     from numpy.typing import NDArray
+    from shapely.geometry.base import BaseGeometry
 
 
 class _CrsStatus(StrEnum):
@@ -98,24 +99,35 @@ class _GeometryState:
 
 
 @dataclass(frozen=True)
-class _GeometryColumnSnapshot:
+class _GeometryColumn:
+    """A geometry column whose adapter decoded every feature's geometry exactly once.
+
+    `geometries` holds None for a null geometry, so it lines up with `states`.
+    """
+
     crs: str | None
     crs_status: _CrsStatus
     declared_type: str | None
-    values: NDArray[np.object_]
+    geometries: NDArray[np.object_]
     states: tuple[_GeometryState, ...]
+
+    def geometry(self, index: int) -> BaseGeometry:
+        geometry = self.geometries[index]
+        if geometry is None:
+            raise AssertionError(f"feature {index} has null geometry")
+        return cast("BaseGeometry", geometry)
 
 
 @dataclass(frozen=True)
-class _LayerSnapshot:
+class _Layer:
     name: str
     fields: tuple[_Field, ...]
     feature_count: int
-    geometry: _GeometryColumnSnapshot | None
+    geometry: _GeometryColumn | None
 
 
 @dataclass(frozen=True)
 class _Dataset:
     format: str
     content_sha256: str
-    layers: tuple[_LayerSnapshot, ...]
+    layers: tuple[_Layer, ...]

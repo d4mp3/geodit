@@ -8,7 +8,7 @@ from geolint_core._rule_types._rule_type import _ContractNeed, _RuleType
 
 if TYPE_CHECKING:
     from geolint_core._contracts import _Boundary
-    from geolint_core._dataset import _LayerSnapshot
+    from geolint_core._dataset import _Layer
     from geolint_core._facts import _Fact
     from geolint_core._findings import _FindingHandle, _FindingTarget, _RuleFindings
     from geolint_core._validation import _ExecutionContext
@@ -60,7 +60,7 @@ class _RuleRun:
         prerequisites: tuple[_Fact, ...],
         context: _ExecutionContext,
         state: _RunState,
-        layers: Mapping[str, _LayerSnapshot],
+        layers: Mapping[str, _Layer],
         expected_crs: str,
         boundary: _Boundary | None,
         resource_budget: ResourceBudget,
@@ -78,7 +78,7 @@ class _RuleRun:
         self._emitted: list[tuple[_FindingTarget, _FindingHandle]] = []
 
     @property
-    def layers(self) -> Mapping[str, _LayerSnapshot]:
+    def layers(self) -> Mapping[str, _Layer]:
         return self._layers
 
     @property

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import partial
-from typing import TYPE_CHECKING, Annotated, cast
+from typing import TYPE_CHECKING, Annotated
 
 from geolint_core import TechnicalFailure
 from geolint_core._facts import _coordinate_range_fact, _spatial_requirements
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from shapely import STRtree
     from shapely.geometry.base import BaseGeometry
 
-    from geolint_core._dataset import _GeometryColumnSnapshot
+    from geolint_core._dataset import _GeometryColumn
     from geolint_core._rule_types._run import _RuleRun
 
 _Endpoint = tuple[float, float]
@@ -115,17 +115,12 @@ def _evaluate(run: _RuleRun, configuration: _EndpointNearFeatureConfiguration) -
         _evaluate_batch(run, configuration, tree, target_indexes, batch, metres_per_unit)
 
 
-def _target_tree(
-    target_column: _GeometryColumnSnapshot, target_indexes: tuple[int, ...]
-) -> STRtree:
-    from shapely import STRtree, from_wkb
+def _target_tree(target_column: _GeometryColumn, target_indexes: tuple[int, ...]) -> STRtree:
+    from shapely import STRtree
     from shapely.errors import ShapelyError
-    from shapely.geometry.base import BaseGeometry
 
     try:
-        return STRtree(
-            [cast(BaseGeometry, from_wkb(target_column.values[index])) for index in target_indexes]
-        )
+        return STRtree([target_column.geometry(index) for index in target_indexes])
     except ShapelyError as error:
         raise TechnicalFailure(
             "validation_engine_failed",
@@ -134,15 +129,12 @@ def _target_tree(
 
 
 def _feature_endpoints(
-    line_column: _GeometryColumnSnapshot, feature_index: int
+    line_column: _GeometryColumn, feature_index: int
 ) -> tuple[_Endpoint, ...] | None:
-    from shapely import from_wkb
     from shapely.errors import ShapelyError
-    from shapely.geometry.base import BaseGeometry
 
     try:
-        geometry = cast(BaseGeometry, from_wkb(line_column.values[feature_index]))
-        return _outer_line_endpoints(geometry)
+        return _outer_line_endpoints(line_column.geometry(feature_index))
     except ShapelyError as error:
         raise TechnicalFailure(
             "validation_engine_failed",
