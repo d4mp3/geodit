@@ -8,6 +8,8 @@ import numpy as np
 import pyogrio.raw
 import pytest
 from click.testing import CliRunner
+from shapely import to_wkb
+from shapely.geometry import LineString, Polygon
 
 from geolint_cli.main import click_cli as cli
 from geolint_core import (
@@ -16,10 +18,9 @@ from geolint_core import (
     ResourceBudget,
     RuleOutcomeStatus,
     ValidationResult,
+    load_validation_contract,
     validate_delivery_package,
 )
-from geolint_core._facts import _Fact, _FactKind
-from geolint_core._validation import _ExecutionContext, _FactAvailability
 
 
 def _geopackage_bytes(path: Path, layer: str = "points") -> bytes:
@@ -43,13 +44,13 @@ def _validate(package_bytes: bytes, contract_bytes: bytes) -> ValidationResult:
     )
 
 
-def _contract_with_rules(rules: str) -> bytes:
+def _contract_with_rules(rules: str, boundary: str = "") -> bytes:
     return f"""\
 schema_version: 1
 contract_id: phase01-reference
 contract_version: 1.0.0
 expected_crs: EPSG:2180
-rules:
+{boundary}rules:
 {rules}
 """.encode()
 
@@ -147,12 +148,12 @@ rules:
         ),
     ],
 )
-def test_invalid_prerequisite_providers_fail_before_package_ingestion(
+def test_invalid_prerequisite_providers_are_contract_validation_failures(
     rules: str,
     expected_code: str,
 ) -> None:
     with pytest.raises(ContractValidationError) as error:
-        _validate(b"unsupported package", _contract_with_rules(rules))
+        load_validation_contract(_contract_with_rules(rules))
 
     diagnostics = error.value.details["diagnostics"]
     assert isinstance(diagnostics, tuple)
@@ -186,7 +187,7 @@ def test_semantically_repeated_rule_is_a_contract_validation_failure() -> None:
 """
 
     with pytest.raises(ContractValidationError) as error:
-        _validate(b"unsupported package", _contract_with_rules(rules))
+        load_validation_contract(_contract_with_rules(rules))
 
     diagnostics = error.value.details["diagnostics"]
     assert isinstance(diagnostics, tuple)
@@ -211,7 +212,7 @@ rules:
 """
 
     with pytest.raises(ContractValidationError) as error:
-        _validate(b"unsupported package", contract_bytes)
+        load_validation_contract(contract_bytes)
 
     diagnostics = error.value.details["diagnostics"]
     assert isinstance(diagnostics, tuple)
@@ -233,7 +234,7 @@ def test_boundary_rules_require_a_contract_boundary() -> None:
 """
 
     with pytest.raises(ContractValidationError) as error:
-        _validate(b"unsupported package", _contract_with_rules(rules))
+        load_validation_contract(_contract_with_rules(rules))
 
     diagnostics = error.value.details["diagnostics"]
     assert isinstance(diagnostics, tuple)
@@ -298,21 +299,73 @@ rules:
     assert result.rule_outcomes[0].root_blocking_finding_ids == ("F000001",)
 
 
-def test_feature_masks_preserve_eligible_peers_without_blocking_the_consumer() -> None:
-    usable = _Fact(_FactKind.GEOMETRY_USABLE, ("lines",))
-    valid = _Fact(_FactKind.GEOMETRY_VALID, ("lines",))
-    context = _ExecutionContext()
-    context.record(usable, _FactAvailability(excluded_feature_indexes=(1,)))
-    context.record(valid, _FactAvailability(excluded_feature_indexes=(3,)))
-
-    required = (usable, valid)
-
-    assert context.root_references_for(required) == ()
-    assert context.eligible_feature_indexes(
-        required,
+def test_feature_masks_preserve_eligible_peers_without_blocking_the_consumer(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "source.gpkg"
+    geometries = [
+        LineString([(1, 1), (2, 2)]),
+        LineString(),
+        LineString([(12, 12), (13, 13)]),
+        Polygon([(20, 20), (22, 22), (22, 20), (20, 22), (20, 20)]),
+    ]
+    pyogrio.raw.write(
+        path,
+        np.asarray([to_wkb(geometry) for geometry in geometries], dtype=object),
+        [np.arange(len(geometries), dtype=np.int64)],
+        ["sequence"],
         layer="lines",
-        feature_count=4,
-    ) == (0, 2)
+        driver="GPKG",
+        geometry_type="Unknown",
+        crs="EPSG:2180",
+        layer_options={"SPATIAL_INDEX": "NO"},
+    )
+    contract_bytes = _contract_with_rules(
+        """\
+  - rule_id: lines_within_boundary
+    type: within_boundary
+    severity: error
+    suggested_action: Move lines inside the Boundary.
+    config: {layer: lines}
+  - rule_id: lines_geometry_valid
+    type: geometry_valid
+    severity: error
+    suggested_action: Repair line geometry.
+    config: {layer: lines}
+  - rule_id: lines_geometry_not_empty
+    type: geometry_not_empty
+    severity: error
+    suggested_action: Add line geometry.
+    config: {layer: lines}
+  - rule_id: lines_crs_matches
+    type: crs_matches
+    severity: error
+    suggested_action: Reproject lines.
+    config: {layer: lines}
+  - rule_id: lines_crs_present
+    type: crs_present
+    severity: error
+    suggested_action: Assign a line CRS.
+    config: {layer: lines}
+  - rule_id: lines_required
+    type: required_layers
+    severity: error
+    suggested_action: Add lines.
+    config: {layers: [lines]}
+""",
+        boundary="boundary: {bbox: [0, 0, 10, 10]}\n",
+    )
+
+    result = _validate(path.read_bytes(), contract_bytes)
+
+    assert [(finding.rule_id, finding.target["feature_ref"]) for finding in result.findings] == [
+        ("lines_within_boundary", {"index": 2}),
+        ("lines_geometry_valid", {"index": 3}),
+        ("lines_geometry_not_empty", {"index": 1}),
+    ]
+    within_boundary = result.rule_outcomes[0]
+    assert within_boundary.status is RuleOutcomeStatus.COMPLETED
+    assert within_boundary.root_blocking_finding_ids == ()
 
 
 def test_all_catalog_dependencies_propagate_root_findings_in_declaration_order(

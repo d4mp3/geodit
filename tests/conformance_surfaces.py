@@ -17,6 +17,7 @@ from geolint_core import (
     TechnicalFailure,
     ValidationResult,
     Verdict,
+    load_validation_contract,
     serialize_validation_result_json,
     validate_delivery_package,
 )
@@ -81,6 +82,20 @@ def validate_through_core_and_cli(
             ],
             input=package,
         )
+
+    try:
+        rule_types = load_validation_contract(contract).rule_types
+    except ContractValidationError as error:
+        assert isinstance(failure, ContractValidationError)
+        assert (error.code, error.message, error.details) == (
+            failure.code,
+            failure.message,
+            failure.details,
+        )
+    else:
+        assert not isinstance(failure, ContractValidationError)
+        if result is not None:
+            assert tuple(rule_types) == tuple(outcome.rule_id for outcome in result.rule_outcomes)
 
     if failure is not None:
         if isinstance(failure, ContractValidationError):

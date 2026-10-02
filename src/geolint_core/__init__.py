@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass, fields
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, fields
 from enum import StrEnum
 from math import isfinite
 from pathlib import Path
 from types import MappingProxyType
-from typing import Literal, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
+
+if TYPE_CHECKING:
+    from geolint_core._contracts import _ValidationContract
+    from geolint_core._rule_plan import _RulePlan
 
 __version__ = "0.1.0"
 
@@ -170,13 +174,13 @@ class ResourceBudget:
     max_total_spatial_candidate_pairs: int
 
     def __post_init__(self) -> None:
-        for field in fields(self):
-            value = getattr(self, field.name)
+        for limit in fields(self):
+            value = getattr(self, limit.name)
             if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
                 raise InvalidValidationRequestError(
                     "invalid_resource_budget",
                     "Resource Budget values must be positive finite integers.",
-                    details={"field": field.name, "value": value},
+                    details={"field": limit.name, "value": value},
                 )
 
     @classmethod
@@ -336,6 +340,49 @@ def _freeze_value(value: object) -> object:
     return value
 
 
+@dataclass(frozen=True, eq=False)
+class ValidationContract:
+    """A checked Validation Contract with its Rule plan, made by load_validation_contract."""
+
+    _contract: _ValidationContract = field(repr=False)
+    _plan: _RulePlan = field(repr=False)
+
+    @property
+    def rule_types(self) -> Mapping[str, str]:
+        """Map each declared Rule identifier to its Rule Type, in declaration order."""
+
+        return MappingProxyType(
+            {rule.header.rule_id: rule.rule_type.name for rule in self._contract.rules}
+        )
+
+
+def load_validation_contract(validation_contract_bytes: bytes) -> ValidationContract:
+    """Load and check Validation Contract bytes, or raise ContractValidationError."""
+
+    _validate_request_bytes(
+        validation_contract_bytes,
+        field_name="validation_contract_bytes",
+        code="invalid_validation_contract_bytes",
+    )
+    try:
+        return _check_contract(validation_contract_bytes, before_planning=lambda: None)
+    except ContractValidationError:
+        raise
+    except Exception as error:
+        raise _unexpected_failure(error) from error
+
+
+def _check_contract(
+    validation_contract_bytes: bytes, *, before_planning: Callable[[], None]
+) -> ValidationContract:
+    from geolint_core._contracts import load_validation_contract as load
+    from geolint_core._rule_plan import compile_rule_plan
+
+    contract = load(validation_contract_bytes)
+    before_planning()
+    return ValidationContract(contract, compile_rule_plan(contract))
+
+
 def validate_delivery_package(
     delivery_package_bytes: bytes,
     validation_contract_bytes: bytes,
@@ -370,19 +417,19 @@ def validate_delivery_package(
 
     try:
         # Lazy imports keep the public entrypoint lightweight and isolate C-extension modules.
-        from geolint_core._contracts import load_validation_contract
         from geolint_core._execution import _ExecutionGuard
         from geolint_core._ingestion import ingest_delivery_package
         from geolint_core._provenance import build_result_provenance
-        from geolint_core._rule_plan import compile_rule_plan
         from geolint_core._validation import evaluate_rule_plan
         from geolint_core._validation_result import assemble_validation_result
 
         guard = _ExecutionGuard(execution_control)
         guard.check()
-        contract = load_validation_contract(validation_contract_bytes)
-        guard.check()
-        plan = compile_rule_plan(contract)
+        # A deadline or cancellation observed after parsing still wins over planning diagnostics.
+        validation_contract = _check_contract(
+            validation_contract_bytes, before_planning=guard.check
+        )
+        contract, plan = validation_contract._contract, validation_contract._plan
         guard.check()
         package_snapshot = ingest_delivery_package(
             delivery_package_bytes, resource_budget, guard=guard
@@ -403,18 +450,18 @@ def validate_delivery_package(
         return result
     except ContractValidationError, TechnicalFailure:
         raise
-    except MemoryError as error:
+    except Exception as error:
+        raise _unexpected_failure(error) from error
+
+
+def _unexpected_failure(error: Exception) -> TechnicalFailure:
+    if isinstance(error, MemoryError):
         code = "engine_resource_exhausted"
         message = "Validation engine resources were exhausted."
-        raise TechnicalFailure(
-            code, message, diagnostic=TechnicalFailureDiagnostic(code, message, {})
-        ) from error
-    except Exception as error:
+    else:
         code = "engine_internal_error"
         message = "Validation engine could not complete."
-        raise TechnicalFailure(
-            code, message, diagnostic=TechnicalFailureDiagnostic(code, message, {})
-        ) from error
+    return TechnicalFailure(code, message, diagnostic=TechnicalFailureDiagnostic(code, message, {}))
 
 
 def _validate_request_bytes(value: bytes, *, field_name: str, code: str) -> None:
@@ -464,9 +511,11 @@ __all__ = [
     "Severity",
     "TechnicalFailure",
     "TechnicalFailureDiagnostic",
+    "ValidationContract",
     "ValidationResult",
     "Verdict",
     "__version__",
+    "load_validation_contract",
     "serialize_validation_result_json",
     "validate_delivery_package",
     "write_findings_geopackage",

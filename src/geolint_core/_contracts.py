@@ -4,15 +4,9 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from math import isfinite
 from re import fullmatch
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import yaml
-from pyproj import CRS
-from pyproj.exceptions import CRSError
-from shapely import get_coordinates, wkt
-from shapely.errors import ShapelyError
-from shapely.geometry import GeometryCollection, MultiPolygon, Polygon, box
-from shapely.geometry.base import BaseGeometry
 from yaml.events import AliasEvent, CollectionEndEvent, CollectionStartEvent, NodeEvent
 from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 
@@ -21,6 +15,11 @@ from geolint_core._diagnostics import _Diagnostic, _raise_contract_error
 from geolint_core._rule_types import REGISTRY
 from geolint_core._rule_types._configuration import build_configuration, diagnose_configuration
 from geolint_core._rule_types._rule_type import _ContractNeed, _DeclaredRule, _RuleHeader
+
+# Shapely and pyproj are imported inside the functions that need them, so loading a
+# Validation Contract without a Boundary or a metric CRS need stays free of native libraries.
+if TYPE_CHECKING:
+    from shapely.geometry.base import BaseGeometry
 
 # Explicit defensive limits guarding against memory exhaustion and ReDoS from untrusted contracts.
 SOURCE_BYTE_LIMIT = 1_048_576
@@ -145,6 +144,9 @@ def _build_validation_contract(document: dict[object, object]) -> _ValidationCon
         rules.append(_DeclaredRule(header, registered, build_configuration(registered, config)))
     boundary = None
     if "boundary" in document:
+        from shapely import wkt
+        from shapely.geometry import box
+
         definition = cast(dict[str, object], document["boundary"])
         if "bbox" in definition:
             bbox_values = cast(list[int | float], definition["bbox"])
@@ -551,6 +553,9 @@ def _validate_rules(
 def _validate_projected_metric_crs(expected_crs: object) -> list[_Diagnostic]:
     if not isinstance(expected_crs, str):
         return []
+    from pyproj import CRS
+    from pyproj.exceptions import CRSError
+
     try:
         crs = CRS.from_user_input(expected_crs)
         axes = crs.axis_info[:2]
@@ -624,6 +629,10 @@ def _is_finite_number(value: object) -> bool:
 
 
 def _validate_boundary_wkt(boundary_wkt: str) -> list[_Diagnostic]:
+    from shapely import get_coordinates, wkt
+    from shapely.errors import ShapelyError
+    from shapely.geometry import MultiPolygon, Polygon
+
     try:
         geometry = wkt.loads(boundary_wkt)
     except ShapelyError:
@@ -669,6 +678,8 @@ def _validate_boundary_wkt(boundary_wkt: str) -> list[_Diagnostic]:
 
 
 def _count_geometry_coordinate_positions(geometry: BaseGeometry) -> int:
+    from shapely.geometry import GeometryCollection, MultiPolygon, Polygon
+
     if isinstance(geometry, Polygon):
         return len(geometry.exterior.coords) + sum(
             len(interior.coords) for interior in geometry.interiors

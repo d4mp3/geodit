@@ -36,10 +36,23 @@ def test_the_registry_holds_exactly_the_historical_sealed_set() -> None:
     assert set(REGISTRY) == _HISTORICAL_RULE_TYPES
 
 
-def test_loading_the_rule_type_registry_imports_no_native_geometry_or_projection_library() -> None:
+def test_loading_the_registry_and_a_contract_imports_no_native_geometry_or_projection_library() -> (
+    None
+):
+    contract = (
+        b"schema_version: 1\n"
+        b"contract_id: phase01-reference\n"
+        b"contract_version: 1.0.0\n"
+        b"expected_crs: EPSG:2180\n"
+        b"rules:\n"
+        b"  - {rule_id: lines_required, type: required_layers, severity: error,\n"
+        b"     suggested_action: Add lines., config: {layers: [lines]}}\n"
+    )
     probe = (
         "import sys\n"
         "import geolint_core._rule_types\n"
+        "from geolint_core import load_validation_contract\n"
+        f"load_validation_contract({contract!r})\n"
         "print(sorted(name for name in ('shapely', 'pyproj') if name in sys.modules))\n"
     )
 

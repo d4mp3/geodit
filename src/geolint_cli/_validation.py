@@ -12,10 +12,9 @@ from geolint_core import (
     ResourceBudget,
     TechnicalFailure,
     ValidationResult,
+    load_validation_contract,
     validate_delivery_package,
 )
-from geolint_core._contracts import load_validation_contract
-from geolint_core._rule_plan import compile_rule_plan
 
 
 class ContractAccessFailure(Exception):
@@ -40,7 +39,7 @@ def run_local_validation(
         raise ContractAccessFailure("Validation Contract could not be read.") from error
     if not contract_bytes:
         raise ContractAccessFailure("Validation Contract is empty.")
-    compile_rule_plan(load_validation_contract(contract_bytes))
+    load_validation_contract(contract_bytes)
     read_limit = min(resource_budget.max_source_bytes + 1, sys.maxsize)
     try:
         if delivery_package_path == Path("-"):
