@@ -46,6 +46,17 @@ type _FieldValue = bool | int | float | str | bytes
 
 
 @dataclass(frozen=True)
+class _UnreadableValue:
+    """A value its adapter could not canonicalise.
+
+    Reading it raises the failure its source representation caused, so only a Rule that
+    reads the value fails, exactly when it reads it.
+    """
+
+    error: Exception
+
+
+@dataclass(frozen=True)
 class _Field:
     """A field whose adapter canonicalised every value for its logical type.
 
@@ -67,6 +78,8 @@ class _Field:
         if self.values is None or self.nulls[index]:
             raise AssertionError(f"field {self.name!r} has no value at feature {index}")
         value = self.values[index]
+        if isinstance(value, _UnreadableValue):
+            raise value.error
         if self.values.dtype.kind == "M":
             return str(value)
         # Only NumPy scalars have `item`; object-array elements are Python values already.

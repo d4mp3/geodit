@@ -13,7 +13,7 @@ from pyogrio.errors import DataLayerError
 from shapely import from_wkb, get_num_coordinates
 from shapely.geometry.base import BaseGeometry
 
-from geolint_core import ResourceBudget
+from geolint_core import ResourceBudget, TechnicalFailure
 from geolint_core._dataset import (
     _CrsStatus,
     _Field,
@@ -22,6 +22,7 @@ from geolint_core._dataset import (
     _LayerSnapshot,
     _LogicalType,
     _SourceType,
+    _UnreadableValue,
 )
 from geolint_core._dataset_artifact._workload import _WorkloadConsumption, enforce_limit
 from geolint_core._execution import _ExecutionGuard
@@ -109,11 +110,14 @@ def read_layer(
     ):
         if consumption.guard is not None:
             consumption.guard.check()
-        field = _canonical_field(
-            str(field_name), _SourceType(str(field_type), str(field_subtype)), values
+        fields.append(
+            _canonical_field(
+                str(field_name),
+                _SourceType(str(field_type), str(field_subtype)),
+                values,
+                consumption,
+            )
         )
-        consumption.consume_variable_width_values(field)
-        fields.append(field)
 
     return _LayerSnapshot(
         name=layer_name,
@@ -147,12 +151,33 @@ _LOGICAL_TYPES = {
 }
 
 
-def _canonical_field(name: str, source_type: _SourceType, values: NDArray[np.generic]) -> _Field:
+_VARIABLE_WIDTH_TYPES = frozenset(
+    {_LogicalType.STRING, _LogicalType.JSON, _LogicalType.UUID, _LogicalType.BINARY}
+)
+
+
+def _canonical_field(
+    name: str,
+    source_type: _SourceType,
+    values: NDArray[np.generic],
+    consumption: _WorkloadConsumption,
+) -> _Field:
     logical_type = _LOGICAL_TYPES.get((source_type.name, source_type.subtype))
-    nulls = _null_mask(values)
-    canonical_values = (
-        None if logical_type is None else _canonical_values(logical_type, values, nulls)
-    )
+    canonical_values: NDArray[np.generic] | None
+    if logical_type in _VARIABLE_WIDTH_TYPES:
+        object_values = cast(
+            NDArray[np.object_],
+            values if values.dtype == np.object_ else values.astype(np.object_),
+        )
+        nulls = _canonicalise_variable_width_values(
+            object_values, binary=logical_type is _LogicalType.BINARY, consumption=consumption
+        )
+        canonical_values = object_values
+    else:
+        nulls = _null_mask(values)
+        canonical_values = (
+            None if logical_type is None else _canonical_values(logical_type, values, nulls)
+        )
     # Read-only buffers keep the Dataset immutable while Rules share it.
     nulls.setflags(write=False)
     if canonical_values is not None:
@@ -218,11 +243,8 @@ def _canonical_values(
             return values
         case _LogicalType.REAL:
             return _converted(values, nulls, float)
-        case _LogicalType.STRING | _LogicalType.JSON | _LogicalType.UUID:
-            _require_text(values, nulls)
-            return values
-        case _LogicalType.BINARY:
-            return _converted(values, nulls, _binary)
+        case _LogicalType.STRING | _LogicalType.JSON | _LogicalType.UUID | _LogicalType.BINARY:
+            raise AssertionError("variable-width values are canonicalised with the budget")
         case _LogicalType.DATE | _LogicalType.DATETIME if kind == "M":
             # The Dataset renders datetime64 as ISO 8601 text on access, which keeps
             # eight bytes per value instead of one string object.
@@ -233,6 +255,39 @@ def _canonical_values(
             return _converted(values, nulls, _time_text)
 
 
+def _canonicalise_variable_width_values(
+    values: NDArray[np.object_],
+    *,
+    binary: bool,
+    consumption: _WorkloadConsumption,
+) -> NDArray[np.bool_]:
+    # The budget is spent value by value as each value is canonicalised, so an oversized
+    # value fails the read before any later value is inspected.
+    nulls = np.zeros(len(values), dtype=np.bool_)
+    for index, value in enumerate(values):
+        if value is None:
+            nulls[index] = True
+        elif isinstance(value, str):
+            consumption.consume_variable_width_value(len(value.encode("utf-8")))
+            if binary:
+                values[index] = _UnreadableValue(_invalid_source_representation())
+        elif isinstance(value, bytes | bytearray | memoryview):
+            consumption.consume_variable_width_value(len(value))
+            values[index] = (
+                bytes(value) if binary else _UnreadableValue(_invalid_source_representation())
+            )
+        else:
+            raise DataLayerError("Variable-width field value has an invalid representation.")
+    return nulls
+
+
+def _invalid_source_representation() -> TechnicalFailure:
+    return TechnicalFailure(
+        "delivery_package_unreadable",
+        "Delivery Package field value has an invalid source representation.",
+    )
+
+
 def _converted(
     values: NDArray[np.generic],
     nulls: NDArray[np.bool_],
@@ -241,27 +296,25 @@ def _converted(
     convert: Callable[[Any], object],
 ) -> NDArray[np.object_]:
     return np.fromiter(
-        (None if is_null else convert(value) for value, is_null in zip(values, nulls, strict=True)),
+        (
+            None if is_null else _converted_value(value, convert)
+            for value, is_null in zip(values, nulls, strict=True)
+        ),
         dtype=object,
         count=len(values),
     )
 
 
-def _require_text(values: NDArray[np.generic], nulls: NDArray[np.bool_]) -> None:
-    for value, is_null in zip(values, nulls, strict=True):
-        if not is_null and not isinstance(value, str):
-            raise DataLayerError("Text field value has an invalid representation.")
+def _converted_value(value: object, convert: Callable[[Any], object]) -> object:
+    # A value that cannot be converted fails only the Rule that reads it, never the read.
+    try:
+        return convert(value)
+    except Exception as error:
+        return _UnreadableValue(error)
 
 
-def _binary(value: object) -> bytes:
-    if not isinstance(value, bytes | bytearray | memoryview):
-        raise DataLayerError("Binary field value has an invalid representation.")
-    return bytes(value)
-
-
-def _time_text(value: object) -> str:
-    isoformat = getattr(value, "isoformat", None)
-    return str(isoformat() if callable(isoformat) else value)
+def _time_text(value: object) -> object:
+    return value.isoformat() if hasattr(value, "isoformat") else str(value)
 
 
 def _geometry_snapshot(
