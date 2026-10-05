@@ -20,9 +20,7 @@ from geolint_core._dataset_artifact._ogr import (
     preflight_layer_infos,
     read_layer,
 )
-from geolint_core._dataset_artifact._workload import _WorkloadConsumption, enforce_limit
-from geolint_core._execution import _ExecutionGuard
-from geolint_core._execution_profile import ResourceBudget
+from geolint_core._metering import _Meter
 from geolint_core._technical_failure import TechnicalFailure
 
 # SQLite 3 magic header and offset 68 (Application ID per OGC 12-128r14).
@@ -37,11 +35,7 @@ def _recognizes(source: bytes) -> bool:
     return source.startswith(_SQLITE_HEADER)
 
 
-def _read(
-    source: bytes,
-    resource_budget: ResourceBudget,
-    guard: _ExecutionGuard | None,
-) -> tuple[_Layer, ...]:
+def _read(source: bytes, meter: _Meter) -> tuple[_Layer, ...]:
     application_id_end = _SQLITE_APPLICATION_ID_OFFSET + 4
     if len(source) < application_id_end:
         raise TechnicalFailure(
@@ -58,34 +52,24 @@ def _read(
         with TemporaryDirectory(prefix="geolint-") as temporary_directory:
             package_path = Path(temporary_directory, "delivery-package.gpkg")
             package_path.write_bytes(source)
-            if guard is not None:
-                guard.check()
             discovered_layers = pyogrio.list_layers(package_path)
-            if guard is not None:
-                guard.check()
-            enforce_limit(
-                len(discovered_layers),
-                resource_budget.max_layers,
-                "layer",
-            )
+            meter.charge_layer_count(len(discovered_layers))
             layer_names = tuple(str(layer_metadata[0]) for layer_metadata in discovered_layers)
             layer_infos = preflight_layer_infos(
                 tuple((package_path, layer_name) for layer_name in layer_names),
-                resource_budget,
-                guard,
+                meter,
             )
-            consumption = _WorkloadConsumption(resource_budget, guard)
             return tuple(
                 read_layer(
                     package_path,
                     layer_name,
-                    consumption=consumption,
+                    meter=meter,
                     read_geometry_values=partial(
                         _read_geometry_values,
                         package_path=package_path,
                         layer_name=layer_name,
                         layer_info=layer_info,
-                        guard=guard,
+                        meter=meter,
                     ),
                 )
                 for layer_name, layer_info in zip(layer_names, layer_infos, strict=True)
@@ -110,7 +94,7 @@ def _read_geometry_values(
     package_path: Path,
     layer_name: str,
     layer_info: Mapping[str, object],
-    guard: _ExecutionGuard | None,
+    meter: _Meter,
 ) -> _GeometryValues | None:
     if ogr_geometry_value is None:
         return None
@@ -134,14 +118,12 @@ def _read_geometry_values(
         registered_srs_id = int(registered_srs_rows[0][0])
         source_geometry_by_fid: dict[int, tuple[bytes | None, int | None]] = {}
         for fid, value in connection.execute(query):
-            if guard is not None:
-                guard.check()
+            meter.charge_work()
             source_geometry_by_fid[int(fid)] = _extract_geopackage_geometry(value)
     try:
         ordered_geometries = []
         for fid in fids:
-            if guard is not None:
-                guard.check()
+            meter.charge_work()
             ordered_geometries.append(source_geometry_by_fid[int(fid)])
     except (KeyError, TypeError, ValueError) as error:
         raise DataLayerError("GeoPackage feature order could not be reconstructed.") from error

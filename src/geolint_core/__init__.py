@@ -86,17 +86,13 @@ def validate_delivery_package(
 
     try:
         # Lazy imports keep the public entrypoint lightweight and isolate C-extension modules.
-        from geolint_core._dataset_artifact import read_dataset_artifact
-        from geolint_core._execution import _ExecutionGuard
+        from geolint_core._dataset_artifact import read_metered_dataset_artifact
+        from geolint_core._metering import _Meter
         from geolint_core._validation import evaluate_dataset
 
-        guard = _ExecutionGuard(execution_control)
-        guard.check()
-        dataset = read_dataset_artifact(delivery_package_bytes, resource_budget, guard=guard)
-        guard.check()
-        return evaluate_dataset(
-            validation_contract, dataset, resource_budget=resource_budget, guard=guard
-        )
+        meter = _Meter(resource_budget, execution_control)
+        dataset = read_metered_dataset_artifact(delivery_package_bytes, meter)
+        return evaluate_dataset(validation_contract, dataset, meter=meter)
     except TechnicalFailure:
         raise
     except Exception as error:

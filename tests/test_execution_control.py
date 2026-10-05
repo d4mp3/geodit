@@ -54,7 +54,7 @@ def test_deadline_precedes_simultaneous_cancellation(
     tmp_path: Path, valid_contract_bytes: bytes, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     times = iter((0.0, 1.0))
-    monkeypatch.setattr("geolint_core._execution.monotonic", lambda: next(times))
+    monkeypatch.setattr("geolint_core._metering._clock", lambda: next(times))
     with pytest.raises(TechnicalFailure) as error:
         validate(
             geopackage(tmp_path / "delivery.gpkg", _LINES),
@@ -69,7 +69,7 @@ def test_deadline_expiring_during_native_read_exposes_no_result(
 ) -> None:
     package = geopackage(tmp_path / "delivery.gpkg", _LINES)
     elapsed = 0.0
-    monkeypatch.setattr("geolint_core._execution.monotonic", lambda: elapsed)
+    monkeypatch.setattr("geolint_core._metering._clock", lambda: elapsed)
     original_read = pyogrio.raw.read
 
     def read_after_deadline(*args: object, **kwargs: object) -> object:

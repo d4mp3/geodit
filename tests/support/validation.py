@@ -23,7 +23,7 @@ from geolint_core import (
     validate_delivery_package,
 )
 from geolint_core._dataset import _Dataset
-from geolint_core._execution import _ExecutionGuard
+from geolint_core._metering import _Meter
 from geolint_core._validation import evaluate_dataset
 
 # Generous enough for slow hosts; tests about the deadline pass their own ExecutionControl.
@@ -76,10 +76,7 @@ def evaluate_contract(
 
     resource_budget, execution_control = _baseline(resource_budget, execution_control)
     return evaluate_dataset(
-        validation_contract,
-        dataset,
-        resource_budget=resource_budget,
-        guard=_ExecutionGuard(execution_control),
+        validation_contract, dataset, meter=_Meter(resource_budget, execution_control)
     )
 
 

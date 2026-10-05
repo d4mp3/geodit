@@ -3,16 +3,14 @@ from __future__ import annotations
 from collections.abc import Callable, Hashable, Iterator, Mapping
 from typing import TYPE_CHECKING, Any, cast
 
-from geolint_core._execution_profile import ResourceBudget
 from geolint_core._facts import _crs_present_fact, _Fact, _geometry_usable_fact
 from geolint_core._rule_types._rule_type import _RuleType
-from geolint_core._technical_failure import TechnicalFailure
 from geolint_core._validation_contract._needs import BOUNDARY, EXPECTED_CRS, _ContractNeed
 
 if TYPE_CHECKING:
     from geolint_core._dataset import _GeometryColumn, _Layer
-    from geolint_core._execution import _ExecutionGuard
     from geolint_core._findings import _FindingHandle, _FindingTarget, _RuleFindings
+    from geolint_core._metering import _RuleMeter
     from geolint_core._validation_contract._boundary import _Boundary
 
 
@@ -21,36 +19,6 @@ class _RunState:
 
     def __init__(self) -> None:
         self.memo: dict[tuple[str, Hashable], object] = {}
-        self.spatial_candidate_pairs = 0
-
-
-class _SpatialPairMeter:
-    def __init__(self, state: _RunState, resource_budget: ResourceBudget) -> None:
-        self._state = state
-        self._per_rule_limit = resource_budget.max_spatial_candidate_pairs_per_rule
-        self._total_limit = resource_budget.max_total_spatial_candidate_pairs
-        self._rule_pairs = 0
-
-    @property
-    def remaining(self) -> int:
-        return min(
-            self._per_rule_limit - self._rule_pairs,
-            self._total_limit - self._state.spatial_candidate_pairs,
-        )
-
-    def charge(self, pairs: int) -> None:
-        # Pairs are charged to the run total before the limits are checked, so the
-        # Technical Failure fires on the batch that crosses either limit.
-        self._state.spatial_candidate_pairs += pairs
-        if (
-            self._rule_pairs + pairs > self._per_rule_limit
-            or self._state.spatial_candidate_pairs > self._total_limit
-        ):
-            raise TechnicalFailure(
-                "validation_work_limit_exceeded",
-                "Validation exceeds the configured spatial candidate-pair limit.",
-            )
-        self._rule_pairs += pairs
 
 
 class _RuleRun:
@@ -61,24 +29,21 @@ class _RuleRun:
         findings: _RuleFindings,
         prerequisites: tuple[_Fact, ...],
         excluded_features: Mapping[str, frozenset[int]],
-        guard: _ExecutionGuard | None,
+        meter: _RuleMeter,
         state: _RunState,
         layers: Mapping[str, _Layer],
         expected_crs: str,
         boundary: _Boundary | None,
-        resource_budget: ResourceBudget,
     ) -> None:
         self._rule_type = rule_type
         self._findings = findings
         self._prerequisites = prerequisites
         self._excluded_features = excluded_features
-        self._guard = guard
+        self._meter = meter
         self._state = state
         self._layers = layers
         self._expected_crs = expected_crs
         self._boundary = boundary
-        self._resource_budget = resource_budget
-        self._spatial_pairs: _SpatialPairMeter | None = None
         self._emitted: list[tuple[_FindingTarget, _FindingHandle]] = []
 
     @property
@@ -119,10 +84,20 @@ class _RuleRun:
         return geometry.crs
 
     @property
-    def spatial_pairs(self) -> _SpatialPairMeter:
-        if self._spatial_pairs is None:
-            self._spatial_pairs = _SpatialPairMeter(self._state, self._resource_budget)
-        return self._spatial_pairs
+    def spatial_candidate_pair_allowance(self) -> int:
+        """How many more candidate pairs this Rule may charge before a limit fails it."""
+
+        return self._meter.spatial_candidate_pair_allowance
+
+    def charge_spatial_candidate_pairs(self, count: int) -> Iterator[int]:
+        """Charge a batch of candidate pairs and return their positions to work through."""
+
+        return self._meter.charge_spatial_candidate_pairs(count)
+
+    def charge_feature_work(self) -> None:
+        """Charge work on a feature beyond what `eligible_features` charges for it."""
+
+        self._meter.charge_feature_work()
 
     @property
     def emitted(self) -> tuple[tuple[_FindingTarget, _FindingHandle], ...]:
@@ -133,12 +108,8 @@ class _RuleRun:
         for feature_index in range(self._layers[layer].feature_count):
             if feature_index in excluded:
                 continue
-            self.check_interruption()
+            self._meter.charge_feature_work()
             yield feature_index
-
-    def check_interruption(self) -> None:
-        if self._guard is not None:
-            self._guard.check()
 
     def emit(
         self,

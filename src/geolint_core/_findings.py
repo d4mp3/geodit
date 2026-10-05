@@ -14,6 +14,7 @@ from geolint_core._validation_result import Finding
 # Rule Type modules import Finding targets from here, and planning imports the Rule
 # Type registry, so importing the plan at runtime would be circular.
 if TYPE_CHECKING:
+    from geolint_core._metering import _Meter
     from geolint_core._validation_contract._plan import _PlannedRule
 
 
@@ -66,8 +67,8 @@ class _Draft:
 
 
 class _FindingsCollector:
-    def __init__(self, *, max_findings: int) -> None:
-        self._max_findings = max_findings
+    def __init__(self, meter: _Meter) -> None:
+        self._meter = meter
         self._drafts: dict[_FindingHandle, _Draft] = {}
 
     def for_rule(self, rule: _PlannedRule) -> _RuleFindings:
@@ -101,13 +102,7 @@ class _FindingsCollector:
         )
 
     def add(self, draft: _Draft) -> _FindingHandle:
-        # The budget is checked before admitting each Finding, so the Technical Failure
-        # fires on the first Finding beyond the limit, wherever its Rule is in the plan.
-        if len(self._drafts) >= self._max_findings:
-            raise TechnicalFailure(
-                "validation_work_limit_exceeded",
-                "Validation exceeds the configured Finding limit.",
-            )
+        self._meter.charge_finding()
         handle = _FindingHandle()
         self._drafts[handle] = draft
         return handle

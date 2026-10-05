@@ -80,7 +80,7 @@ def _evaluate(run: _RuleRun, configuration: _EndpointNearFeatureConfiguration) -
     )
     batch: list[tuple[int, int, _Endpoint]] = []
     # Each endpoint may tie with every target, so bound one native query's worst-case output.
-    pair_window = min(100_000, run.spatial_pairs.remaining)
+    pair_window = min(100_000, run.spatial_candidate_pair_allowance)
     batch_size = min(64, max(1, pair_window // len(target_indexes))) if tree is not None else 64
 
     for feature_index in run.eligible_features(line_layer):
@@ -183,14 +183,9 @@ def _evaluate_batch(
                 "validation_engine_failed",
                 "The validation engine could not evaluate endpoint proximity.",
             ) from error
-        run.check_interruption()
         # The whole batch is charged before any of its Findings is emitted, so a pair
         # limit fails before the Finding budget can.
-        pair_count = len(distances)
-        run.spatial_pairs.charge(pair_count)
-        for position in range(pair_count):
-            if position % 1024 == 0:
-                run.check_interruption()
+        for position in run.charge_spatial_candidate_pairs(len(distances)):
             batch_index = int(matches[0, position])
             target_index = target_indexes[int(matches[1, position])]
             candidate = (float(distances[position]), target_index)
@@ -198,7 +193,7 @@ def _evaluate_batch(
             if current is None or candidate < current:
                 nearest_by_endpoint[batch_index] = candidate
     for batch_index, (feature_index, endpoint_index, endpoint) in enumerate(batch):
-        run.check_interruption()
+        run.charge_feature_work()
         nearest = nearest_by_endpoint.get(batch_index)
         distance_m = nearest[0] * metres_per_unit if nearest is not None else None
         if distance_m is not None and distance_m <= configuration.max_distance_m:

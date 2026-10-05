@@ -25,9 +25,7 @@ from geolint_core._dataset_artifact._ogr import (
     preflight_layer_infos,
     read_layer,
 )
-from geolint_core._dataset_artifact._workload import _WorkloadConsumption, enforce_limit
-from geolint_core._execution import _ExecutionGuard
-from geolint_core._execution_profile import ResourceBudget
+from geolint_core._metering import _Meter
 from geolint_core._technical_failure import TechnicalFailure
 
 _ZIP_SIGNATURES = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")
@@ -67,23 +65,15 @@ def _recognizes(source: bytes) -> bool:
     return source.startswith(_ZIP_SIGNATURES)
 
 
-def _read(
-    source: bytes,
-    resource_budget: ResourceBudget,
-    guard: _ExecutionGuard | None,
-) -> tuple[_Layer, ...]:
+def _read(source: bytes, meter: _Meter) -> tuple[_Layer, ...]:
     try:
         with ZipFile(BytesIO(source)) as archive:
-            layer_members = _validate_shapefile_archive(archive, resource_budget, guard)
-            if guard is not None:
-                guard.check()
+            layer_members = _validate_shapefile_archive(archive, meter)
             if archive.testzip() is not None:
                 raise BadZipFile("Archive member CRC is invalid.")
-            if guard is not None:
-                guard.check()
             with TemporaryDirectory(prefix="geolint-") as temporary_directory:
                 extraction_root = Path(temporary_directory)
-                _extract_archive(archive, extraction_root, resource_budget, guard)
+                _extract_archive(archive, extraction_root, meter)
                 layer_sources = tuple(
                     (
                         extraction_root / member.archive_path,
@@ -95,16 +85,14 @@ def _read(
                 # Only the limit checks matter: Shapefile geometry needs no layer metadata.
                 preflight_layer_infos(
                     tuple((path, layer_name) for path, layer_name, _ in layer_sources),
-                    resource_budget,
-                    guard,
+                    meter,
                 )
-                consumption = _WorkloadConsumption(resource_budget, guard)
                 return tuple(
                     _with_declared_crs_status(
                         read_layer(
                             package_path,
                             layer_name,
-                            consumption=consumption,
+                            meter=meter,
                             read_geometry_values=_read_geometry_values,
                         ),
                         declared_crs_status,
@@ -132,9 +120,7 @@ def _read(
 
 
 def _validate_shapefile_archive(
-    archive: ZipFile,
-    resource_budget: ResourceBudget,
-    guard: _ExecutionGuard | None = None,
+    archive: ZipFile, meter: _Meter
 ) -> tuple[_ShapefileLayerMember, ...]:
     members = archive.infolist()
     if not members:
@@ -142,15 +128,9 @@ def _validate_shapefile_archive(
             "delivery_package_unreadable",
             "Shapefile ZIP has no archive entries.",
         )
-    enforce_limit(
-        len(members),
-        resource_budget.max_archive_entries,
-        "archive entry",
-    )
-    enforce_limit(
-        sum(member.file_size for member in members),
-        resource_budget.max_expanded_archive_bytes,
-        "expanded archive byte",
+    meter.charge_archive(
+        entries=len(members),
+        expanded_bytes=sum(member.file_size for member in members),
     )
 
     seen_paths: set[str] = set()
@@ -158,14 +138,8 @@ def _validate_shapefile_archive(
     component_sets: dict[PurePosixPath, set[str]] = {}
     shapefile_paths: dict[PurePosixPath, PurePosixPath] = {}
     unusable_prj_stems: set[PurePosixPath] = set()
-    for entry_count, member in enumerate(members, start=1):
-        if guard is not None:
-            guard.check()
-        enforce_limit(
-            entry_count,
-            resource_budget.max_archive_entries,
-            "archive entry",
-        )
+    for member in members:
+        meter.charge_work()
         path = _validated_member_path(member)
         path_text = path.as_posix()
         casefolded_path = path_text.casefold()
@@ -197,8 +171,7 @@ def _validate_shapefile_archive(
     layer_members: list[_ShapefileLayerMember] = []
     seen_layer_names: set[str] = set()
     for stem, extensions in component_sets.items():
-        if guard is not None:
-            guard.check()
+        meter.charge_work()
         if not _REQUIRED_SHAPEFILE_EXTENSIONS.issubset(extensions):
             raise TechnicalFailure(
                 "delivery_package_unreadable",
@@ -235,7 +208,7 @@ def _validate_shapefile_archive(
             key=lambda member: member.archive_path.as_posix().encode("utf-8"),
         )
     )
-    enforce_limit(len(sorted_layers), resource_budget.max_layers, "layer")
+    meter.charge_layer_count(len(sorted_layers))
     return sorted_layers
 
 
@@ -318,16 +291,11 @@ def _validated_member_path(member: ZipInfo) -> PurePosixPath:
     return path
 
 
-def _extract_archive(
-    archive: ZipFile,
-    extraction_root: Path,
-    resource_budget: ResourceBudget,
-    guard: _ExecutionGuard | None = None,
-) -> None:
-    expanded_bytes = 0
+def _extract_archive(archive: ZipFile, extraction_root: Path, meter: _Meter) -> None:
+    # ZipFile never yields more than a member's declared size, so the declared expanded
+    # bytes charged with the archive already bound what extraction writes.
     for member in archive.infolist():
-        if guard is not None:
-            guard.check()
+        meter.charge_work()
         relative_path = PurePosixPath(member.filename)
         target = extraction_root.joinpath(*relative_path.parts)
         if member.is_dir():
@@ -336,14 +304,7 @@ def _extract_archive(
         target.parent.mkdir(parents=True, exist_ok=True)
         with archive.open(member) as source_file, target.open("wb") as target_file:
             while chunk := source_file.read(1024 * 1024):
-                if guard is not None:
-                    guard.check()
-                expanded_bytes += len(chunk)
-                enforce_limit(
-                    expanded_bytes,
-                    resource_budget.max_expanded_archive_bytes,
-                    "expanded archive byte",
-                )
+                meter.charge_work()
                 target_file.write(chunk)
 
 

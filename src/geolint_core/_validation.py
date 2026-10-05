@@ -1,10 +1,9 @@
 from __future__ import annotations
 
 from geolint_core._dataset import _Dataset
-from geolint_core._execution import _ExecutionGuard
-from geolint_core._execution_profile import ResourceBudget
 from geolint_core._facts import _FactSettlement
 from geolint_core._findings import _FindingsCollector
+from geolint_core._metering import _Meter
 from geolint_core._provenance import build_result_provenance
 from geolint_core._result_assembly import (
     _OutcomeDraft,
@@ -24,24 +23,23 @@ def evaluate_dataset(
     validation_contract: ValidationContract,
     dataset: _Dataset,
     *,
-    resource_budget: ResourceBudget,
-    guard: _ExecutionGuard,
+    meter: _Meter,
 ) -> ValidationResult:
     """Evaluate a checked Validation Contract against a Dataset, however it was obtained.
 
     Public validation reaches Rule evaluation only through here, so evaluating an
-    in-memory Dataset yields exactly the Validation Result validation would. The guard
+    in-memory Dataset yields exactly the Validation Result validation would. The meter
     is the caller's, so one deadline spans the whole Validation Run.
     """
 
     try:
         contract, plan = validation_contract._contract, validation_contract._plan
-        evaluation = _evaluate_rule_plan(
-            plan, contract, dataset, resource_budget=resource_budget, guard=guard
-        )
+        evaluation = _evaluate_rule_plan(plan, contract, dataset, meter=meter)
         provenance = build_result_provenance(validation_contract, dataset)
         result = assemble_validation_result(plan, evaluation, provenance)
-        guard.check()
+        # Assembly is the run's last work: a run that overran its deadline or was
+        # cancelled meanwhile still exposes no Validation Result.
+        meter.charge_work()
         return result
     except TechnicalFailure:
         raise
@@ -54,17 +52,16 @@ def _evaluate_rule_plan(
     contract: _ValidationContract,
     dataset: _Dataset,
     *,
-    resource_budget: ResourceBudget,
-    guard: _ExecutionGuard,
+    meter: _Meter,
 ) -> _RulePlanEvaluation:
     available_layers = {layer.name: layer for layer in dataset.layers}
     settlement = _FactSettlement()
     run_state = _RunState()
-    collector = _FindingsCollector(max_findings=resource_budget.max_findings)
+    collector = _FindingsCollector(meter)
     outcome_drafts: dict[int, _OutcomeDraft] = {}
 
     for planned_rule in plan.execution_order:
-        guard.check()
+        meter.charge_work()
         # Feature exclusions are deliberately absent here: only whole-target roots can
         # prevent a Rule from completing on its remaining eligible features.
         prerequisites = planned_rule.prerequisites
@@ -83,7 +80,7 @@ def _evaluate_rule_plan(
             findings=collector.for_rule(planned_rule),
             prerequisites=prerequisites,
             excluded_features=settlement.excluded_features(prerequisites),
-            guard=guard,
+            meter=meter.for_rule(),
             state=run_state,
             layers={
                 name: available_layers[name]
@@ -92,7 +89,6 @@ def _evaluate_rule_plan(
             },
             expected_crs=contract.expected_crs,
             boundary=contract.boundary,
-            resource_budget=resource_budget,
         )
         declaration.rule_type.evaluate(run, declaration.configuration)
         settlement.settle(planned_rule.produces, run.emitted)

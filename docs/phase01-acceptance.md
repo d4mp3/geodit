@@ -190,7 +190,7 @@ Every bold decision heading in #18 has a row, in specification order.
 | Rule Outcomes and Verdict | C/J severities, declared order, counts and root references | Covered |
 | Failure separation | Public request tests; C failure families; native-fault tests; execution and artifact tests | Covered; no partial result on observed failure |
 | Resource Budget | Fourteen limits in public `ResourceBudget`; generated resource and candidate tests; E9 | Compact and full-scale boundary evidence passed on the selected candidate |
-| Execution control | `_execution.py`; `test_execution_control.py` | Cooperative checks covered; supervisor owns hard limits |
+| Execution control | `_metering.py`; `test_execution_control.py`, `test_resource_limit_failures.py` | One meter per Validation Run checks every limit, the deadline and cancellation; supervisor owns hard limits |
 | Built-in CLI Execution Profile | Core `ExecutionProfile.default()`, the CLI baseline; immutable stress reference | All fourteen values and 600-second deadline compared |
 | Determinism boundary | J, C, E7, Unicode/binary64/order and endpoint batching tests | Selected overlap, locale/hash-seed/path/creation/filesystem/layer-discovery/native-candidate perturbations covered; limitations in E7 |
 | Result Provenance | `_provenance.py`; public manifest test; E8/E5 | Exact hashes, closed manifest and fingerprint covered; no run metadata |

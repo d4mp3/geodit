@@ -25,9 +25,7 @@ from geolint_core._dataset import (
     _UnreadableValue,
     geometry_state,
 )
-from geolint_core._dataset_artifact._workload import _WorkloadConsumption, enforce_limit
-from geolint_core._execution import _ExecutionGuard
-from geolint_core._execution_profile import ResourceBudget
+from geolint_core._metering import _Meter
 from geolint_core._technical_failure import TechnicalFailure
 
 
@@ -41,39 +39,27 @@ _ReadGeometryValues = Callable[[NDArray[np.generic], object], _GeometryValues | 
 
 def preflight_layer_infos(
     layer_sources: tuple[tuple[Path, str], ...],
-    resource_budget: ResourceBudget,
-    guard: _ExecutionGuard | None = None,
+    meter: _Meter,
 ) -> tuple[Mapping[str, object], ...]:
+    """Charge every Layer's declared field and feature counts before any Layer is read."""
+
     layer_infos: list[Mapping[str, object]] = []
-    total_features = 0
     for package_path, layer_name in layer_sources:
-        if guard is not None:
-            guard.check()
         layer_info = cast(
             Mapping[str, object],
             pyogrio.read_info(package_path, layer=layer_name),
         )
-        if guard is not None:
-            guard.check()
         fields = cast(Sequence[object], layer_info["fields"])
         feature_count = layer_info.get("features")
-        enforce_limit(
-            len(fields),
-            resource_budget.max_fields_per_layer,
-            "fields per layer",
-        )
-        if isinstance(feature_count, int) and not isinstance(feature_count, bool):
-            enforce_limit(
-                feature_count,
-                resource_budget.max_features_per_layer,
-                "features per layer",
-            )
-            total_features += feature_count
-            enforce_limit(
-                total_features,
-                resource_budget.max_total_features,
-                "total features",
-            )
+        # pyogrio reads at most the declared count, so the declared count bounds the
+        # features materialised; a Layer that cannot declare one cannot be metered.
+        if (
+            not isinstance(feature_count, int)
+            or isinstance(feature_count, bool)
+            or feature_count < 0
+        ):
+            raise DataLayerError("Layer feature count is unavailable.")
+        meter.charge_layer(fields=len(fields), features=feature_count)
         layer_infos.append(layer_info)
     return tuple(layer_infos)
 
@@ -82,7 +68,7 @@ def read_layer(
     package_path: Path,
     layer_name: str,
     *,
-    consumption: _WorkloadConsumption,
+    meter: _Meter,
     read_geometry_values: _ReadGeometryValues,
 ) -> _Layer:
     metadata_value, fids_value, geometry_value, field_data_value = pyogrio.raw.read(
@@ -90,15 +76,12 @@ def read_layer(
         layer=layer_name,
         return_fids=True,
     )
-    if consumption.guard is not None:
-        consumption.guard.check()
     metadata = cast(Mapping[str, object], metadata_value)
     field_names = cast(Sequence[object], metadata["fields"])
     field_types = cast(Sequence[object], metadata["ogr_types"])
     field_subtypes = cast(Sequence[object], metadata["ogr_subtypes"])
     field_data = cast(Sequence[NDArray[np.generic]], field_data_value)
     fids = cast(NDArray[np.generic], fids_value)
-    consumption.consume_layer(field_count=len(field_names), feature_count=len(fids))
     normalized_field_names = [str(field_name).casefold() for field_name in field_names]
     if len(normalized_field_names) != len(set(normalized_field_names)):
         raise DataLayerError("Layer field names are ambiguous.")
@@ -110,14 +93,13 @@ def read_layer(
         field_data,
         strict=True,
     ):
-        if consumption.guard is not None:
-            consumption.guard.check()
+        meter.charge_work()
         fields.append(
             _canonical_field(
                 str(field_name),
                 _SourceType(str(field_type), str(field_subtype)),
                 values,
-                consumption,
+                meter,
             )
         )
 
@@ -128,7 +110,7 @@ def read_layer(
         geometry=_geometry_column(
             metadata,
             read_geometry_values(fids, geometry_value),
-            consumption,
+            meter,
         ),
     )
 
@@ -162,7 +144,7 @@ def _canonical_field(
     name: str,
     source_type: _SourceType,
     values: NDArray[np.generic],
-    consumption: _WorkloadConsumption,
+    meter: _Meter,
 ) -> _Field:
     logical_type = _LOGICAL_TYPES.get((source_type.name, source_type.subtype))
     canonical_values: NDArray[np.generic] | None
@@ -172,7 +154,7 @@ def _canonical_field(
             values if values.dtype == np.object_ else values.astype(np.object_),
         )
         nulls = _canonicalise_variable_width_values(
-            object_values, binary=logical_type is _LogicalType.BINARY, consumption=consumption
+            object_values, binary=logical_type is _LogicalType.BINARY, meter=meter
         )
         canonical_values = object_values
     else:
@@ -261,7 +243,7 @@ def _canonicalise_variable_width_values(
     values: NDArray[np.object_],
     *,
     binary: bool,
-    consumption: _WorkloadConsumption,
+    meter: _Meter,
 ) -> NDArray[np.bool_]:
     # The budget is spent value by value as each value is canonicalised, so an oversized
     # value fails the read before any later value is inspected.
@@ -270,11 +252,11 @@ def _canonicalise_variable_width_values(
         if value is None:
             nulls[index] = True
         elif isinstance(value, str):
-            consumption.consume_variable_width_value(len(value.encode("utf-8")))
+            meter.charge_variable_width_value(len(value.encode("utf-8")))
             if binary:
                 values[index] = _UnreadableValue(_invalid_source_representation())
         elif isinstance(value, bytes | bytearray | memoryview):
-            consumption.consume_variable_width_value(len(value))
+            meter.charge_variable_width_value(len(value))
             values[index] = (
                 bytes(value) if binary else _UnreadableValue(_invalid_source_representation())
             )
@@ -322,7 +304,7 @@ def _time_text(value: object) -> object:
 def _geometry_column(
     metadata: Mapping[str, object],
     geometry_value: _GeometryValues | None,
-    consumption: _WorkloadConsumption,
+    meter: _Meter,
 ) -> _GeometryColumn | None:
     if geometry_value is None:
         return None
@@ -330,7 +312,7 @@ def _geometry_column(
     geometries = np.empty(len(geometry_value.wkb), dtype=object)
     states: list[_GeometryState] = []
     for index, wkb in enumerate(geometry_value.wkb):
-        geometries[index], state = _decoded_geometry(wkb, consumption)
+        geometries[index], state = _decoded_geometry(wkb, meter)
         states.append(state)
     # A read-only array keeps the Dataset immutable while Rules share its geometries.
     geometries.setflags(write=False)
@@ -345,13 +327,12 @@ def _geometry_column(
 
 def _decoded_geometry(
     wkb: object,
-    consumption: _WorkloadConsumption,
+    meter: _Meter,
 ) -> tuple[BaseGeometry | None, _GeometryState]:
-    if consumption.guard is not None:
-        consumption.guard.check()
     if wkb is None:
+        meter.charge_work()
         return None, geometry_state(None)
 
     geometry = cast(BaseGeometry, from_wkb(wkb))
-    consumption.consume_coordinates(int(get_num_coordinates(geometry)))
+    meter.charge_feature_coordinates(int(get_num_coordinates(geometry)))
     return geometry, geometry_state(geometry)

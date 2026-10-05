@@ -10,7 +10,6 @@ from geolint_core import (
     CancellationToken,
     ExecutionControl,
     ResourceBudget,
-    TechnicalFailure,
     ValidationResult,
     load_validation_contract,
     validate_delivery_package,
@@ -40,6 +39,8 @@ def run_local_validation(
     if not contract_bytes:
         raise ContractAccessFailure("Validation Contract is empty.")
     validation_contract = load_validation_contract(contract_bytes)
+    # One byte past the source byte limit is enough for the core meter to reject an
+    # oversized input without capturing all of it.
     read_limit = min(resource_budget.max_source_bytes + 1, sys.maxsize)
     try:
         if delivery_package_path == Path("-"):
@@ -51,11 +52,6 @@ def run_local_validation(
         raise DeliveryPackageAccessFailure("Delivery Package could not be read.") from error
     if not delivery_package_bytes:
         raise DeliveryPackageAccessFailure("Delivery Package is empty.")
-    if len(delivery_package_bytes) > resource_budget.max_source_bytes:
-        raise TechnicalFailure(
-            "validation_work_limit_exceeded",
-            "Delivery Package exceeds the configured source byte limit.",
-        )
     result = validate_delivery_package(
         delivery_package_bytes,
         validation_contract,
