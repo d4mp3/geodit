@@ -5,7 +5,6 @@ from dataclasses import FrozenInstanceError
 from typing import Any, NoReturn, cast
 
 import pytest
-import yaml
 
 from geolint_core import (
     ContractValidationError,
@@ -91,16 +90,18 @@ def test_planning_diagnostics_are_contract_validation_failures() -> None:
     [(MemoryError, "engine_resource_exhausted"), (ValueError, "engine_internal_error")],
 )
 def test_engine_fault_while_loading_is_a_technical_failure(
-    monkeypatch: pytest.MonkeyPatch, exception_type: type[Exception], code: str
+    exception_type: type[Exception], code: str
 ) -> None:
     library_error = exception_type("secret at /private/library-path")
 
-    def failed_load(*args: object, **kwargs: object) -> NoReturn:
-        raise library_error
+    class FaultyBytes(bytes):
+        """Contract bytes that fail inside the engine as soon as loading reads them."""
 
-    monkeypatch.setattr(yaml, "safe_load", failed_load)
+        def decode(self, encoding: str = "utf-8", errors: str = "strict") -> NoReturn:
+            raise library_error
+
     with pytest.raises(TechnicalFailure) as error:
-        load_validation_contract(_CONTRACT)
+        load_validation_contract(FaultyBytes(_CONTRACT))
 
     assert error.value.code == code
     assert error.value.__cause__ is library_error

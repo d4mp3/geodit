@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
+from typing import NoReturn
 
 from geolint_core._errors import ContractValidationError
 
@@ -23,7 +24,7 @@ class _Diagnostic:
         )
 
 
-def _raise_contract_error(diagnostics: list[_Diagnostic]) -> None:
+def _raise_contract_error(diagnostics: Iterable[_Diagnostic]) -> NoReturn:
     deterministic = tuple(
         diagnostic.as_mapping()
         for diagnostic in sorted(diagnostics, key=lambda item: (item.path, item.code))

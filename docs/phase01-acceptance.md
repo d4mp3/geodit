@@ -178,7 +178,7 @@ Every bold decision heading in #18 has a row, in specification order.
 | Public types and failures | Package-root `__all__`; frozen values, enums, tuples, recursive result mapping freezing; public boundary tests | Covered for supported public interfaces |
 | Validation Contract schema v1 | `_contracts.py`; contract-loading and Boundary tests | Covered |
 | Rule declaration envelope | Strict type-specific declarations; contract-loading/dependency tests | Covered |
-| Restricted YAML and contract safeguards | Nine below/at/above safeguards in `test_generated_contract_safeguards.py` | Covered through core and CLI |
+| Restricted YAML and contract safeguards | `_untrusted_yaml.py` gate; nine below/at/above safeguards in `test_generated_contract_safeguards.py`; deep flow and block nesting in `test_contract_yaml_gate.py` | Covered through core and CLI |
 | Atomic ingestion | `_ingestion.py`; both ingestion suites and unreadable-layer public probe | Public atomic rejection covered; columnar representation inspected |
 | Archive and naming safety | Shapefile archive tests; C unsafe/incomplete cases | Covered |
 | No source repair | Exact text/type tests, source order/state diagnostics, CRS tests; E6 | Covered representative cases; no repair path found |

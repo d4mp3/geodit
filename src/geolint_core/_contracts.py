@@ -7,15 +7,12 @@ from math import isfinite
 from re import fullmatch
 from typing import TYPE_CHECKING, Any, cast
 
-import yaml
-from yaml.events import AliasEvent, CollectionEndEvent, CollectionStartEvent, NodeEvent
-from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
-
 from geolint_core._diagnostics import _Diagnostic, _raise_contract_error
 from geolint_core._rule_types import REGISTRY
 from geolint_core._rule_types._configuration import build_configuration, diagnose_configuration
 from geolint_core._rule_types._rule_type import _ContractNeed, _DeclaredRule, _RuleHeader
 from geolint_core._severity import Severity
+from geolint_core._untrusted_yaml import _YamlRejection, read_untrusted_yaml
 
 # Shapely and pyproj are imported inside the functions that need them, so loading a
 # Validation Contract without a WKT Boundary or a metric CRS need stays free of native
@@ -24,11 +21,6 @@ if TYPE_CHECKING:
     from shapely.geometry.base import BaseGeometry
 
 # Explicit defensive limits guarding against memory exhaustion and ReDoS from untrusted contracts.
-SOURCE_BYTE_LIMIT = 1_048_576
-NODE_LIMIT = 20_000
-DEPTH_LIMIT = 32
-SCALAR_BYTE_LIMIT = 524_288
-MAPPING_KEY_BYTE_LIMIT = 256
 RULE_LIMIT = 256
 BOUNDARY_WKT_COORDINATE_LIMIT = 10_000
 TEXT_BYTE_LIMIT = 4_096
@@ -52,14 +44,6 @@ REQUIRED_ROOT_FIELDS = {
 RULE_FIELDS = {"rule_id", "type", "severity", "suggested_action", "config"}
 REQUIRED_RULE_FIELDS = {"rule_id", "type", "severity", "suggested_action", "config"}
 SEVERITIES = {"info", "warning", "error", "critical"}
-ALLOWED_NODE_TAGS = {
-    "tag:yaml.org,2002:map",
-    "tag:yaml.org,2002:seq",
-    "tag:yaml.org,2002:str",
-    "tag:yaml.org,2002:int",
-    "tag:yaml.org,2002:float",
-    "tag:yaml.org,2002:null",
-}
 
 
 @dataclass(frozen=True)
@@ -89,44 +73,12 @@ class _ValidationContract:
 
 
 def load_validation_contract(source: bytes) -> _ValidationContract:
-    diagnostics: list[_Diagnostic] = []
-    if len(source) > SOURCE_BYTE_LIMIT:
-        diagnostics.append(
-            _Diagnostic(
-                "source_too_large",
-                "$",
-                "Validation Contract source exceeds the 1 MiB byte limit.",
-            )
-        )
-        _raise_contract_error(diagnostics)
+    document = read_untrusted_yaml(source)
+    if isinstance(document, _YamlRejection):
+        _raise_contract_error(document.diagnostics)
 
-    try:
-        text = source.decode("utf-8")
-    except UnicodeDecodeError:
-        diagnostics.append(
-            _Diagnostic("invalid_utf8", "$", "Validation Contract source must be UTF-8.")
-        )
-        _raise_contract_error(diagnostics)
-
-    diagnostics.extend(_scan_yaml_events(text))
-    documents = _compose_documents(text, diagnostics)
-    if len(documents) != 1:
-        if len(documents) > 1:
-            diagnostics.append(
-                _Diagnostic(
-                    "multiple_documents",
-                    "$",
-                    "Validation Contract source must contain exactly one YAML document.",
-                )
-            )
-        _raise_contract_error(diagnostics)
-
-    document = documents[0]
-    diagnostics.extend(_inspect_node(document, path="$", depth=1))
-    if _has_structural_diagnostics(diagnostics):
-        _raise_contract_error(diagnostics)
-
-    data = yaml.safe_load(text)
+    diagnostics = list(document.diagnostics)
+    data = document.data
     if not isinstance(data, dict):
         diagnostics.append(
             _Diagnostic("invalid_document", "$", "Validation Contract must be a mapping.")
@@ -175,171 +127,6 @@ def _build_validation_contract(document: dict[object, object]) -> _ValidationCon
         boundary=boundary,
         rules=tuple(rules),
     )
-
-
-def _scan_yaml_events(text: str) -> list[_Diagnostic]:
-    diagnostics: list[_Diagnostic] = []
-    try:
-        events = list(yaml.parse(text))
-    except yaml.YAMLError as error:
-        return [
-            _Diagnostic(
-                "malformed_yaml",
-                "$",
-                _safe_yaml_error_message(error),
-            )
-        ]
-    # Streaming event scan rejects anchors/aliases before full DOM construction
-    # to prevent YAML quadratic expansion (billion laughs) vulnerabilities.
-    for event in events:
-        if isinstance(event, AliasEvent):
-            diagnostics.append(
-                _Diagnostic(
-                    "forbidden_yaml_alias",
-                    "$",
-                    "Validation Contract YAML must not use aliases.",
-                )
-            )
-        if isinstance(event, NodeEvent) and event.anchor is not None:
-            diagnostics.append(
-                _Diagnostic(
-                    "forbidden_yaml_alias",
-                    "$",
-                    "Validation Contract YAML must not use anchors.",
-                )
-            )
-        if isinstance(event, CollectionStartEvent) and event.flow_style:
-            continue
-        if isinstance(event, CollectionEndEvent):
-            continue
-    return diagnostics
-
-
-def _compose_documents(text: str, diagnostics: list[_Diagnostic]) -> list[Node]:
-    try:
-        return [document for document in yaml.compose_all(text) if document is not None]
-    except yaml.YAMLError as error:
-        diagnostics.append(
-            _Diagnostic(
-                "malformed_yaml",
-                "$",
-                _safe_yaml_error_message(error),
-            )
-        )
-        return []
-
-
-def _has_structural_diagnostics(diagnostics: list[_Diagnostic]) -> bool:
-    return any(
-        diagnostic.code
-        in {
-            "forbidden_yaml_alias",
-            "forbidden_yaml_tag",
-            "invalid_mapping_key",
-            "malformed_yaml",
-            "mapping_key_too_large",
-            "multiple_documents",
-        }
-        for diagnostic in diagnostics
-    )
-
-
-def _inspect_node(node: Node, *, path: str, depth: int) -> list[_Diagnostic]:
-    diagnostics: list[_Diagnostic] = []
-    stack: list[tuple[Node, str, int]] = [(node, path, depth)]
-    visited = 0
-    while stack:
-        current, current_path, current_depth = stack.pop()
-        visited += 1
-        if visited > NODE_LIMIT:
-            diagnostics.append(
-                _Diagnostic("too_many_nodes", "$", "Validation Contract has too many nodes.")
-            )
-            return diagnostics
-        if current_depth > DEPTH_LIMIT:
-            diagnostics.append(
-                _Diagnostic(
-                    "container_depth_exceeded",
-                    current_path,
-                    "Validation Contract exceeds the maximum container depth.",
-                )
-            )
-            continue
-        if current.tag not in ALLOWED_NODE_TAGS:
-            diagnostics.append(
-                _Diagnostic(
-                    "forbidden_yaml_tag",
-                    current_path,
-                    "Validation Contract YAML uses a forbidden tag.",
-                )
-            )
-        if isinstance(current, ScalarNode):
-            scalar_byte_count = len(current.value.encode("utf-8"))
-            if scalar_byte_count > SCALAR_BYTE_LIMIT:
-                diagnostics.append(
-                    _Diagnostic(
-                        "scalar_too_large",
-                        current_path,
-                        "Validation Contract scalar exceeds the byte limit.",
-                    )
-                )
-        elif isinstance(current, SequenceNode):
-            for index, child in reversed(list(enumerate(current.value))):
-                stack.append((child, f"{current_path}[{index}]", current_depth + 1))
-        elif isinstance(current, MappingNode):
-            seen_keys: set[str] = set()
-            for key_node, value_node in reversed(current.value):
-                key_path = f"{current_path}.<key>"
-                stack.append(
-                    (
-                        value_node,
-                        _mapping_child_path(current_path, key_node),
-                        current_depth + 1,
-                    )
-                )
-                stack.append((key_node, key_path, current_depth + 1))
-                if key_node.tag != "tag:yaml.org,2002:str":
-                    diagnostics.append(
-                        _Diagnostic(
-                            "invalid_mapping_key",
-                            key_path,
-                            "Validation Contract mapping keys must be strings.",
-                        )
-                    )
-                    continue
-                key = key_node.value
-                if len(key.encode("utf-8")) > MAPPING_KEY_BYTE_LIMIT:
-                    diagnostics.append(
-                        _Diagnostic(
-                            "mapping_key_too_large",
-                            key_path,
-                            "Validation Contract mapping key exceeds the byte limit.",
-                        )
-                    )
-                if key == "<<":
-                    diagnostics.append(
-                        _Diagnostic(
-                            "forbidden_yaml_alias",
-                            key_path,
-                            "Validation Contract YAML must not use merge keys.",
-                        )
-                    )
-                if key in seen_keys:
-                    diagnostics.append(
-                        _Diagnostic(
-                            "duplicate_key",
-                            _mapping_child_path(current_path, key_node),
-                            "Validation Contract mappings must not contain duplicate keys.",
-                        )
-                    )
-                seen_keys.add(key)
-    return diagnostics
-
-
-def _mapping_child_path(parent_path: str, key_node: Node) -> str:
-    if isinstance(key_node, ScalarNode):
-        return f"{parent_path}.{key_node.value}"
-    return f"{parent_path}.<key>"
 
 
 def _validate_root_mapping(document: dict[object, object]) -> list[_Diagnostic]:
@@ -729,10 +516,3 @@ def _validate_identifier_lengths(values: Iterable[tuple[str, object]]) -> list[_
                 )
             )
     return diagnostics
-
-
-def _safe_yaml_error_message(error: yaml.YAMLError) -> str:
-    problem = getattr(error, "problem", None)
-    if isinstance(problem, str) and problem:
-        return f"Validation Contract YAML is malformed: {problem}."
-    return "Validation Contract YAML is malformed."

@@ -15,7 +15,6 @@ import pyogrio
 import pyproj
 import pytest
 import shapely
-import yaml
 from click.testing import CliRunner
 from pyproj import CRS
 from shapely.geometry import LineString, Point
@@ -29,6 +28,7 @@ from geolint_core import (
     TechnicalFailure,
     ValidationResult,
     Verdict,
+    load_validation_contract,
     serialize_validation_result_json,
     write_findings_geopackage,
 )
@@ -153,8 +153,7 @@ def test_normative_case_through_public_core_and_real_cli(
         assert cli.stdout_bytes == canonical
         assert result.verdict.value == expected["verdict"]
         assert [finding.rule_id for finding in result.findings] == expected["finding_rule_ids"]
-        declarations = yaml.safe_load(contract)["rules"]
-        rule_types = {rule["rule_id"]: rule["type"] for rule in declarations}
+        rule_types = load_validation_contract(contract).rule_types
         assert {
             f"rule:{rule_types[finding.rule_id]}:finding" for finding in result.findings
         } <= set(case["coverage"])
