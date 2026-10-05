@@ -44,9 +44,7 @@ def _evaluate(run: _RuleRun, configuration: _WithinBoundaryConfiguration) -> Non
     from shapely.errors import ShapelyError
 
     layer = configuration.layer
-    geometry_column = run.layers[layer].geometry
-    if geometry_column is None:
-        raise AssertionError("within_boundary requires usable geometry")
+    geometry_column = run.geometry(layer)
     boundary = run.boundary
     for feature_index in run.eligible_features(layer):
         geometry = geometry_column.geometry(feature_index)

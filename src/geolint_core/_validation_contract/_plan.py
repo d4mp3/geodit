@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Final
 
 from geolint_core._diagnostics import _Diagnostic, _raise_contract_error
-from geolint_core._facts import _Fact, _FactKind
+from geolint_core._facts import _Fact, _FactKind, _FactProviders
 from geolint_core._rule_types._rule_type import _DeclaredRule
 from geolint_core._validation_contract._schema import _ValidationContract
 
@@ -38,13 +38,17 @@ class _PlannedRule:
     produces: tuple[_Fact, ...]
 
     @property
+    def is_blocking(self) -> bool:
+        return self.declaration.header.severity.is_blocking
+
+    @property
+    def prerequisites(self) -> tuple[_Fact, ...]:
+        return self.requires + self.optional_requires
+
+    @property
     def layers(self) -> tuple[str, ...]:
         """The Layers this Rule's facts name, which are the only Layers it may read."""
-        return tuple(
-            dict.fromkeys(
-                fact.layer for fact in self.requires + self.optional_requires + self.produces
-            )
-        )
+        return tuple(dict.fromkeys(fact.layer for fact in self.prerequisites + self.produces))
 
 
 @dataclass(frozen=True)
@@ -57,13 +61,10 @@ def compile_rule_plan(contract: _ValidationContract) -> _RulePlan:
     declaration_order = tuple(
         _plan_rule(index, declaration) for index, declaration in enumerate(contract.rules)
     )
-    providers: defaultdict[_Fact, list[_PlannedRule]] = defaultdict(list)
-    for rule in declaration_order:
-        for fact in rule.produces:
-            providers[fact].append(rule)
-
+    providers = _FactProviders(declaration_order)
     declaration_order = tuple(
-        _resolve_optional_requirements(rule, providers) for rule in declaration_order
+        replace(rule, optional_requires=providers.bound_optional(rule.optional_requires))
+        for rule in declaration_order
     )
     diagnostics = _validate_plan(declaration_order, providers)
     if diagnostics:
@@ -71,7 +72,7 @@ def compile_rule_plan(contract: _ValidationContract) -> _RulePlan:
 
     dependencies = {
         rule.declaration_index: {
-            providers[fact][0].declaration_index for fact in rule.requires + rule.optional_requires
+            providers.of(fact)[0].declaration_index for fact in rule.prerequisites
         }
         for rule in declaration_order
     }
@@ -96,10 +97,10 @@ def compile_rule_plan(contract: _ValidationContract) -> _RulePlan:
 
 def _validate_plan(
     declaration_order: tuple[_PlannedRule, ...],
-    providers: dict[_Fact, list[_PlannedRule]],
+    providers: _FactProviders[_PlannedRule],
 ) -> list[_Diagnostic]:
     diagnostics: list[_Diagnostic] = []
-    for fact, fact_providers in sorted(providers.items()):
+    for fact, fact_providers in providers.by_fact():
         if len(fact_providers) > 1:
             for provider in fact_providers:
                 diagnostics.append(
@@ -111,8 +112,8 @@ def _validate_plan(
                 )
 
     for rule in declaration_order:
-        for fact in rule.requires + rule.optional_requires:
-            fact_providers = providers.get(fact, [])
+        for fact in rule.prerequisites:
+            fact_providers = providers.of(fact)
             if not fact_providers:
                 diagnostics.append(
                     _Diagnostic(
@@ -121,9 +122,7 @@ def _validate_plan(
                         _PREREQUISITE_MESSAGES[fact.kind].missing_provider,
                     )
                 )
-            elif len(fact_providers) == 1 and not (
-                fact_providers[0].declaration.header.severity.is_blocking
-            ):
+            elif len(fact_providers) == 1 and not fact_providers[0].is_blocking:
                 diagnostics.append(
                     _Diagnostic(
                         "non_blocking_prerequisite_provider",
@@ -160,21 +159,3 @@ def _semantic_selector(declaration: _DeclaredRule[Any]) -> tuple[str, ...] | Non
 def _plan_rule(index: int, declaration: _DeclaredRule[Any]) -> _PlannedRule:
     facts = declaration.rule_type.facts(declaration.configuration)
     return _PlannedRule(index, declaration, facts.requires, facts.optional_requires, facts.produces)
-
-
-def _resolve_optional_requirements(
-    rule: _PlannedRule,
-    providers: dict[_Fact, list[_PlannedRule]],
-) -> _PlannedRule:
-    return _PlannedRule(
-        declaration_index=rule.declaration_index,
-        declaration=rule.declaration,
-        requires=rule.requires,
-        optional_requires=tuple(
-            fact
-            for fact in rule.optional_requires
-            if len(providers.get(fact, ())) == 1
-            and providers[fact][0].declaration.header.severity.is_blocking
-        ),
-        produces=rule.produces,
-    )

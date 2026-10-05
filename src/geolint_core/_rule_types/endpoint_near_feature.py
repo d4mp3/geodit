@@ -8,7 +8,7 @@ from geolint_core._facts import _coordinate_range_fact, _spatial_requirements
 from geolint_core._findings import _FeatureTarget
 from geolint_core._rule_types._rule_type import _RuleFacts, _RuleType
 from geolint_core._technical_failure import TechnicalFailure
-from geolint_core._validation_contract._needs import PROJECTED_METRIC_CRS
+from geolint_core._validation_contract._needs import EXPECTED_CRS, PROJECTED_METRIC_CRS
 from geolint_core._validation_contract._specification import (
     _LayerName,
     _PositiveFiniteNumber,
@@ -75,10 +75,8 @@ def _evaluate(run: _RuleRun, configuration: _EndpointNearFeatureConfiguration) -
     from pyproj import CRS
 
     line_layer, target_layer = configuration.line_layer, configuration.target_layer
-    line_column = run.layers[line_layer].geometry
-    target_column = run.layers[target_layer].geometry
-    if line_column is None or target_column is None:
-        raise AssertionError("endpoint_near_feature requires usable geometry")
+    line_column = run.geometry(line_layer)
+    target_column = run.geometry(target_layer)
     metres_per_unit = CRS.from_user_input(run.expected_crs).axis_info[0].unit_conversion_factor
     target_indexes = tuple(run.eligible_features(target_layer))
     tree = (
@@ -243,5 +241,5 @@ RULE_TYPE = _RuleType(
     facts=_facts,
     evaluate=_evaluate,
     repeated_selector=_repeated_selector,
-    needs=frozenset({PROJECTED_METRIC_CRS}),
+    needs=frozenset({EXPECTED_CRS, PROJECTED_METRIC_CRS}),
 )

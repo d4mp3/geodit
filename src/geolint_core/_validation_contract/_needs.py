@@ -1,4 +1,4 @@
-"""Contract-level needs a Rule Type declares, each with the diagnostic for an unmet need."""
+"""Contract values a Rule Type reads, each with the diagnostic for a contract lacking it."""
 
 from __future__ import annotations
 
@@ -9,13 +9,26 @@ from math import isfinite
 from geolint_core._validation_contract._specification import _Rejection
 
 
-@dataclass(frozen=True, eq=False)
-class _ContractNeed:
-    path: str
+@dataclass(frozen=True)
+class _Condition:
     unmet: _Rejection
     # Receives the raw root mapping, so a need is judged even when the fields it reads
     # are themselves invalid.
     is_met: Callable[[Mapping[object, object]], bool]
+
+
+@dataclass(frozen=True, eq=False)
+class _ContractNeed:
+    name: str
+    path: str
+    # None for a value the contract schema already requires, which every checked
+    # contract therefore supplies.
+    condition: _Condition | None = None
+
+    def unmet_by(self, document: Mapping[object, object]) -> _Rejection | None:
+        if self.condition is None or self.condition.is_met(document):
+            return None
+        return self.condition.unmet
 
 
 def _declares_boundary(document: Mapping[object, object]) -> bool:
@@ -49,18 +62,26 @@ def _has_projected_metric_crs(document: Mapping[object, object]) -> bool:
 
 
 BOUNDARY = _ContractNeed(
+    name="Boundary",
     path="$.boundary",
-    unmet=_Rejection(
-        "missing_boundary",
-        "Boundary is required by coordinate_range and within_boundary Rules.",
+    condition=_Condition(
+        _Rejection(
+            "missing_boundary",
+            "Boundary is required by coordinate_range and within_boundary Rules.",
+        ),
+        _declares_boundary,
     ),
-    is_met=_declares_boundary,
 )
+EXPECTED_CRS = _ContractNeed(name="expected CRS", path="$.expected_crs")
 PROJECTED_METRIC_CRS = _ContractNeed(
+    name="projected metric expected CRS",
     path="$.expected_crs",
-    unmet=_Rejection(
-        "invalid_endpoint_crs",
-        "endpoint_near_feature requires a projected CRS with compatible known metre conversions.",
+    condition=_Condition(
+        _Rejection(
+            "invalid_endpoint_crs",
+            "endpoint_near_feature requires a projected CRS with compatible known metre "
+            "conversions.",
+        ),
+        _has_projected_metric_crs,
     ),
-    is_met=_has_projected_metric_crs,
 )

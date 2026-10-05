@@ -15,6 +15,7 @@ from geolint_core import (
     ExecutionControl,
     ResourceBudget,
     TechnicalFailure,
+    ValidationContract,
     ValidationResult,
     Verdict,
     load_validation_contract,
@@ -56,9 +57,26 @@ def evaluate(
 ) -> ValidationResult:
     """Evaluate an in-memory Dataset like `validate`, through the internal evaluation entry."""
 
+    return evaluate_contract(
+        dataset,
+        load_validation_contract(contract),
+        resource_budget=resource_budget,
+        execution_control=execution_control,
+    )
+
+
+def evaluate_contract(
+    dataset: _Dataset,
+    validation_contract: ValidationContract,
+    *,
+    resource_budget: ResourceBudget | None = None,
+    execution_control: ExecutionControl | None = None,
+) -> ValidationResult:
+    """Evaluate an in-memory Dataset like `evaluate`, against an already loaded contract."""
+
     resource_budget, execution_control = _baseline(resource_budget, execution_control)
     return evaluate_dataset(
-        load_validation_contract(contract),
+        validation_contract,
         dataset,
         resource_budget=resource_budget,
         guard=_ExecutionGuard(execution_control),

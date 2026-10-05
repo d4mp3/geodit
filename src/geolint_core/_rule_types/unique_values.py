@@ -10,6 +10,7 @@ from geolint_core._facts import _field_fact, _layer_fact
 from geolint_core._findings import _FeatureTarget
 from geolint_core._rule_types._rule_type import _RuleFacts, _RuleType
 from geolint_core._technical_failure import TechnicalFailure
+from geolint_core._validation_contract._needs import EXPECTED_CRS
 from geolint_core._validation_contract._specification import (
     _Choice,
     _FieldName,
@@ -260,4 +261,5 @@ RULE_TYPE = _RuleType(
     facts=_facts,
     evaluate=_evaluate,
     repeated_selector=_repeated_selector,
+    needs=frozenset({EXPECTED_CRS}),
 )

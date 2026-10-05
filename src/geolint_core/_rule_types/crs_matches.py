@@ -4,10 +4,11 @@ from dataclasses import dataclass
 from hashlib import sha256
 from typing import TYPE_CHECKING, Annotated
 
-from geolint_core._facts import _Fact, _FactKind, _layer_fact
+from geolint_core._facts import _crs_matches_fact, _crs_present_fact, _layer_fact
 from geolint_core._findings import _LayerTarget
 from geolint_core._rule_types._rule_type import _RuleFacts, _RuleType
 from geolint_core._technical_failure import TechnicalFailure
+from geolint_core._validation_contract._needs import EXPECTED_CRS
 from geolint_core._validation_contract._specification import _LayerName, _Rejection
 
 if TYPE_CHECKING:
@@ -30,8 +31,8 @@ class _CrsMatchesConfiguration:
 def _facts(configuration: _CrsMatchesConfiguration) -> _RuleFacts:
     layer = configuration.layer
     return _RuleFacts(
-        requires=(_layer_fact(layer), _Fact(_FactKind.CRS_PRESENT, (layer,))),
-        produces=(_Fact(_FactKind.CRS_MATCHES, (layer,)),),
+        requires=(_layer_fact(layer), _crs_present_fact(layer)),
+        produces=(_crs_matches_fact(layer),),
     )
 
 
@@ -45,11 +46,8 @@ def _evaluate(run: _RuleRun, configuration: _CrsMatchesConfiguration) -> None:
 
     layer = configuration.layer
     expected_crs = run.expected_crs
-    geometry = run.layers[layer].geometry
-    if geometry is None or geometry.crs is None:
-        raise AssertionError("crs_matches requires the usable-CRS fact")
     try:
-        actual = CRS.from_user_input(geometry.crs)
+        actual = CRS.from_user_input(run.crs(layer))
         expected = CRS.from_user_input(expected_crs)
     except CRSError as error:
         raise TechnicalFailure(
@@ -90,4 +88,5 @@ RULE_TYPE = _RuleType(
     facts=_facts,
     evaluate=_evaluate,
     repeated_selector=_repeated_selector,
+    needs=frozenset({EXPECTED_CRS}),
 )

@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
 
-from geolint_core._facts import _Fact, _FactKind, _layer_fact
+from geolint_core._facts import _geometry_usable_fact, _layer_fact
 from geolint_core._findings import _FeatureTarget, _LayerTarget
 from geolint_core._rule_types._rule_type import _RuleFacts, _RuleType
 from geolint_core._validation_contract._specification import _LayerName, _Rejection
@@ -29,7 +29,7 @@ def _facts(configuration: _GeometryNotEmptyConfiguration) -> _RuleFacts:
     layer = configuration.layer
     return _RuleFacts(
         requires=(_layer_fact(layer),),
-        produces=(_Fact(_FactKind.GEOMETRY_USABLE, (layer,)),),
+        produces=(_geometry_usable_fact(layer),),
     )
 
 

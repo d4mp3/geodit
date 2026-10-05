@@ -1,7 +1,7 @@
 {
   "corpus_version": 1,
   "canonical_json_profile": "RFC 8785",
-  "certified_fingerprint": "377cd6503adc1bd6e35b86a88e04636839c568cdb145997efba76d01cf7d7066",
+  "certified_fingerprint": "2f3f3890db2a8b2242d60ffb74fce540c02c983799206bc8e76f24f3ed133527",
   "rule_types": [
     "required_layers",
     "required_columns",
@@ -58,7 +58,7 @@
         "severities": [],
         "not_evaluated": 0,
         "json": "expected-json/baseline_gpkg.json",
-        "json_sha256": "sha256:3d55829fd219557703982830cddac9c2e82d10a3dc76929ac73f9b6ad019b24f",
+        "json_sha256": "sha256:b81fb64bd096ce7affa9bf869a5aabacec6b3f1bef5da4c50c952ab6171a9ef2",
         "findings": "expected-findings/baseline_gpkg.json"
       }
     },
@@ -102,7 +102,7 @@
         "severities": [],
         "not_evaluated": 0,
         "json": "expected-json/baseline_zip.json",
-        "json_sha256": "sha256:1ce9b5d567e3068b0fd83275fd40287f82e9910ac4a7267a513d8d00be5e08b9",
+        "json_sha256": "sha256:598c4e674ce47146a6eada034be3d55ca752289b79bc4e8d2d8ccfece10a0ba5",
         "findings": "expected-findings/baseline_zip.json"
       }
     },
@@ -145,7 +145,7 @@
         ],
         "not_evaluated": 0,
         "json": "expected-json/duplicate_id.json",
-        "json_sha256": "sha256:8f58235e431293ca8f17f28ff1a0901adb6345f9f9e3a508fde633824d9a8837",
+        "json_sha256": "sha256:8cd8c529d66037432334c2275085f5b540f5c3bfdc4139cde4c252a33f2ef006",
         "findings": "expected-findings/duplicate_id.json"
       }
     },
@@ -184,7 +184,7 @@
         ],
         "not_evaluated": 0,
         "json": "expected-json/null_line.json",
-        "json_sha256": "sha256:c9775a954fb47afc314511709fa68441ad9442d2e0e8f7a8c3e30816f281b368",
+        "json_sha256": "sha256:e352368c0ab5cf151856565d4a6a91579add78a21bf4ea26bdfedbcd11e9da7a",
         "findings": "expected-findings/null_line.json"
       }
     },
@@ -222,7 +222,7 @@
         ],
         "not_evaluated": 0,
         "json": "expected-json/invalid_line.json",
-        "json_sha256": "sha256:5b8aa20537af2c793088a10058a9052956a486e95af04062f34420b4b9b1c8c5",
+        "json_sha256": "sha256:59246d87dc4bfc253228576b961f3a8d8d88ef56f1106f69203672ec13846e13",
         "findings": "expected-findings/invalid_line.json"
       }
     },
@@ -260,7 +260,7 @@
         ],
         "not_evaluated": 3,
         "json": "expected-json/mismatched_crs.json",
-        "json_sha256": "sha256:714acfa460278fb219c11e54f0d163326eceb0ad9c677bc91558a07096ec2484",
+        "json_sha256": "sha256:1dd9e7e36e2b52637b8d94eed90933b55c9e0a115ada0d63b733e2867c57d8c0",
         "findings": "expected-findings/mismatched_crs.json",
         "not_evaluated_roots": {
           "endpoints_near_points": [
@@ -310,7 +310,7 @@
         ],
         "not_evaluated": 4,
         "json": "expected-json/missing_line_crs.json",
-        "json_sha256": "sha256:0726dc75452b18e51753ecff1584f0c22c891c35b6c336fb1fc9445335783b50",
+        "json_sha256": "sha256:e49fa1f09892b414233896583cdf353888e62da559b2e1c32e38f6b938f5e4a5",
         "findings": "expected-findings/missing_line_crs.json",
         "not_evaluated_roots": {
           "endpoints_near_points": [
@@ -371,7 +371,7 @@
         ],
         "not_evaluated": 0,
         "json": "expected-json/endpoint_strict.json",
-        "json_sha256": "sha256:59edc8521e8162e9c25ece5ca14bb5a398e2b10f31cf3a74bb5e91928b634701",
+        "json_sha256": "sha256:f00e8f9f828c4d1bfce622e88092e90195df5623e9bf2a8e00d4beb0629af7a0",
         "findings": "expected-findings/endpoint_strict.json"
       }
     },
@@ -412,7 +412,7 @@
         ],
         "not_evaluated": 0,
         "json": "expected-json/boundary_narrow.json",
-        "json_sha256": "sha256:a58f12265ef9dd55b49ac5cae0a5cfc6b855373a6ddec58bec481230b55b8b21",
+        "json_sha256": "sha256:136a1fd20613b15894436c3f17b2f034c52a63dcc39efa10bce4d9536c1d34ca",
         "findings": "expected-findings/boundary_narrow.json"
       }
     },
@@ -450,7 +450,7 @@
         ],
         "not_evaluated": 0,
         "json": "expected-json/boundary_wkt.json",
-        "json_sha256": "sha256:9fa5433f9ecc402792bcb2be9db558913869e7c1f65c0c109efb6d52b2dc2919",
+        "json_sha256": "sha256:e37aeed4ba86404d2ab31e6e818d658ff131aee449f3c23991a149329ab46c3b",
         "findings": "expected-findings/boundary_wkt.json"
       }
     },
@@ -488,7 +488,7 @@
         ],
         "not_evaluated": 0,
         "json": "expected-json/field_type_mismatch.json",
-        "json_sha256": "sha256:c594e201a3e0491777fcf95bee729b5f215b0edba4592c4f19603ab7a82a29e2",
+        "json_sha256": "sha256:35b969c670c9fd125ea83adffe5da47de41a0325fd4b2f7cfada4f3b54a640fc",
         "findings": "expected-findings/field_type_mismatch.json"
       }
     },
@@ -526,7 +526,7 @@
         ],
         "not_evaluated": 0,
         "json": "expected-json/missing_column.json",
-        "json_sha256": "sha256:c5fcb12133391f495bc32ac824209ef0db977f26666ad227da8765bc2ac09a12",
+        "json_sha256": "sha256:55f68e68af0b13ffc2e126069f9c15a3a07db7d00e891b73bb15b1d3d31b2c13",
         "findings": "expected-findings/missing_column.json"
       }
     },
@@ -566,7 +566,7 @@
         ],
         "not_evaluated": 0,
         "json": "expected-json/missing_layer_info.json",
-        "json_sha256": "sha256:f280bb9dc5d0bd85ec5e9b71d04c296cb40fcf58d5ba0928607b1aa48cee685d",
+        "json_sha256": "sha256:90a8613a3a596bd388f14bd6b098a76c9ced1beba8073f9db61c83670e33ac0d",
         "findings": "expected-findings/missing_layer_info.json"
       }
     },
@@ -606,7 +606,7 @@
         ],
         "not_evaluated": 0,
         "json": "expected-json/missing_layer_warning.json",
-        "json_sha256": "sha256:20ebdb4977e375de89bc65c3f46f36b3f23ea8a078677086db01ff9e33be0b0b",
+        "json_sha256": "sha256:d4bf2594c96b5df47b67531a37b9a32a67e89c0bc629c26a7ad208df6441f1d1",
         "findings": "expected-findings/missing_layer_warning.json"
       }
     },
@@ -646,7 +646,7 @@
         ],
         "not_evaluated": 0,
         "json": "expected-json/missing_layer_critical.json",
-        "json_sha256": "sha256:20fc8f3dcb25818b19c8f8e68e36ff3ce82a4149fb38b312549de0dc5cc9a87d",
+        "json_sha256": "sha256:c624994e0c6fe356eaaacd85931be8fa67c19c4f81b09e7f170ac3966f723726",
         "findings": "expected-findings/missing_layer_critical.json"
       }
     },
@@ -866,7 +866,7 @@
         "severities": [],
         "not_evaluated": 0,
         "json": "expected-json/source_exact.json",
-        "json_sha256": "sha256:3d55829fd219557703982830cddac9c2e82d10a3dc76929ac73f9b6ad019b24f",
+        "json_sha256": "sha256:b81fb64bd096ce7affa9bf869a5aabacec6b3f1bef5da4c50c952ab6171a9ef2",
         "findings": "expected-findings/source_exact.json"
       }
     }

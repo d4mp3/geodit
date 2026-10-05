@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
 
-from geolint_core._facts import _Fact, _FactKind, _layer_fact
+from geolint_core._facts import _geometry_usable_fact, _geometry_valid_fact, _layer_fact
 from geolint_core._findings import _FeatureTarget
 from geolint_core._rule_types._rule_type import _RuleFacts, _RuleType
 from geolint_core._validation_contract._specification import _LayerName, _Rejection
@@ -26,8 +26,8 @@ class _GeometryValidConfiguration:
 def _facts(configuration: _GeometryValidConfiguration) -> _RuleFacts:
     layer = configuration.layer
     return _RuleFacts(
-        requires=(_layer_fact(layer), _Fact(_FactKind.GEOMETRY_USABLE, (layer,))),
-        produces=(_Fact(_FactKind.GEOMETRY_VALID, (layer,)),),
+        requires=(_layer_fact(layer), _geometry_usable_fact(layer)),
+        produces=(_geometry_valid_fact(layer),),
     )
 
 
@@ -37,9 +37,7 @@ def _repeated_selector(configuration: _GeometryValidConfiguration) -> tuple[str,
 
 def _evaluate(run: _RuleRun, configuration: _GeometryValidConfiguration) -> None:
     layer = configuration.layer
-    geometry_column = run.layers[layer].geometry
-    if geometry_column is None:
-        raise AssertionError("geometry_valid requires the geometry-usable fact")
+    geometry_column = run.geometry(layer)
     for feature_index in run.eligible_features(layer):
         state = geometry_column.states[feature_index]
         if state.is_valid is not False:

@@ -272,3 +272,51 @@ def test_missing_required_arguments_is_a_usage_error() -> None:
     assert result.exit_code == 64
     assert result.stdout_bytes == b""
     assert b"Missing argument 'DELIVERY_PACKAGE'." in result.stderr_bytes
+
+
+def test_cli_exposes_transitive_root_blocking_outcomes(tmp_path: Path) -> None:
+    delivery_path = tmp_path / "source.gpkg"
+    contract_path = tmp_path / "contract.yml"
+    geopackage(delivery_path, Layer("points", {"point_id": ["P-1"]}))
+    contract_path.write_bytes(
+        contract(
+            *(
+                rule(
+                    "lines_line_id_type",
+                    "field_types",
+                    "{layer: lines, field: line_id, expected_type: string}",
+                    suggested_action="Store line_id as text.",
+                ),
+                rule(
+                    "lines_required_columns",
+                    "required_columns",
+                    "{layer: lines, columns: [line_id]}",
+                    suggested_action="Add line_id.",
+                ),
+                rule(
+                    "lines_required",
+                    "required_layers",
+                    "{layers: [lines]}",
+                    suggested_action="Add lines.",
+                ),
+            )
+        )
+    )
+
+    cli_result = CliRunner().invoke(
+        cli,
+        ["validate", str(delivery_path), "--contract", str(contract_path)],
+    )
+
+    document = json.loads(cli_result.stdout_bytes)
+    assert cli_result.exit_code == 1
+    assert [outcome["status"] for outcome in document["rule_outcomes"]] == [
+        "not_evaluated",
+        "not_evaluated",
+        "completed",
+    ]
+    assert [outcome["root_blocking_finding_ids"] for outcome in document["rule_outcomes"]] == [
+        ["F000001"],
+        ["F000001"],
+        [],
+    ]

@@ -1,29 +1,32 @@
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
-from pathlib import Path
 
 import pytest
-from click.testing import CliRunner
 from shapely.geometry import LineString, Polygon
 
-from geolint_cli.main import click_cli as cli
 from geolint_core import (
     ContractValidationError,
     RuleOutcomeStatus,
     load_validation_contract,
 )
+from geolint_core._dataset import (
+    _Layer,
+    _LogicalType,
+    build_dataset,
+    build_field,
+    build_geometry_column,
+    build_layer,
+)
 from support.contracts import contract, rule
-from support.dataset_artifacts import Layer, geopackage
-from support.validation import validate
-
-_POINTS = Layer("points", {"point_id": ["P-1"]})
+from support.validation import evaluate, validate
 
 
-def test_missing_layer_propagates_one_root_finding_through_transitive_dependencies(
-    tmp_path: Path,
-) -> None:
+def _points(name: str = "points") -> _Layer:
+    return build_layer(name, fields=[build_field("point_id", _LogicalType.STRING, ["P-1"])])
+
+
+def test_missing_layer_propagates_one_root_finding_through_transitive_dependencies() -> None:
     contract_bytes = contract(
         rule(
             "lines_line_id_type",
@@ -42,7 +45,7 @@ def test_missing_layer_propagates_one_root_finding_through_transitive_dependenci
         ),
     )
 
-    result = validate(geopackage(tmp_path / "source.gpkg", _POINTS), contract_bytes)
+    result = evaluate(build_dataset(_points()), contract_bytes)
 
     assert tuple(finding.rule_id for finding in result.findings) == ("lines_required",)
     assert tuple(outcome.rule_id for outcome in result.rule_outcomes) == (
@@ -62,6 +65,48 @@ def test_missing_layer_propagates_one_root_finding_through_transitive_dependenci
     )
     assert result.summary["rules_completed"] == 1
     assert result.summary["rules_not_evaluated"] == 2
+
+
+def test_a_finding_on_one_field_withholds_only_the_rules_that_require_that_field() -> None:
+    contract_bytes = contract(
+        rule(
+            "line_id_type",
+            "field_types",
+            "{layer: lines, field: line_id, expected_type: string}",
+            suggested_action="Store line_id as text.",
+        ),
+        rule(
+            "name_type",
+            "field_types",
+            "{layer: lines, field: name, expected_type: string}",
+            suggested_action="Store name as text.",
+        ),
+        rule(
+            "lines_required_columns",
+            "required_columns",
+            "{layer: lines, columns: [line_id, name]}",
+            suggested_action="Add the missing column.",
+        ),
+        rule(
+            "lines_required", "required_layers", "{layers: [lines]}", suggested_action="Add lines."
+        ),
+    )
+    lines = build_layer("lines", fields=[build_field("name", _LogicalType.STRING, ["Main"])])
+
+    result = evaluate(build_dataset(lines), contract_bytes)
+
+    assert [(finding.rule_id, finding.target) for finding in result.findings] == [
+        ("lines_required_columns", {"kind": "field", "layer": "lines", "field": "line_id"}),
+    ]
+    assert [
+        (outcome.rule_id, outcome.status, outcome.root_blocking_finding_ids)
+        for outcome in result.rule_outcomes
+    ] == [
+        ("line_id_type", RuleOutcomeStatus.NOT_EVALUATED, ("F000001",)),
+        ("name_type", RuleOutcomeStatus.COMPLETED, ()),
+        ("lines_required_columns", RuleOutcomeStatus.COMPLETED, ()),
+        ("lines_required", RuleOutcomeStatus.COMPLETED, ()),
+    ]
 
 
 @pytest.mark.parametrize(
@@ -238,9 +283,7 @@ def test_boundary_rules_require_a_contract_boundary() -> None:
     )
 
 
-def test_non_blocking_coordinate_range_does_not_become_a_prerequisite(
-    tmp_path: Path,
-) -> None:
+def test_non_blocking_coordinate_range_does_not_become_a_prerequisite() -> None:
     contract_bytes = contract(
         rule(
             "lines_within_boundary",
@@ -285,26 +328,25 @@ def test_non_blocking_coordinate_range_does_not_become_a_prerequisite(
         boundary="{bbox: [0, 0, 10, 10]}",
     )
 
-    result = validate(geopackage(tmp_path / "source.gpkg", _POINTS), contract_bytes)
+    result = evaluate(build_dataset(_points()), contract_bytes)
 
     assert result.rule_outcomes[0].status is RuleOutcomeStatus.NOT_EVALUATED
     assert result.rule_outcomes[0].root_blocking_finding_ids == ("F000001",)
 
 
-def test_feature_masks_preserve_eligible_peers_without_blocking_the_consumer(
-    tmp_path: Path,
-) -> None:
-    path = tmp_path / "source.gpkg"
+def test_feature_masks_preserve_eligible_peers_without_blocking_the_consumer() -> None:
     geometries = [
         LineString([(1, 1), (2, 2)]),
         LineString(),
         LineString([(12, 12), (13, 13)]),
         Polygon([(20, 20), (22, 22), (22, 20), (20, 22), (20, 20)]),
     ]
-    geopackage(
-        path,
-        Layer("lines", {"sequence": list(range(len(geometries)))}, geometries),
-        spatial_index=False,
+    dataset = build_dataset(
+        build_layer(
+            "lines",
+            fields=[build_field("sequence", _LogicalType.INTEGER, list(range(len(geometries))))],
+            geometry=build_geometry_column(geometries, crs="EPSG:2180"),
+        )
     )
     contract_bytes = contract(
         *(
@@ -348,7 +390,7 @@ def test_feature_masks_preserve_eligible_peers_without_blocking_the_consumer(
         boundary="{bbox: [0, 0, 10, 10]}",
     )
 
-    result = validate(path.read_bytes(), contract_bytes)
+    result = evaluate(dataset, contract_bytes)
 
     assert [(finding.rule_id, finding.target["feature_ref"]) for finding in result.findings] == [
         ("lines_within_boundary", {"index": 2}),
@@ -360,9 +402,7 @@ def test_feature_masks_preserve_eligible_peers_without_blocking_the_consumer(
     assert within_boundary.root_blocking_finding_ids == ()
 
 
-def test_all_catalog_dependencies_propagate_root_findings_in_declaration_order(
-    tmp_path: Path,
-) -> None:
+def test_all_catalog_dependencies_propagate_root_findings_in_declaration_order() -> None:
     contract_bytes = contract(
         rule(
             "lines_endpoints_near_points",
@@ -457,10 +497,7 @@ def test_all_catalog_dependencies_propagate_root_findings_in_declaration_order(
         boundary="{bbox: [0, 0, 10, 10]}",
     )
 
-    result = validate(
-        geopackage(tmp_path / "source.gpkg", Layer("unrelated", _POINTS.fields)),
-        contract_bytes,
-    )
+    result = evaluate(build_dataset(_points("unrelated")), contract_bytes)
 
     assert tuple(finding.rule_id for finding in result.findings) == (
         "required_layers",
@@ -491,51 +528,3 @@ def test_all_catalog_dependencies_propagate_root_findings_in_declaration_order(
         outcome.status is RuleOutcomeStatus.NOT_EVALUATED for outcome in result.rule_outcomes[:-1]
     )
     assert result.rule_outcomes[-1].status is RuleOutcomeStatus.COMPLETED
-
-
-def test_cli_exposes_transitive_root_blocking_outcomes(tmp_path: Path) -> None:
-    delivery_path = tmp_path / "source.gpkg"
-    contract_path = tmp_path / "contract.yml"
-    geopackage(delivery_path, _POINTS)
-    contract_path.write_bytes(
-        contract(
-            *(
-                rule(
-                    "lines_line_id_type",
-                    "field_types",
-                    "{layer: lines, field: line_id, expected_type: string}",
-                    suggested_action="Store line_id as text.",
-                ),
-                rule(
-                    "lines_required_columns",
-                    "required_columns",
-                    "{layer: lines, columns: [line_id]}",
-                    suggested_action="Add line_id.",
-                ),
-                rule(
-                    "lines_required",
-                    "required_layers",
-                    "{layers: [lines]}",
-                    suggested_action="Add lines.",
-                ),
-            )
-        )
-    )
-
-    cli_result = CliRunner().invoke(
-        cli,
-        ["validate", str(delivery_path), "--contract", str(contract_path)],
-    )
-
-    document = json.loads(cli_result.stdout_bytes)
-    assert cli_result.exit_code == 1
-    assert [outcome["status"] for outcome in document["rule_outcomes"]] == [
-        "not_evaluated",
-        "not_evaluated",
-        "completed",
-    ]
-    assert [outcome["root_blocking_finding_ids"] for outcome in document["rule_outcomes"]] == [
-        ["F000001"],
-        ["F000001"],
-        [],
-    ]

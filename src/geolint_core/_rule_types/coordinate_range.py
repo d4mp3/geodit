@@ -43,9 +43,7 @@ def _evaluate(run: _RuleRun, configuration: _CoordinateRangeConfiguration) -> No
     from shapely import get_coordinates
 
     layer = configuration.layer
-    geometry_column = run.layers[layer].geometry
-    if geometry_column is None:
-        raise AssertionError("coordinate_range requires usable geometry")
+    geometry_column = run.geometry(layer)
     min_x, min_y, max_x, max_y = run.boundary.bbox
     for feature_index in run.eligible_features(layer):
         out_of_range = next(

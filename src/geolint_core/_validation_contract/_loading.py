@@ -7,7 +7,6 @@ from geolint_core._diagnostics import _Diagnostic, _raise_contract_error
 from geolint_core._rule_types import REGISTRY
 from geolint_core._untrusted_yaml import _YamlRejection, read_untrusted_yaml
 from geolint_core._validation_contract import ValidationContract
-from geolint_core._validation_contract._needs import _ContractNeed
 from geolint_core._validation_contract._plan import compile_rule_plan
 from geolint_core._validation_contract._schema import display_path, read_contract
 
@@ -53,8 +52,8 @@ def _unmet_needs(document: object) -> list[_Diagnostic]:
         and rule_type in REGISTRY
         for need in REGISTRY[rule_type].needs
     )
-    return [_unmet(need) for need in needs if not need.is_met(root)]
-
-
-def _unmet(need: _ContractNeed) -> _Diagnostic:
-    return _Diagnostic(need.unmet.code, need.path, need.unmet.message)
+    return [
+        _Diagnostic(unmet.code, need.path, unmet.message)
+        for need in needs
+        if (unmet := need.unmet_by(root)) is not None
+    ]
