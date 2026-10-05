@@ -152,7 +152,7 @@ real CLI and public core use the same inputs and expected results.
 | 32 | Explicit contract and Rule metadata | `test_validation_contract_loading.py`; C `contracts/reference.yml` |
 | 33 | Reject unknown fields, YAML features and ambiguous dependencies | `test_validation_contract_loading.py`, `test_rule_dependency_planning.py` |
 | 34 | Eleven sealed built-in Rule types | C manifest coverage check; Rule table below; E6 private catalog |
-| 35 | Exact names and no source coercion | `test_required_layers_validation.py`, `test_required_columns_validation.py`, `test_field_types_validation.py`, `test_unique_values_validation.py` |
+| 35 | Exact names and no source coercion | `test_required_layers_validation.py`, `test_required_columns_validation.py`, `test_field_types_validation.py`, `test_unique_values_validation.py`; `test_geopackage_ingestion.py` OGR type and value reading |
 | 36 | Transitive root references for unavailable prerequisites | C CRS cases; J `not_evaluated`; `test_rule_dependency_planning.py` |
 | 37 | Feature-local eligibility preserves peers | C `null_line`, `invalid_line`; `test_rule_dependency_planning.py`, spatial tests |
 | 38 | Atomic rejection of unreadable or unsafe packages | C failure cases; `test_geopackage_ingestion.py`, `test_shapefile_zip_ingestion.py`, resource tests |

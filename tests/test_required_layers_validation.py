@@ -2,24 +2,34 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from hashlib import sha256
-from pathlib import Path
 
 import pytest
 
-from geolint_core import ContractValidationError, RuleOutcomeStatus, Severity, Verdict
+from geolint_core import (
+    ContractValidationError,
+    RuleOutcomeStatus,
+    Severity,
+    Verdict,
+    load_validation_contract,
+)
+from geolint_core._dataset import _Dataset, _LogicalType, build_dataset, build_field, build_layer
 from support.contracts import contract, rule
-from support.dataset_artifacts import Layer, geopackage
-from support.validation import validate
+from support.validation import evaluate
 
 
-def _layers(*names: str) -> list[Layer]:
-    return [Layer(name, {"value": [f"value-{index}"]}) for index, name in enumerate(names)]
+def _dataset_with_layers(*names: str) -> _Dataset:
+    return build_dataset(
+        *(
+            build_layer(
+                name, fields=[build_field("value", _LogicalType.STRING, [f"value-{index}"])]
+            )
+            for index, name in enumerate(names)
+        )
+    )
 
 
-def test_missing_required_layers_produce_a_complete_deterministic_result(
-    tmp_path: Path,
-) -> None:
-    package_bytes = geopackage(tmp_path / "source.gpkg", *_layers("points", "extra"))
+def test_missing_required_layers_produce_a_complete_deterministic_result() -> None:
+    dataset = _dataset_with_layers("points", "extra")
     contract_bytes = contract(
         rule(
             "lines_required",
@@ -36,8 +46,8 @@ def test_missing_required_layers_produce_a_complete_deterministic_result(
         ),
     )
 
-    first = validate(package_bytes, contract_bytes)
-    second = validate(package_bytes, contract_bytes)
+    first = evaluate(dataset, contract_bytes)
+    second = evaluate(dataset, contract_bytes)
 
     assert first == second
     assert first.verdict is Verdict.FAIL
@@ -74,14 +84,12 @@ def test_missing_required_layers_produce_a_complete_deterministic_result(
         "findings_error": 1,
         "findings_critical": 0,
     }
-    assert first.provenance.delivery_package_sha256 == (
-        f"sha256:{sha256(package_bytes).hexdigest()}"
-    )
+    assert first.provenance.delivery_package_sha256 == dataset.content_sha256
     assert first.provenance.validation_contract_sha256 == (
         f"sha256:{sha256(contract_bytes).hexdigest()}"
     )
     assert first.provenance.details == {
-        "delivery_package_format": "geopackage",
+        "delivery_package_format": dataset.format,
         "validation_contract_schema_version": 1,
         "validation_contract_id": "phase01-reference",
         "validation_contract_version": "1.0.0",
@@ -89,10 +97,7 @@ def test_missing_required_layers_produce_a_complete_deterministic_result(
     }
 
 
-def test_non_blocking_missing_layer_produces_pass_with_a_finding(
-    tmp_path: Path,
-) -> None:
-    package_bytes = geopackage(tmp_path / "source.gpkg", *_layers("points", "extra"))
+def test_non_blocking_missing_layer_produces_pass_with_a_finding() -> None:
     contract_bytes = contract(
         rule(
             "optional_lookup",
@@ -103,7 +108,7 @@ def test_non_blocking_missing_layer_produces_pass_with_a_finding(
         )
     )
 
-    result = validate(package_bytes, contract_bytes)
+    result = evaluate(_dataset_with_layers("points", "extra"), contract_bytes)
 
     assert result.verdict is Verdict.PASS
     assert len(result.findings) == 1
@@ -152,7 +157,7 @@ def test_invalid_required_layers_config_is_a_contract_validation_failure(
     )
 
     with pytest.raises(ContractValidationError) as error:
-        validate(b"unsupported delivery package", contract_bytes)
+        load_validation_contract(contract_bytes)
 
     diagnostics = error.value.details["diagnostics"]
     assert isinstance(diagnostics, tuple)

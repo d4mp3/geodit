@@ -1,28 +1,38 @@
 from __future__ import annotations
 
-import json
-import sqlite3
 from collections.abc import Mapping, Sequence
-from contextlib import closing
 from hashlib import sha256
-from pathlib import Path
 
 import numpy as np
 import pytest
-from click.testing import CliRunner
-from numpy.typing import NDArray
-from shapely import to_wkb
 from shapely.geometry import Point, Polygon
+from shapely.geometry.base import BaseGeometry
 
-from geolint_cli.main import click_cli as cli
 from geolint_core import RuleOutcomeStatus, Severity, ValidationResult, Verdict
+from geolint_core._dataset import (
+    _Dataset,
+    _FieldValue,
+    _GeometryColumn,
+    _LogicalType,
+    build_dataset,
+    build_field,
+    build_geometry_column,
+    build_layer,
+)
 from support.contracts import contract, rule
-from support.dataset_artifacts import Layer, declare_json_column, geopackage
-from support.validation import validate
+from support.validation import evaluate
 
 
-def _records(values: Sequence[str | None]) -> Layer:
-    return Layer("records", {"record_id": values})
+def _records(
+    values: Sequence[_FieldValue | None],
+    logical_type: _LogicalType = _LogicalType.STRING,
+    *,
+    field: str = "record_id",
+    geometry: _GeometryColumn | None = None,
+) -> _Dataset:
+    return build_dataset(
+        build_layer("records", fields=[build_field(field, logical_type, values)], geometry=geometry)
+    )
 
 
 def _contract_bytes(*, null_policy: str = "reject", field: str = "record_id") -> bytes:
@@ -59,15 +69,20 @@ def _observed_string(value: str) -> dict[str, object]:
     }
 
 
-def test_duplicate_group_reports_every_member_in_source_feature_order(
-    tmp_path: Path,
-) -> None:
-    package_bytes = geopackage(
-        tmp_path / "source.gpkg", _records(["same", "unique", "same", "same"])
-    )
+def _observed_summaries(result: ValidationResult) -> list[tuple[object, object, object]]:
+    summaries = []
+    for finding in result.findings:
+        observed = finding.details["observed_value"]
+        assert isinstance(observed, Mapping)
+        summaries.append((finding.target["feature_ref"], observed["type"], observed["display"]))
+    return summaries
 
-    first = validate(package_bytes, _contract_bytes())
-    second = validate(package_bytes, _contract_bytes())
+
+def test_duplicate_group_reports_every_member_in_source_feature_order() -> None:
+    dataset = _records(["same", "unique", "same", "same"])
+
+    first = evaluate(dataset, _contract_bytes())
+    second = evaluate(dataset, _contract_bytes())
 
     assert first == second
     assert first.verdict is Verdict.FAIL
@@ -99,7 +114,7 @@ def test_duplicate_group_reports_every_member_in_source_feature_order(
     assert first.rule_outcomes[0].finding_count == 3
 
 
-def test_exact_text_values_are_not_normalized_or_coerced(tmp_path: Path) -> None:
+def test_exact_text_values_are_not_normalized_or_coerced() -> None:
     values = [
         "1",
         "01",
@@ -109,47 +124,36 @@ def test_exact_text_values_are_not_normalized_or_coerced(tmp_path: Path) -> None
         "e\N{COMBINING ACUTE ACCENT}",
     ]
 
-    result = validate(
-        geopackage(tmp_path / "source.gpkg", _records(values)),
-        _contract_bytes(),
-    )
+    result = evaluate(_records(values), _contract_bytes())
 
     assert result.verdict is Verdict.PASS
     assert result.findings == ()
 
 
 @pytest.mark.parametrize(
-    ("values", "value_type", "display"),
+    ("logical_type", "value", "value_type", "display"),
     [
-        (np.asarray([True, True], dtype=np.bool_), "boolean", "true"),
-        (np.asarray([7, 7], dtype=np.int64), "integer", "7"),
-        (np.asarray([1.25, 1.25], dtype=np.float64), "real", "1.25"),
+        (_LogicalType.BOOLEAN, True, "boolean", "true"),
+        (_LogicalType.INTEGER, 7, "integer", "7"),
+        (_LogicalType.REAL, 1.25, "real", "1.25"),
+        (_LogicalType.DATE, "2026-01-02", "date", "2026-01-02"),
+        (_LogicalType.TIME, "03:04:05.000", "time", "03:04:05.000"),
         (
-            np.asarray(["2026-01-02", "2026-01-02"], dtype="datetime64[D]"),
-            "date",
-            "2026-01-02",
-        ),
-        (
-            np.asarray(
-                ["2026-01-02T03:04:05", "2026-01-02T03:04:05"],
-                dtype="datetime64[s]",
-            ),
+            _LogicalType.DATETIME,
+            "2026-01-02T03:04:05.000",
             "datetime",
             "2026-01-02T03:04:05.000",
         ),
     ],
 )
 def test_duplicate_diagnostics_preserve_source_scalar_type(
-    tmp_path: Path,
-    values: NDArray[np.generic],
+    logical_type: _LogicalType,
+    value: _FieldValue,
     value_type: str,
     display: str,
 ) -> None:
-    delivery_path = tmp_path / f"{value_type}.gpkg"
-    geopackage(delivery_path, Layer("records", {"typed_value": values}))
-
-    result = validate(
-        delivery_path.read_bytes(),
+    result = evaluate(
+        _records([value, value], logical_type, field="typed_value"),
         _contract_bytes(field="typed_value"),
     )
 
@@ -159,11 +163,11 @@ def test_duplicate_diagnostics_preserve_source_scalar_type(
     assert observed["display"] == display
 
 
-def test_reject_reports_each_null_while_ignore_excludes_nulls(tmp_path: Path) -> None:
-    package_bytes = geopackage(tmp_path / "source.gpkg", _records([None, "present", None]))
+def test_reject_reports_each_null_while_ignore_excludes_nulls() -> None:
+    dataset = _records([None, "present", None])
 
-    rejected = validate(package_bytes, _contract_bytes(null_policy="reject"))
-    ignored = validate(package_bytes, _contract_bytes(null_policy="ignore"))
+    rejected = evaluate(dataset, _contract_bytes(null_policy="reject"))
+    ignored = evaluate(dataset, _contract_bytes(null_policy="ignore"))
 
     assert tuple(finding.target["feature_ref"] for finding in rejected.findings) == (
         {"index": 0},
@@ -192,39 +196,24 @@ def test_reject_reports_each_null_while_ignore_excludes_nulls(tmp_path: Path) ->
     assert ignored.findings == ()
 
 
-def _observed_summaries(result: ValidationResult) -> list[tuple[object, object, object]]:
-    summaries = []
-    for finding in result.findings:
-        observed = finding.details["observed_value"]
-        assert isinstance(observed, Mapping)
-        summaries.append((finding.target["feature_ref"], observed["type"], observed["display"]))
-    return summaries
-
-
 @pytest.mark.parametrize(
-    ("values", "value_type", "display"),
+    ("logical_type", "value", "value_type", "display"),
     [
-        (np.asarray([7, 0, 7], dtype=np.int64), "integer", "7"),
-        (np.asarray([True, False, True], dtype=np.bool_), "boolean", "true"),
-        (
-            np.asarray(["2026-01-02", "2026-01-03", "2026-01-02"], dtype="datetime64[D]"),
-            "date",
-            "2026-01-02",
-        ),
+        (_LogicalType.INTEGER, 7, "integer", "7"),
+        (_LogicalType.BOOLEAN, True, "boolean", "true"),
+        (_LogicalType.DATE, "2026-01-02", "date", "2026-01-02"),
     ],
 )
 def test_nulls_beside_typed_duplicates_are_rejected_as_nulls(
-    tmp_path: Path,
-    values: NDArray[np.generic],
+    logical_type: _LogicalType,
+    value: _FieldValue,
     value_type: str,
     display: str,
 ) -> None:
-    package_bytes = geopackage(
-        tmp_path / f"{value_type}.gpkg",
-        Layer("records", {"typed_value": np.ma.masked_array(values, mask=[False, True, False])}),
+    result = evaluate(
+        _records([value, None, value], logical_type, field="typed_value"),
+        _contract_bytes(field="typed_value"),
     )
-
-    result = validate(package_bytes, _contract_bytes(field="typed_value"))
 
     assert _observed_summaries(result) == [
         ({"index": 0}, value_type, display),
@@ -233,28 +222,13 @@ def test_nulls_beside_typed_duplicates_are_rejected_as_nulls(
     ]
 
 
-def test_nullable_integers_at_the_int64_limit_keep_their_widened_value(tmp_path: Path) -> None:
-    delivery_path = tmp_path / "integer_limit.gpkg"
-    limit = np.iinfo(np.int64)
-    geopackage(
-        delivery_path,
-        Layer(
-            "records",
-            {
-                "integer_value": [
-                    int(limit.max),
-                    None,
-                    int(limit.max),
-                    int(limit.min),
-                    int(limit.min),
-                ]
-            },
-        ),
+def test_integers_beyond_the_int64_range_are_compared_and_displayed_exactly() -> None:
+    # The GeoPackage adapter yields 2**63 for a nullable column holding the int64 maximum.
+    result = evaluate(
+        _records([2**63, None, 2**63, -(2**63), -(2**63)], _LogicalType.INTEGER),
+        _contract_bytes(),
     )
 
-    result = validate(delivery_path.read_bytes(), _contract_bytes(field="integer_value"))
-
-    # A null makes pyogrio widen the column to float64, which rounds the maximum up.
     assert _observed_summaries(result) == [
         ({"index": 0}, "integer", "9223372036854775808"),
         ({"index": 1}, "null", "null"),
@@ -264,21 +238,14 @@ def test_nullable_integers_at_the_int64_limit_keep_their_widened_value(tmp_path:
     ]
 
 
-def test_real_values_treat_nan_as_null_and_name_infinities_and_zero(tmp_path: Path) -> None:
-    delivery_path = tmp_path / "real.gpkg"
-    geopackage(
-        delivery_path,
-        Layer(
-            "records",
-            {
-                "real_value": np.asarray(
-                    [np.nan, np.inf, np.inf, -0.0, 0.0, -np.inf, -np.inf], dtype=np.float64
-                )
-            },
+def test_real_values_name_infinities_and_zero() -> None:
+    result = evaluate(
+        _records(
+            [None, float("inf"), float("inf"), -0.0, 0.0, float("-inf"), float("-inf")],
+            _LogicalType.REAL,
         ),
+        _contract_bytes(),
     )
-
-    result = validate(delivery_path.read_bytes(), _contract_bytes(field="real_value"))
 
     assert _observed_summaries(result) == [
         ({"index": 0}, "null", "null"),
@@ -291,14 +258,11 @@ def test_real_values_treat_nan_as_null_and_name_infinities_and_zero(tmp_path: Pa
     ]
 
 
-def test_single_precision_reals_are_compared_at_their_stored_precision(tmp_path: Path) -> None:
-    delivery_path = tmp_path / "real32.gpkg"
-    geopackage(
-        delivery_path,
-        Layer("records", {"real_value": np.asarray([0.1, 0.1], dtype=np.float32)}),
-    )
+def test_reals_are_compared_and_displayed_at_their_binary64_value() -> None:
+    # Adapters widen single-precision storage, so 0.1 arrives as its nearest float32.
+    stored = float(np.float32(0.1))
 
-    result = validate(delivery_path.read_bytes(), _contract_bytes(field="real_value"))
+    result = evaluate(_records([stored, stored, 0.1], _LogicalType.REAL), _contract_bytes())
 
     assert _observed_summaries(result) == [
         ({"index": 0}, "real", "0.10000000149011612"),
@@ -306,15 +270,10 @@ def test_single_precision_reals_are_compared_at_their_stored_precision(tmp_path:
     ]
 
 
-def test_binary_duplicates_are_displayed_as_hex(tmp_path: Path) -> None:
-    delivery_path = tmp_path / "binary.gpkg"
-    geopackage(delivery_path, Layer("records", {"sequence": np.asarray([1, 2, 3], dtype=np.int64)}))
-    with closing(sqlite3.connect(delivery_path)) as connection, connection:
-        connection.execute('ALTER TABLE "records" ADD COLUMN "binary_value" BLOB')
-        connection.execute('UPDATE "records" SET "binary_value" = ?', (b"\x00\xff",))
-        connection.execute('UPDATE "records" SET "binary_value" = ? WHERE fid = 2', (b"\x01",))
-
-    result = validate(delivery_path.read_bytes(), _contract_bytes(field="binary_value"))
+def test_binary_duplicates_are_displayed_as_hex() -> None:
+    result = evaluate(
+        _records([b"\x00\xff", b"\x01", b"\x00\xff"], _LogicalType.BINARY), _contract_bytes()
+    )
 
     canonical = b"binary:\x00\xff"
     assert [finding.target["feature_ref"] for finding in result.findings] == [
@@ -330,12 +289,10 @@ def test_binary_duplicates_are_displayed_as_hex(tmp_path: Path) -> None:
     }
 
 
-def test_json_text_duplicates_are_compared_as_exact_strings(tmp_path: Path) -> None:
-    delivery_path = tmp_path / "json.gpkg"
-    geopackage(delivery_path, Layer("records", {"json_value": ['{"a": 1}', '{"a":1}', '{"a": 1}']}))
-    declare_json_column(delivery_path, "records", "json_value")
-
-    result = validate(delivery_path.read_bytes(), _contract_bytes(field="json_value"))
+def test_json_text_duplicates_are_compared_as_exact_strings() -> None:
+    result = evaluate(
+        _records(['{"a": 1}', '{"a":1}', '{"a": 1}'], _LogicalType.JSON), _contract_bytes()
+    )
 
     assert [finding.target["feature_ref"] for finding in result.findings] == [
         {"index": 0},
@@ -344,16 +301,11 @@ def test_json_text_duplicates_are_compared_as_exact_strings(tmp_path: Path) -> N
     assert result.findings[0].details["observed_value"] == _observed_string('{"a": 1}')
 
 
-def test_observed_value_display_is_utf8_bounded_and_retains_complete_identity(
-    tmp_path: Path,
-) -> None:
+def test_observed_value_display_is_utf8_bounded_and_retains_complete_identity() -> None:
     value = "\N{EURO SIGN}" * 300
     canonical = b"string:" + value.encode()
 
-    result = validate(
-        geopackage(tmp_path / "source.gpkg", _records([value, value])),
-        _contract_bytes(),
-    )
+    result = evaluate(_records([value, value]), _contract_bytes())
 
     observed = result.findings[0].details["observed_value"]
     assert isinstance(observed, Mapping)
@@ -367,21 +319,16 @@ def test_observed_value_display_is_utf8_bounded_and_retains_complete_identity(
     assert len(observed["display"].encode()) <= 512
 
 
-def test_duplicate_feature_finding_uses_a_safe_representative_point(
-    tmp_path: Path,
-) -> None:
-    delivery_path = tmp_path / "spatial.gpkg"
-    geopackage(
-        delivery_path,
-        Layer(
-            "records",
-            {"record_id": ["same", "same"]},
-            [Point(500_001, 300_002), Point(500_003, 300_004)],
-            geometry_type="Point",
+def test_duplicate_feature_finding_uses_a_safe_representative_point() -> None:
+    result = evaluate(
+        _records(
+            ["same", "same"],
+            geometry=build_geometry_column(
+                [Point(500_001, 300_002), Point(500_003, 300_004)], crs="EPSG:2180"
+            ),
         ),
+        _contract_bytes(),
     )
-
-    result = validate(delivery_path.read_bytes(), _contract_bytes())
 
     assert tuple(finding.diagnostic_geometry for finding in result.findings) == (
         {"type": "Point", "coordinates": (500_001.0, 300_002.0)},
@@ -392,27 +339,24 @@ def test_duplicate_feature_finding_uses_a_safe_representative_point(
 @pytest.mark.parametrize(
     "geometries",
     [
-        np.asarray([None, None], dtype=object),
-        np.asarray([to_wkb(Point()), to_wkb(Point())], dtype=object),
-        np.asarray(
-            [
-                to_wkb(Polygon([(0, 0), (1, 1), (1, 0), (0, 1), (0, 0)])),
-                to_wkb(Polygon([(2, 0), (3, 1), (3, 0), (2, 1), (2, 0)])),
-            ],
-            dtype=object,
-        ),
+        [None, None],
+        [Point(), Point()],
+        [
+            Polygon([(0, 0), (1, 1), (1, 0), (0, 1), (0, 0)]),
+            Polygon([(2, 0), (3, 1), (3, 0), (2, 1), (2, 0)]),
+        ],
     ],
     ids=["null", "empty", "invalid"],
 )
 def test_duplicate_feature_finding_omits_unsafe_geometry(
-    tmp_path: Path,
-    geometries: NDArray[np.object_],
+    geometries: Sequence[BaseGeometry | None],
 ) -> None:
-    delivery_path = tmp_path / "unsafe-geometry.gpkg"
-    geopackage(delivery_path, Layer("records", {"record_id": ["same", "same"]}, geometries))
+    result = evaluate(
+        _records(["same", "same"], geometry=build_geometry_column(geometries, crs="EPSG:2180")),
+        _contract_bytes(),
+    )
 
-    result = validate(delivery_path.read_bytes(), _contract_bytes())
-
+    assert len(result.findings) == 2
     assert all(finding.diagnostic_geometry is None for finding in result.findings)
 
 
@@ -425,57 +369,22 @@ def test_duplicate_feature_finding_omits_unsafe_geometry(
     ids=["absent-crs", "non-finite-transformation"],
 )
 def test_duplicate_feature_finding_omits_an_unlocatable_point(
-    tmp_path: Path,
     crs: str | None,
     point: Point,
 ) -> None:
-    delivery_path = tmp_path / "unlocatable.gpkg"
-    geopackage(
-        delivery_path,
-        Layer(
-            "records",
-            {"record_id": ["same", "same"]},
-            [point, point],
-            geometry_type="Point",
-            crs=crs,
-        ),
+    result = evaluate(
+        _records(["same", "same"], geometry=build_geometry_column([point, point], crs=crs)),
+        _contract_bytes(),
     )
 
-    result = validate(delivery_path.read_bytes(), _contract_bytes())
-
+    assert len(result.findings) == 2
     assert all(finding.diagnostic_geometry is None for finding in result.findings)
 
 
-def test_unique_values_is_not_evaluated_when_its_field_is_unavailable(
-    tmp_path: Path,
-) -> None:
-    delivery_path = tmp_path / "source.gpkg"
-    geopackage(delivery_path, Layer("records", {"other_id": ["same", "same"]}))
-
-    result = validate(delivery_path.read_bytes(), _contract_bytes())
+def test_unique_values_is_not_evaluated_when_its_field_is_unavailable() -> None:
+    result = evaluate(_records(["same", "same"], field="other_id"), _contract_bytes())
 
     assert len(result.findings) == 1
     assert result.findings[0].rule_id == "selected_field_required"
     assert result.rule_outcomes[0].status is RuleOutcomeStatus.NOT_EVALUATED
     assert result.rule_outcomes[0].root_blocking_finding_ids == ("F000001",)
-
-
-def test_cli_reports_duplicate_members_with_typed_observed_values(tmp_path: Path) -> None:
-    delivery_path = tmp_path / "source.gpkg"
-    contract_path = tmp_path / "contract.yml"
-    geopackage(delivery_path, _records(["duplicate", "duplicate"]))
-    contract_path.write_bytes(_contract_bytes())
-
-    cli_result = CliRunner().invoke(
-        cli,
-        ["validate", str(delivery_path), "--contract", str(contract_path)],
-    )
-
-    document = json.loads(cli_result.stdout_bytes)
-    assert cli_result.exit_code == 1
-    assert document["verdict"] == "fail"
-    assert [finding["target"]["feature_ref"]["index"] for finding in document["findings"]] == [
-        0,
-        1,
-    ]
-    assert document["findings"][0]["details"]["observed_value"] == _observed_string("duplicate")

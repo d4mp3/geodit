@@ -1,52 +1,48 @@
 from __future__ import annotations
 
-import json
-import sqlite3
-from pathlib import Path
+from collections.abc import Sequence
 
-import numpy as np
 import pytest
-from click.testing import CliRunner
 
-from geolint_cli.main import click_cli as cli
 from geolint_core import (
     ContractValidationError,
     RuleOutcomeStatus,
     Severity,
-    TechnicalFailure,
     Verdict,
+    load_validation_contract,
+)
+from geolint_core._dataset import (
+    _Dataset,
+    _FieldValue,
+    _LogicalType,
+    _SourceType,
+    build_dataset,
+    build_field,
+    build_layer,
 )
 from support.contracts import contract, rule
-from support.dataset_artifacts import Layer, declare_json_column, geopackage
-from support.validation import validate
+from support.validation import evaluate
 
 
-def _records_of_every_type(path: Path) -> bytes:
-    geopackage(
-        path,
-        Layer(
+def _records(
+    field: str,
+    logical_type: _LogicalType,
+    values: Sequence[_FieldValue | None],
+    source_type: tuple[str, str] | None = None,
+) -> _Dataset:
+    return build_dataset(
+        build_layer(
             "records",
-            {
-                "boolean_value": [True, None],
-                "integer_32_value": np.asarray([1, 2], dtype=np.int32),
-                "integer_64_value": np.asarray([1, 2], dtype=np.int64),
-                "real_32_value": np.asarray([1.5, 2.5], dtype=np.float32),
-                "real_64_value": np.asarray([1.5, 2.5], dtype=np.float64),
-                "string_value": ["1", "2"],
-                "date_value": np.asarray(["2026-01-02", "2026-01-03"], dtype="datetime64[D]"),
-                "datetime_value": np.asarray(
-                    ["2026-01-02T03:04:05", "2026-01-03T04:05:06"], dtype="datetime64[s]"
-                ),
-            },
-        ),
-    )
-    with sqlite3.connect(path) as connection:
-        connection.execute('ALTER TABLE "records" ADD COLUMN "binary_value" BLOB')
-        connection.execute(
-            'UPDATE "records" SET "binary_value" = ? WHERE "fid" = 1',
-            (b"\x00\xff",),
+            fields=[
+                build_field(
+                    field,
+                    logical_type,
+                    values,
+                    source_type=None if source_type is None else _SourceType(*source_type),
+                )
+            ],
         )
-    return path.read_bytes()
+    )
 
 
 def _field_type_contract(*, field: str, expected_type: str) -> bytes:
@@ -73,29 +69,24 @@ def _field_type_contract(*, field: str, expected_type: str) -> bytes:
 
 
 @pytest.mark.parametrize(
-    ("field", "expected_type"),
+    ("logical_type", "value"),
     [
-        ("boolean_value", "boolean"),
-        ("integer_32_value", "integer"),
-        ("integer_64_value", "integer"),
-        ("real_32_value", "real"),
-        ("real_64_value", "real"),
-        ("string_value", "string"),
-        ("date_value", "date"),
-        ("datetime_value", "datetime"),
-        ("binary_value", "binary"),
+        (_LogicalType.BOOLEAN, True),
+        (_LogicalType.INTEGER, 1),
+        (_LogicalType.REAL, 1.5),
+        (_LogicalType.STRING, "1"),
+        (_LogicalType.DATE, "2026-01-02"),
+        (_LogicalType.TIME, "03:04:05.000"),
+        (_LogicalType.DATETIME, "2026-01-02T03:04:05.000"),
+        (_LogicalType.BINARY, b"\x00\xff"),
     ],
 )
-def test_field_types_accept_canonical_source_type_and_subtype_pairs(
-    tmp_path: Path,
-    field: str,
-    expected_type: str,
+def test_field_types_accept_a_field_of_the_expected_logical_type(
+    logical_type: _LogicalType, value: _FieldValue
 ) -> None:
-    package_bytes = _records_of_every_type(tmp_path / "source.gpkg")
-
-    result = validate(
-        package_bytes,
-        _field_type_contract(field=field, expected_type=expected_type),
+    result = evaluate(
+        _records("value", logical_type, [value, None]),
+        _field_type_contract(field="value", expected_type=logical_type),
     )
 
     assert result.verdict is Verdict.PASS
@@ -104,17 +95,17 @@ def test_field_types_accept_canonical_source_type_and_subtype_pairs(
     assert result.rule_outcomes[0].finding_count == 0
 
 
-def test_field_type_mismatch_produces_one_field_finding_despite_null_values(
-    tmp_path: Path,
-) -> None:
-    package_bytes = _records_of_every_type(tmp_path / "source.gpkg")
-    contract_bytes = _field_type_contract(
-        field="boolean_value",
-        expected_type="integer",
+def test_field_type_mismatch_produces_one_field_finding_despite_null_values() -> None:
+    dataset = _records(
+        "boolean_value",
+        _LogicalType.BOOLEAN,
+        [True, None],
+        source_type=("OFTInteger", "OFSTBoolean"),
     )
+    contract_bytes = _field_type_contract(field="boolean_value", expected_type="integer")
 
-    first = validate(package_bytes, contract_bytes)
-    second = validate(package_bytes, contract_bytes)
+    first = evaluate(dataset, contract_bytes)
+    second = evaluate(dataset, contract_bytes)
 
     assert first == second
     assert first.verdict is Verdict.FAIL
@@ -146,32 +137,25 @@ def test_field_type_mismatch_produces_one_field_finding_despite_null_values(
     "expected_type",
     ["boolean", "integer", "real", "string", "date", "time", "datetime", "binary"],
 )
-def test_schema_v1_accepts_the_closed_field_type_vocabulary(
-    expected_type: str,
-) -> None:
-    with pytest.raises(TechnicalFailure):
-        validate(
-            b"unsupported package",
-            _field_type_contract(field="value", expected_type=expected_type),
-        )
+def test_schema_v1_accepts_the_closed_field_type_vocabulary(expected_type: str) -> None:
+    load_validation_contract(_field_type_contract(field="value", expected_type=expected_type))
 
 
 @pytest.mark.parametrize("expected_type", ["uuid", "json", "list"])
 def test_schema_v1_rejects_unsupported_field_type_vocabulary(expected_type: str) -> None:
     with pytest.raises(ContractValidationError) as error:
-        validate(
-            b"unsupported package",
-            _field_type_contract(field="value", expected_type=expected_type),
-        )
+        load_validation_contract(_field_type_contract(field="value", expected_type=expected_type))
 
     diagnostics = error.value.details["diagnostics"]
     assert isinstance(diagnostics, tuple)
     assert {diagnostic["code"] for diagnostic in diagnostics} >= {"invalid_expected_type"}
 
 
-def test_field_types_do_not_coerce_numeric_text_to_integer(tmp_path: Path) -> None:
-    result = validate(
-        _records_of_every_type(tmp_path / "source.gpkg"),
+def test_field_types_do_not_coerce_numeric_text_to_integer() -> None:
+    result = evaluate(
+        _records(
+            "string_value", _LogicalType.STRING, ["1", "2"], source_type=("OFTString", "OFSTNone")
+        ),
         _field_type_contract(field="string_value", expected_type="integer"),
     )
 
@@ -181,15 +165,14 @@ def test_field_types_do_not_coerce_numeric_text_to_integer(tmp_path: Path) -> No
     assert result.findings[0].details["expected_type"] == "integer"
 
 
-def test_json_text_is_not_the_string_logical_type(tmp_path: Path) -> None:
-    package_path = tmp_path / "source.gpkg"
-    _records_of_every_type(package_path)
-    with sqlite3.connect(package_path) as connection:
-        connection.execute('ALTER TABLE "records" ADD COLUMN "json_value" TEXT')
-    declare_json_column(package_path, "records", "json_value")
-
-    result = validate(
-        package_path.read_bytes(),
+def test_json_text_is_not_the_string_logical_type() -> None:
+    result = evaluate(
+        _records(
+            "json_value",
+            _LogicalType.JSON,
+            ['{"a":1}', None],
+            source_type=("OFTString", "OFSTJSON"),
+        ),
         _field_type_contract(field="json_value", expected_type="string"),
     )
 
@@ -206,44 +189,3 @@ def test_json_text_is_not_the_string_logical_type(tmp_path: Path) -> None:
         "Field 'json_value' in layer 'records' has source type "
         "'OFTString/OFSTJSON', not expected logical type 'string'."
     )
-
-
-def test_cli_reports_a_field_type_mismatch_as_a_completed_fail(tmp_path: Path) -> None:
-    delivery_path = tmp_path / "source.gpkg"
-    contract_path = tmp_path / "contract.yml"
-    _records_of_every_type(delivery_path)
-    contract_path.write_bytes(_field_type_contract(field="boolean_value", expected_type="integer"))
-
-    cli_result = CliRunner().invoke(
-        cli,
-        ["validate", str(delivery_path), "--contract", str(contract_path)],
-    )
-
-    document = json.loads(cli_result.stdout_bytes)
-    assert cli_result.exit_code == 1
-    assert document["verdict"] == "fail"
-    assert document["findings"] == [
-        {
-            "details": {
-                "actual_ogr_subtype": "OFSTBoolean",
-                "actual_ogr_type": "OFTInteger",
-                "expected_type": "integer",
-                "field": "boolean_value",
-                "layer": "records",
-            },
-            "diagnostic_geometry": None,
-            "finding_id": "F000001",
-            "message": (
-                "Field 'boolean_value' in layer 'records' has source type "
-                "'OFTInteger/OFSTBoolean', not expected logical type 'integer'."
-            ),
-            "rule_id": "selected_field_type",
-            "severity": "error",
-            "suggested_action": "Store the field with the declared type.",
-            "target": {
-                "field": "boolean_value",
-                "kind": "field",
-                "layer": "records",
-            },
-        }
-    ]

@@ -9,9 +9,11 @@ import pytest
 from shapely import from_wkt, to_wkb
 from shapely.geometry import LineString, Point, Polygon
 
-from geolint_core import TechnicalFailure, Verdict
+from geolint_core import ResourceBudget, TechnicalFailure, Verdict
+from geolint_core._dataset import _LogicalType
+from geolint_core._dataset_artifact import read_dataset_artifact
 from support.contracts import contract, rule
-from support.dataset_artifacts import Layer, geopackage
+from support.dataset_artifacts import Layer, declare_json_column, geopackage
 from support.validation import validate_through_core_and_cli
 
 _POINTS = Layer(
@@ -189,6 +191,100 @@ def test_public_validation_reports_declared_ogr_field_types(tmp_path: Path) -> N
         ("OFTString", "OFSTNone"),
         ("OFTInteger64", "OFSTNone"),
         ("OFTInteger", "OFSTBoolean"),
+    ]
+
+
+def test_ogr_field_types_read_as_logical_types_with_their_canonical_values(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "source.gpkg"
+    int64 = np.iinfo(np.int64)
+    geopackage(
+        path,
+        Layer(
+            "records",
+            {
+                "boolean": np.ma.masked_array(
+                    np.asarray([True, False, True]), [False, True, False]
+                ),
+                "integer_32": np.asarray([1, 2, 3], dtype=np.int32),
+                "integer_64": np.ma.masked_array(
+                    np.asarray([7, 0, 7], dtype=np.int64), [False, True, False]
+                ),
+                # A null makes pyogrio widen the column to float64, which rounds the maximum up.
+                "integer_64_limit": [int(int64.max), None, int(int64.min)],
+                "real_32": np.asarray([0.1, 2.5, 0.1], dtype=np.float32),
+                "real_64": np.asarray([np.nan, np.inf, -np.inf], dtype=np.float64),
+                "string": ["1", None, " Same"],
+                "text": [
+                    "01",
+                    "\N{LATIN SMALL LETTER E WITH ACUTE}",
+                    "e\N{COMBINING ACUTE ACCENT}",
+                ],
+                "json": ['{"a": 1}', '{"a":1}', None],
+                "date": np.ma.masked_array(
+                    np.asarray(["2026-01-02", "2026-01-03", "2026-01-02"], dtype="datetime64[D]"),
+                    [False, True, False],
+                ),
+                "datetime": np.ma.masked_array(
+                    np.asarray(
+                        ["2026-01-02T03:04:05", "2026-01-03T04:05:06", "2026-01-03T04:05:06"],
+                        dtype="datetime64[s]",
+                    ),
+                    [False, False, True],
+                ),
+            },
+        ),
+    )
+    declare_json_column(path, "records", "json")
+    with sqlite3.connect(path) as connection:
+        connection.execute('ALTER TABLE "records" ADD COLUMN "binary" BLOB')
+        connection.execute('UPDATE "records" SET "binary" = ? WHERE fid = 1', (b"\x00\xff",))
+
+    dataset = read_dataset_artifact(path.read_bytes(), ResourceBudget.phase01_local_v1())
+
+    (layer,) = dataset.layers
+    assert [
+        (
+            field.name,
+            field.logical_type,
+            str(field.source_type),
+            [None if field.is_null(index) else field.value(index) for index in range(3)],
+        )
+        for field in layer.fields.values()
+    ] == [
+        ("boolean", _LogicalType.BOOLEAN, "OFTInteger/OFSTBoolean", [True, None, True]),
+        ("integer_32", _LogicalType.INTEGER, "OFTInteger/OFSTNone", [1, 2, 3]),
+        ("integer_64", _LogicalType.INTEGER, "OFTInteger64/OFSTNone", [7, None, 7]),
+        (
+            "integer_64_limit",
+            _LogicalType.INTEGER,
+            "OFTInteger64/OFSTNone",
+            [2**63, None, -(2**63)],
+        ),
+        (
+            "real_32",
+            _LogicalType.REAL,
+            "OFTReal/OFSTFloat32",
+            [0.10000000149011612, 2.5, 0.10000000149011612],
+        ),
+        ("real_64", _LogicalType.REAL, "OFTReal/OFSTNone", [None, float("inf"), float("-inf")]),
+        ("string", _LogicalType.STRING, "OFTString/OFSTNone", ["1", None, " Same"]),
+        (
+            "text",
+            _LogicalType.STRING,
+            "OFTString/OFSTNone",
+            ["01", "\N{LATIN SMALL LETTER E WITH ACUTE}", "e\N{COMBINING ACUTE ACCENT}"],
+        ),
+        ("json", _LogicalType.JSON, "OFTString/OFSTJSON", ['{"a": 1}', '{"a":1}', None]),
+        ("date", _LogicalType.DATE, "OFTDate/OFSTNone", ["2026-01-02", None, "2026-01-02"]),
+        (
+            "datetime",
+            _LogicalType.DATETIME,
+            "OFTDateTime/OFSTNone",
+            ["2026-01-02T03:04:05.000", "2026-01-03T04:05:06.000", None],
+        ),
+        ("binary", _LogicalType.BINARY, "OFTBinary/OFSTNone", [b"\x00\xff", None, None]),
     ]
 
 
