@@ -119,7 +119,7 @@ real CLI and public core use the same inputs and expected results.
 | Story | Observable requirement | Evidence |
 | --- | --- | --- |
 | 1 | Local GeoPackage validation | C `baseline_gpkg`; A; installed CLI artifact test |
-| 2 | Same validation model for Shapefile ZIP | C `baseline_zip`; baseline format-equivalence test |
+| 2 | Same validation model for Shapefile ZIP | C `baseline_zip`; `test_conformance_corpus.py` baseline format-equivalence test; `test_adapter_conformance.py` |
 | 3 | Content detection rather than extension | `test_shapefile_zip_ingestion.py` renamed-format CLI tests; `test_public_validation_boundary.py` |
 | 4 | Severity-derived Verdict | C `duplicate_id`, `missing_layer_critical`; `test_required_layers_validation.py` |
 | 5 | PASS permits info and warning | C `missing_layer_info`, `missing_layer_warning`; J `nonblocking` |

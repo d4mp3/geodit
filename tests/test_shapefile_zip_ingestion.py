@@ -293,25 +293,6 @@ def test_public_validation_rejects_corrupt_zip_content(
     assert error.value.code == "delivery_package_unreadable"
 
 
-def test_geopackage_and_shapefile_zip_have_equivalent_validation_semantics(
-    tmp_path: Path,
-    shapefile_members: dict[str, bytes],
-    valid_contract_bytes: bytes,
-) -> None:
-    geopackage_result = validate_through_core_and_cli(
-        geopackage(tmp_path / "baseline.gpkg", _layer()), valid_contract_bytes
-    )
-    shapefile_result = validate_through_core_and_cli(
-        zip_archive(shapefile_members),
-        valid_contract_bytes,
-    )
-
-    assert shapefile_result.verdict is geopackage_result.verdict is Verdict.PASS
-    assert shapefile_result.rule_outcomes == geopackage_result.rule_outcomes
-    assert shapefile_result.findings == geopackage_result.findings
-    assert shapefile_result.summary == geopackage_result.summary
-
-
 def test_cli_detects_shapefile_zip_content_after_renaming(
     tmp_path: Path,
     shapefile_members: dict[str, bytes],
