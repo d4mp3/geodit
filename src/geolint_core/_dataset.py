@@ -54,15 +54,16 @@ class _DatasetArtifactReadingError(Exception):
 
     Adapters raise it instead of any reading-library exception, so a library's error types
     never become domain errors. `message` is the display-safe text of the Technical Failure
-    the core states for it.
+    the core states for it; without one, the core states that the Dataset Artifact could
+    not be read completely.
     """
 
-    def __init__(self, message: str) -> None:
+    def __init__(self, message: str | None = None) -> None:
         super().__init__(message)
         self._message = message
 
     @property
-    def message(self) -> str:
+    def message(self) -> str | None:
         return self._message
 
 

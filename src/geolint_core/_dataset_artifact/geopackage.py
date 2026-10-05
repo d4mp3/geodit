@@ -1,132 +1,149 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Mapping
-from contextlib import closing
-from functools import partial
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import closing, contextmanager
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import numpy as np
 import pyogrio
 from numpy.typing import NDArray
 
-from geolint_core._dataset import _DatasetArtifactReadingError, _Layer
-from geolint_core._dataset_artifact._adapter import _DatasetArtifactAdapter
+from geolint_core._dataset import _DatasetArtifactReadingError
+from geolint_core._dataset_artifact._adapter import (
+    _CrsDeclaration,
+    _CrsEvidence,
+    _DeclaredCounts,
+    _RawColumns,
+    _RawGeometry,
+)
 from geolint_core._dataset_artifact._ogr import (
     OGR_READING_ERRORS,
-    _GeometryValues,
-    _UnreadableOgrContent,
-    preflight_layer_infos,
-    read_layer,
+    LatestOgrLayerRead,
+    ogr_declared_counts,
+    read_ogr_layer_info,
+    reading_errors_translated,
+    temporary_directory,
 )
 from geolint_core._metering import _Meter
-from geolint_core._technical_failure import TechnicalFailure
 
 # SQLite 3 magic header and offset 68 (Application ID per OGC 12-128r14).
 # Fast byte checks reject invalid files before disk I/O or GDAL initialization.
 _SQLITE_HEADER = b"SQLite format 3\x00"
 _SQLITE_APPLICATION_ID_OFFSET = 68
+_SQLITE_APPLICATION_ID_END = _SQLITE_APPLICATION_ID_OFFSET + 4
 _GEOPACKAGE_APPLICATION_IDS = frozenset({b"GP10", b"GP11", b"GPKG"})
 _RESERVED_GEOPACKAGE_BINARY_FLAGS = 0b11000000
-_UNREADABLE_MESSAGE = "GeoPackage Delivery Package could not be read completely."
 _READING_ERRORS: tuple[type[Exception], ...] = (*OGR_READING_ERRORS, OSError, sqlite3.Error)
 
 
-def _recognizes(source: bytes) -> bool:
-    return source.startswith(_SQLITE_HEADER)
+class _GeoPackageAdapter:
+    @property
+    def format(self) -> str:
+        return "geopackage"
 
+    @property
+    def name(self) -> str:
+        return "GeoPackage"
 
-def _read(source: bytes, meter: _Meter) -> tuple[_Layer, ...]:
-    application_id_end = _SQLITE_APPLICATION_ID_OFFSET + 4
-    if len(source) < application_id_end:
-        raise _DatasetArtifactReadingError(_UNREADABLE_MESSAGE)
-    if source[_SQLITE_APPLICATION_ID_OFFSET:application_id_end] not in _GEOPACKAGE_APPLICATION_IDS:
-        raise TechnicalFailure(
-            "unsupported_package_format",
-            "Delivery Package content is not a supported format.",
+    def recognizes(self, source: bytes) -> bool:
+        # A SQLite database too short to hold an Application ID is a GeoPackage that
+        # cannot be read; one with another Application ID is not a GeoPackage at all.
+        return source.startswith(_SQLITE_HEADER) and (
+            len(source) < _SQLITE_APPLICATION_ID_END
+            or source[_SQLITE_APPLICATION_ID_OFFSET:_SQLITE_APPLICATION_ID_END]
+            in _GEOPACKAGE_APPLICATION_IDS
         )
 
-    try:
-        with TemporaryDirectory(prefix="geolint-") as temporary_directory:
-            package_path = Path(temporary_directory, "delivery-package.gpkg")
-            package_path.write_bytes(source)
-            discovered_layers = pyogrio.list_layers(package_path)
-            meter.charge_layer_count(len(discovered_layers))
-            layer_names = tuple(str(layer_metadata[0]) for layer_metadata in discovered_layers)
-            layer_infos = preflight_layer_infos(
-                tuple((package_path, layer_name) for layer_name in layer_names),
-                meter,
-            )
-            return tuple(
-                read_layer(
-                    package_path,
-                    layer_name,
-                    meter=meter,
-                    read_geometry_values=partial(
-                        _read_geometry_values,
-                        package_path=package_path,
-                        layer_name=layer_name,
-                        layer_info=layer_info,
-                        meter=meter,
-                    ),
-                )
-                for layer_name, layer_info in zip(layer_names, layer_infos, strict=True)
-            )
-    except _READING_ERRORS as error:
-        raise _DatasetArtifactReadingError(_UNREADABLE_MESSAGE) from error
+    @contextmanager
+    def open(self, source: bytes, meter: _Meter) -> Iterator[_OpenedGeoPackage]:
+        if len(source) < _SQLITE_APPLICATION_ID_END:
+            raise _DatasetArtifactReadingError()
+        with temporary_directory(_READING_ERRORS) as directory:
+            path = directory / "delivery-package.gpkg"
+            with reading_errors_translated(_READING_ERRORS):
+                path.write_bytes(source)
+            yield _OpenedGeoPackage(path, meter)
 
 
-def _read_geometry_values(
-    fids: NDArray[np.generic],
-    ogr_geometry_value: object,
-    *,
-    package_path: Path,
-    layer_name: str,
-    layer_info: Mapping[str, object],
-    meter: _Meter,
-) -> _GeometryValues | None:
-    if ogr_geometry_value is None:
-        return None
+class _OpenedGeoPackage:
+    def __init__(self, path: Path, meter: _Meter) -> None:
+        self._path = path
+        self._meter = meter
+        self._layer_infos: dict[str, Mapping[str, object]] = {}
+        self._latest_read = LatestOgrLayerRead()
 
-    fid_column = layer_info.get("fid_column")
-    geometry_column = layer_info.get("geometry_name")
-    if not isinstance(fid_column, str) or not isinstance(geometry_column, str):
-        raise _UnreadableOgrContent("GeoPackage layer metadata is incomplete.")
+    def layer_names(self) -> Sequence[str]:
+        with reading_errors_translated(_READING_ERRORS):
+            discovered_layers = pyogrio.list_layers(self._path)
+        return tuple(str(layer_metadata[0]) for layer_metadata in discovered_layers)
 
-    query = (
-        f"SELECT {_quote_identifier(fid_column)}, {_quote_identifier(geometry_column)} "
-        f"FROM {_quote_identifier(layer_name)}"
-    )
-    with closing(sqlite3.connect(package_path)) as connection:
-        registered_srs_rows = connection.execute(
-            "SELECT srs_id FROM gpkg_geometry_columns WHERE table_name = ? AND column_name = ?",
-            (layer_name, geometry_column),
-        ).fetchall()
-        if len(registered_srs_rows) != 1:
-            raise _UnreadableOgrContent("GeoPackage geometry metadata is incomplete or ambiguous.")
-        registered_srs_id = int(registered_srs_rows[0][0])
-        source_geometry_by_fid: dict[int, tuple[bytes | None, int | None]] = {}
-        for fid, value in connection.execute(query):
-            meter.charge_work()
-            source_geometry_by_fid[int(fid)] = _extract_geopackage_geometry(value)
-    try:
-        ordered_geometries = []
-        for fid in fids:
-            meter.charge_work()
-            ordered_geometries.append(source_geometry_by_fid[int(fid)])
-    except (KeyError, TypeError, ValueError) as error:
-        raise _UnreadableOgrContent(
-            "GeoPackage feature order could not be reconstructed."
-        ) from error
-    if any(
-        geometry[1] is not None and geometry[1] != registered_srs_id
-        for geometry in ordered_geometries
-    ):
-        raise _UnreadableOgrContent("GeoPackage geometry SRS identifier is inconsistent.")
-    return _GeometryValues(
-        wkb=np.asarray([geometry[0] for geometry in ordered_geometries], dtype=object),
-    )
+    def declared_counts(self, layer_name: str) -> _DeclaredCounts:
+        with reading_errors_translated(_READING_ERRORS):
+            info = read_ogr_layer_info(self._path, layer_name)
+        # The geometry query needs the FID and geometry column names it states.
+        self._layer_infos[layer_name] = info
+        return ogr_declared_counts(info)
+
+    def read_columns(self, layer_name: str) -> _RawColumns:
+        with reading_errors_translated(_READING_ERRORS):
+            return self._latest_read.read(self._path, layer_name).columns
+
+    def read_geometry(self, layer_name: str) -> _RawGeometry | None:
+        layer_read = self._latest_read.of(layer_name)
+        if layer_read.geometry is None:
+            return None
+        # OGR hands back WKB without the GeoPackage header, whose SRS identifier must match
+        # the column's, so geometry is read again from SQLite in the native read's FID order.
+        with reading_errors_translated(_READING_ERRORS):
+            wkb = self._geometry_wkb(layer_name, layer_read.fids)
+        return _RawGeometry(
+            wkb=wkb,
+            crs=_CrsEvidence(
+                declaration=(
+                    _CrsDeclaration.ABSENT if layer_read.crs is None else _CrsDeclaration.DECLARED
+                ),
+                crs=layer_read.crs,
+            ),
+        )
+
+    def _geometry_wkb(self, layer_name: str, fids: NDArray[np.generic]) -> NDArray[np.object_]:
+        info = self._layer_infos[layer_name]
+        fid_column = info.get("fid_column")
+        geometry_column = info.get("geometry_name")
+        if not isinstance(fid_column, str) or not isinstance(geometry_column, str):
+            raise _DatasetArtifactReadingError()
+
+        query = (
+            f"SELECT {_quote_identifier(fid_column)}, {_quote_identifier(geometry_column)} "
+            f"FROM {_quote_identifier(layer_name)}"
+        )
+        with closing(sqlite3.connect(self._path)) as connection:
+            registered_srs_rows = connection.execute(
+                "SELECT srs_id FROM gpkg_geometry_columns WHERE table_name = ? AND column_name = ?",
+                (layer_name, geometry_column),
+            ).fetchall()
+            if len(registered_srs_rows) != 1:
+                raise _DatasetArtifactReadingError()
+            registered_srs_id = int(registered_srs_rows[0][0])
+            source_geometry_by_fid: dict[int, tuple[bytes | None, int | None]] = {}
+            for fid, value in connection.execute(query):
+                self._meter.charge_work()
+                source_geometry_by_fid[int(fid)] = _extract_geopackage_geometry(value)
+        try:
+            ordered_geometries = []
+            for fid in fids:
+                self._meter.charge_work()
+                ordered_geometries.append(source_geometry_by_fid[int(fid)])
+        except (KeyError, TypeError, ValueError) as error:
+            raise _DatasetArtifactReadingError() from error
+        # A geometry in another SRS than its column registers would make the CRS ambiguous.
+        if any(
+            geometry[1] is not None and geometry[1] != registered_srs_id
+            for geometry in ordered_geometries
+        ):
+            raise _DatasetArtifactReadingError()
+        return np.asarray([geometry[0] for geometry in ordered_geometries], dtype=object)
 
 
 def _quote_identifier(identifier: str) -> str:
@@ -143,13 +160,13 @@ def _extract_geopackage_geometry(
     if value is None:
         return None, None
     if not isinstance(value, bytes):
-        raise _UnreadableOgrContent("GeoPackage geometry value is not binary.")
+        raise _DatasetArtifactReadingError()
     if len(value) < 8 or value[:2] != b"GP" or value[2] != 0:
-        raise _UnreadableOgrContent("GeoPackage geometry header is invalid.")
+        raise _DatasetArtifactReadingError()
 
     flags = value[3]
     if flags & _RESERVED_GEOPACKAGE_BINARY_FLAGS:
-        raise _UnreadableOgrContent("GeoPackage geometry flags are invalid.")
+        raise _DatasetArtifactReadingError()
     srs_id = int.from_bytes(
         value[4:8],
         byteorder="little" if flags & 1 else "big",
@@ -160,11 +177,11 @@ def _extract_geopackage_geometry(
     envelope_indicator = (flags >> 1) & 0b111
     envelope_coordinate_count = {0: 0, 1: 4, 2: 6, 3: 6, 4: 8}.get(envelope_indicator)
     if envelope_coordinate_count is None:
-        raise _UnreadableOgrContent("GeoPackage geometry envelope is invalid.")
+        raise _DatasetArtifactReadingError()
     wkb_offset = 8 + envelope_coordinate_count * 8
     if len(value) <= wkb_offset:
-        raise _UnreadableOgrContent("GeoPackage geometry payload is incomplete.")
+        raise _DatasetArtifactReadingError()
     return value[wkb_offset:], srs_id
 
 
-ADAPTER = _DatasetArtifactAdapter(format="geopackage", recognizes=_recognizes, read=_read)
+ADAPTER = _GeoPackageAdapter()

@@ -48,10 +48,16 @@ class TechnicalFailure(Exception):
         return self._diagnostic
 
 
-def unreadable_dataset_artifact(error: _DatasetArtifactReadingError) -> TechnicalFailure:
+def unreadable_dataset_artifact(
+    error: _DatasetArtifactReadingError, format_name: str | None = None
+) -> TechnicalFailure:
     """The Technical Failure of every reading error, raised eagerly or by a lazy value."""
 
-    return TechnicalFailure("delivery_package_unreadable", error.message)
+    message = error.message
+    if message is None:
+        subject = "Delivery Package" if format_name is None else f"{format_name} Delivery Package"
+        message = f"{subject} could not be read completely."
+    return TechnicalFailure("delivery_package_unreadable", message)
 
 
 def unexpected_failure(error: Exception) -> TechnicalFailure:

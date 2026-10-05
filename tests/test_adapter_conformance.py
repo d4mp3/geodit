@@ -4,7 +4,8 @@ The suite observes adapters at Dataset Artifact reading, not through Rules, and 
 each expected model with the in-memory Dataset builder. Only unreadable values are
 evaluated, because they fail when a Rule reads them rather than when they are read. An
 adapter joins the suite by adding its writers for equivalent inputs and its misread hook
-to `_ADAPTERS`; format quirks belong to per-adapter tests.
+to `_ADAPTERS`; format quirks belong to per-adapter tests. A test-only adapter that
+supplies nothing but the seam's obligations runs alongside the real ones.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import cast
+from typing import Literal, cast
 
 import numpy as np
 import pytest
@@ -28,7 +29,7 @@ from geolint_core._dataset import (
     build_geometry_column,
     build_layer,
 )
-from geolint_core._dataset_artifact import read_dataset_artifact
+from geolint_core._dataset_artifact import ADAPTERS, read_dataset_artifact
 from support.contracts import contract, rule
 from support.dataset_artifacts import (
     Layer,
@@ -38,6 +39,7 @@ from support.dataset_artifacts import (
     shapefile_zip,
     zip_archive,
 )
+from support.minimal_dataset_artifact import MINIMAL_ADAPTER, minimal_dataset_artifact, misread
 from support.validation import evaluate
 from support.workloads import WORKLOAD_AT_LIMITS, WORKLOAD_LAYERS
 
@@ -80,6 +82,12 @@ _ADAPTERS = (
         _write_edited_shapefile_zip,
         misread_field,
     ),
+    _Adapter(
+        "minimal",
+        lambda _, layers: minimal_dataset_artifact(*layers),
+        lambda _, layers, old, new: minimal_dataset_artifact(*layers).replace(old, new),
+        misread,
+    ),
 )
 
 
@@ -92,6 +100,7 @@ def _read(source: bytes, resource_budget: ResourceBudget | None = None) -> _Data
     return read_dataset_artifact(
         source,
         ResourceBudget.phase01_local_v1() if resource_budget is None else resource_budget,
+        adapters=(*ADAPTERS, MINIMAL_ADAPTER),
     )
 
 
@@ -361,3 +370,19 @@ def test_text_its_declared_encoding_cannot_decode_is_unreadable(
         _read(source)
 
     assert failure.value.code == "delivery_package_unreadable"
+
+
+@pytest.mark.parametrize("understated", ["fields", "features"])
+def test_a_layer_holding_more_than_it_declared_is_unreadable(
+    understated: Literal["fields", "features"],
+) -> None:
+    # Only a test adapter can understate its counts; the meter charged what was declared.
+    source = minimal_dataset_artifact(_RECORDS, understate=understated)
+
+    with pytest.raises(TechnicalFailure) as failure:
+        _read(source)
+
+    assert (failure.value.code, failure.value.message) == (
+        "delivery_package_unreadable",
+        "Minimal Delivery Package could not be read completely.",
+    )

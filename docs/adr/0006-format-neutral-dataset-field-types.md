@@ -18,3 +18,9 @@ Consequences: result schema version 1 certifies `actual_ogr_type` and
 adapters keep supplying OGR names as the source type. The GeoParquet adapter
 ships only with result schema version 2, where those keys become format-neutral,
 matching the roadmap's pairing of GeoParquet provenance with schema version 2.
+
+Amended by #83: value canonicalisation and geometry decoding moved to the core
+side of the Dataset Artifact seam, so a pyarrow-based adapter cannot skip them.
+An adapter now supplies raw columns and raw WKB. Each raw column still names its
+source type and the logical type that source type means, because only the
+adapter knows its format's vocabulary.
