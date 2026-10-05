@@ -18,6 +18,7 @@ class ValidationContract:
 
     _contract: _ValidationContract = field(repr=False)
     _plan: _RulePlan = field(repr=False)
+    _content_sha256: str = field(repr=False)
 
     @property
     def rule_types(self) -> Mapping[str, str]:

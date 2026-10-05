@@ -1,8 +1,10 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from math import isnan
+from types import MappingProxyType
 from typing import TYPE_CHECKING, cast
 
 # Rule Type modules import the logical types from here, and loading the Rule Type
@@ -138,3 +140,176 @@ class _Dataset:
     format: str
     content_sha256: str
     layers: tuple[_Layer, ...]
+
+
+def geometry_state(geometry: BaseGeometry | None) -> _GeometryState:
+    """The state every adapter and the builder record for one decoded geometry."""
+
+    if geometry is None:
+        return _GeometryState(
+            geometry_type=None,
+            is_null=True,
+            is_empty=None,
+            is_valid=None,
+            has_z=None,
+            has_m=None,
+        )
+    return _GeometryState(
+        geometry_type=geometry.geom_type,
+        is_null=False,
+        is_empty=bool(geometry.is_empty),
+        is_valid=bool(geometry.is_valid),
+        has_z=bool(geometry.has_z),
+        has_m=bool(geometry.has_m),
+    )
+
+
+# The builder below makes Datasets from plain Python values without reading a Dataset
+# Artifact, so Rule evaluation can be exercised without GDAL.
+
+# A built Dataset has no Dataset Artifact bytes to hash. Tests that compare it with a
+# real read pass that read's format and hash instead of this placeholder.
+_UNIDENTIFIED_CONTENT_SHA256 = "sha256:" + "0" * 64
+
+
+def build_dataset(
+    *layers: _Layer,
+    format: str = "in_memory",
+    content_sha256: str = _UNIDENTIFIED_CONTENT_SHA256,
+) -> _Dataset:
+    _reject_ambiguous_names("Layer", [layer.name for layer in layers])
+    return _Dataset(format=format, content_sha256=content_sha256, layers=layers)
+
+
+def build_layer(
+    name: str,
+    *,
+    fields: Iterable[_Field] = (),
+    geometry: _GeometryColumn | None = None,
+    feature_count: int | None = None,
+) -> _Layer:
+    fields = tuple(fields)
+    if not name:
+        raise ValueError("a Layer needs a name")
+    _reject_ambiguous_names("field", [field.name for field in fields])
+    if feature_count is None:
+        feature_count = _feature_count_of(fields, geometry)
+    if feature_count < 0:
+        raise ValueError(f"feature count {feature_count} of Layer {name!r} is negative")
+    if geometry is not None and len(geometry.states) != feature_count:
+        raise ValueError(f"geometries of Layer {name!r} must cover every feature")
+    for field in fields:
+        if len(field.nulls) != feature_count:
+            raise ValueError(f"values of field {field.name!r} must cover every feature")
+    return _Layer(
+        name=name,
+        fields=MappingProxyType({field.name: field for field in fields}),
+        feature_count=feature_count,
+        geometry=geometry,
+    )
+
+
+def _feature_count_of(fields: tuple[_Field, ...], geometry: _GeometryColumn | None) -> int:
+    if fields:
+        return len(fields[0].nulls)
+    return 0 if geometry is None else len(geometry.states)
+
+
+def _reject_ambiguous_names(kind: str, names: Sequence[str]) -> None:
+    # Adapters reject names that differ only in case, as SQLite table names do.
+    if len({name.casefold() for name in names}) != len(names):
+        raise ValueError(f"{kind} names {list(names)!r} are ambiguous")
+
+
+_CANONICAL_VALUE_TYPES: Mapping[_LogicalType, type] = {
+    _LogicalType.BOOLEAN: bool,
+    _LogicalType.INTEGER: int,
+    _LogicalType.REAL: float,
+    _LogicalType.STRING: str,
+    _LogicalType.JSON: str,
+    _LogicalType.UUID: str,
+    _LogicalType.DATE: str,
+    _LogicalType.TIME: str,
+    _LogicalType.DATETIME: str,
+    _LogicalType.BINARY: bytes,
+}
+
+
+def build_field(
+    name: str,
+    logical_type: _LogicalType | None,
+    values: Sequence[_FieldValue | _UnreadableValue | None],
+    *,
+    source_type: _SourceType | None = None,
+) -> _Field:
+    """A field whose None values are its nulls."""
+
+    import numpy as np
+
+    if logical_type is not None:
+        for value in values:
+            if not _is_canonical(value, logical_type):
+                raise ValueError(f"{value!r} is not a canonical {logical_type} value")
+    nulls = np.fromiter((value is None for value in values), dtype=np.bool_, count=len(values))
+    nulls.setflags(write=False)
+    canonical_values = None
+    if logical_type is not None:
+        canonical_values = np.empty(len(values), dtype=object)
+        canonical_values[:] = list(values)
+        canonical_values.setflags(write=False)
+    return _Field(
+        name=name,
+        logical_type=logical_type,
+        source_type=(
+            _SourceType("in_memory", str(logical_type or "untyped"))
+            if source_type is None
+            else source_type
+        ),
+        nulls=nulls,
+        values=canonical_values,
+    )
+
+
+def _is_canonical(value: object, logical_type: _LogicalType) -> bool:
+    if value is None or isinstance(value, _UnreadableValue):
+        return True
+    if isinstance(value, float) and isnan(value):
+        # Every adapter reads a stored NaN real as a null.
+        return False
+    # bool subclasses int, but no adapter yields a boolean for an integer field.
+    return isinstance(value, _CANONICAL_VALUE_TYPES[logical_type]) and (
+        logical_type is _LogicalType.BOOLEAN or not isinstance(value, bool)
+    )
+
+
+def build_geometry_column(
+    geometries: Sequence[BaseGeometry | None],
+    *,
+    crs: str | None,
+    crs_status: _CrsStatus | None = None,
+) -> _GeometryColumn:
+    """A geometry column; its CRS status follows from its CRS unless one is given."""
+
+    import numpy as np
+    from shapely.geometry.base import BaseGeometry
+
+    if crs_status is None:
+        crs_status = _CrsStatus.MISSING if crs is None else _CrsStatus.USABLE
+    # Adapters report a CRS as missing only when the source declares none, and as usable
+    # only when they resolved one; an unusable CRS may or may not have been read.
+    if (crs_status is _CrsStatus.MISSING and crs is not None) or (
+        crs_status is _CrsStatus.USABLE and crs is None
+    ):
+        raise ValueError(f"CRS status {crs_status} contradicts CRS {crs!r}")
+    for geometry in geometries:
+        if geometry is not None and not isinstance(geometry, BaseGeometry):
+            raise ValueError(f"{geometry!r} is not a decoded geometry")
+    column = np.empty(len(geometries), dtype=object)
+    column[:] = list(geometries)
+    column.setflags(write=False)
+    return _GeometryColumn(
+        crs=crs,
+        crs_status=crs_status,
+        geometries=column,
+        states=tuple(geometry_state(geometry) for geometry in geometries),
+    )

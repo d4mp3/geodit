@@ -44,3 +44,13 @@ class TechnicalFailure(Exception):
     @property
     def diagnostic(self) -> TechnicalFailureDiagnostic | None:
         return self._diagnostic
+
+
+def unexpected_failure(error: Exception) -> TechnicalFailure:
+    if isinstance(error, MemoryError):
+        code = "engine_resource_exhausted"
+        message = "Validation engine resources were exhausted."
+    else:
+        code = "engine_internal_error"
+        message = "Validation engine could not complete."
+    return TechnicalFailure(code, message, diagnostic=TechnicalFailureDiagnostic(code, message, {}))

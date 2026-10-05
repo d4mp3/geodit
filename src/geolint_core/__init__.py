@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from hashlib import sha256
 from pathlib import Path
 
 from geolint_core._errors import (
@@ -13,7 +14,11 @@ from geolint_core._errors import (
 from geolint_core._execution_profile import CancellationToken, ExecutionControl, ResourceBudget
 from geolint_core._rule_outcome import RuleOutcomeStatus
 from geolint_core._severity import Severity
-from geolint_core._technical_failure import TechnicalFailure, TechnicalFailureDiagnostic
+from geolint_core._technical_failure import (
+    TechnicalFailure,
+    TechnicalFailureDiagnostic,
+    unexpected_failure,
+)
 from geolint_core._validation_contract import ValidationContract
 from geolint_core._validation_result import (
     Finding,
@@ -38,7 +43,7 @@ def load_validation_contract(validation_contract_bytes: bytes) -> ValidationCont
     except ContractValidationError:
         raise
     except Exception as error:
-        raise _unexpected_failure(error) from error
+        raise unexpected_failure(error) from error
 
 
 def _check_contract(
@@ -49,7 +54,11 @@ def _check_contract(
 
     contract = load(validation_contract_bytes)
     before_planning()
-    return ValidationContract(contract, compile_rule_plan(contract))
+    return ValidationContract(
+        contract,
+        compile_rule_plan(contract),
+        f"sha256:{sha256(validation_contract_bytes).hexdigest()}",
+    )
 
 
 def validate_delivery_package(
@@ -88,9 +97,7 @@ def validate_delivery_package(
         # Lazy imports keep the public entrypoint lightweight and isolate C-extension modules.
         from geolint_core._dataset_artifact import read_dataset_artifact
         from geolint_core._execution import _ExecutionGuard
-        from geolint_core._provenance import build_result_provenance
-        from geolint_core._result_assembly import assemble_validation_result
-        from geolint_core._validation import evaluate_rule_plan
+        from geolint_core._validation import evaluate_dataset
 
         guard = _ExecutionGuard(execution_control)
         guard.check()
@@ -98,34 +105,16 @@ def validate_delivery_package(
         validation_contract = _check_contract(
             validation_contract_bytes, before_planning=guard.check
         )
-        contract, plan = validation_contract._contract, validation_contract._plan
         guard.check()
         dataset = read_dataset_artifact(delivery_package_bytes, resource_budget, guard=guard)
         guard.check()
-
-        evaluation = evaluate_rule_plan(
-            plan, contract, dataset, resource_budget=resource_budget, guard=guard
+        return evaluate_dataset(
+            validation_contract, dataset, resource_budget=resource_budget, guard=guard
         )
-        provenance = build_result_provenance(
-            contract, dataset, validation_contract_bytes=validation_contract_bytes
-        )
-        result = assemble_validation_result(plan, evaluation, provenance)
-        guard.check()
-        return result
     except ContractValidationError, TechnicalFailure:
         raise
     except Exception as error:
-        raise _unexpected_failure(error) from error
-
-
-def _unexpected_failure(error: Exception) -> TechnicalFailure:
-    if isinstance(error, MemoryError):
-        code = "engine_resource_exhausted"
-        message = "Validation engine resources were exhausted."
-    else:
-        code = "engine_internal_error"
-        message = "Validation engine could not complete."
-    return TechnicalFailure(code, message, diagnostic=TechnicalFailureDiagnostic(code, message, {}))
+        raise unexpected_failure(error) from error
 
 
 def _validate_request_bytes(value: bytes, *, field_name: str, code: str) -> None:

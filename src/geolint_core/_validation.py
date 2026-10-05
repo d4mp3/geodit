@@ -16,10 +16,18 @@ from geolint_core._findings import (
     _FindingTarget,
     _LayerTarget,
 )
-from geolint_core._result_assembly import _OutcomeDraft, _RulePlanEvaluation
+from geolint_core._provenance import build_result_provenance
+from geolint_core._result_assembly import (
+    _OutcomeDraft,
+    _RulePlanEvaluation,
+    assemble_validation_result,
+)
 from geolint_core._rule_outcome import RuleOutcomeStatus
 from geolint_core._rule_plan import _RulePlan
 from geolint_core._rule_types._run import _RuleRun, _RunState
+from geolint_core._technical_failure import TechnicalFailure, unexpected_failure
+from geolint_core._validation_contract import ValidationContract
+from geolint_core._validation_result import ValidationResult
 
 
 @dataclass(frozen=True)
@@ -49,13 +57,46 @@ class _FactTable:
         return {layer: frozenset(indexes) for layer, indexes in excluded.items()}
 
 
-def evaluate_rule_plan(
+def evaluate_dataset(
+    validation_contract: ValidationContract,
+    dataset: _Dataset,
+    *,
+    resource_budget: ResourceBudget,
+    guard: _ExecutionGuard,
+) -> ValidationResult:
+    """Evaluate a checked Validation Contract against a Dataset, however it was obtained.
+
+    Public validation reaches Rule evaluation only through here, so evaluating an
+    in-memory Dataset yields exactly the Validation Result validation would. The guard
+    is the caller's, so one deadline spans the whole Validation Run.
+    """
+
+    try:
+        contract, plan = validation_contract._contract, validation_contract._plan
+        evaluation = _evaluate_rule_plan(
+            plan, contract, dataset, resource_budget=resource_budget, guard=guard
+        )
+        provenance = build_result_provenance(
+            contract,
+            dataset,
+            validation_contract_sha256=validation_contract._content_sha256,
+        )
+        result = assemble_validation_result(plan, evaluation, provenance)
+        guard.check()
+        return result
+    except TechnicalFailure:
+        raise
+    except Exception as error:
+        raise unexpected_failure(error) from error
+
+
+def _evaluate_rule_plan(
     plan: _RulePlan,
     contract: _ValidationContract,
     dataset: _Dataset,
     *,
     resource_budget: ResourceBudget,
-    guard: _ExecutionGuard | None = None,
+    guard: _ExecutionGuard,
 ) -> _RulePlanEvaluation:
     available_layers = {layer.name: layer for layer in dataset.layers}
     fact_table = _FactTable()
@@ -64,8 +105,7 @@ def evaluate_rule_plan(
     outcome_drafts: dict[int, _OutcomeDraft] = {}
 
     for planned_rule in plan.execution_order:
-        if guard is not None:
-            guard.check()
+        guard.check()
         # Feature exclusions are deliberately absent here: only whole-target roots can
         # prevent a Rule from completing on its remaining eligible features.
         prerequisites = planned_rule.requires + planned_rule.optional_requires

@@ -1,4 +1,4 @@
-"""Validate through the public core, alone or alongside the CLI."""
+"""Validate through the public core, alone or alongside the CLI, or evaluate a Dataset."""
 
 from __future__ import annotations
 
@@ -21,6 +21,9 @@ from geolint_core import (
     serialize_validation_result_json,
     validate_delivery_package,
 )
+from geolint_core._dataset import _Dataset
+from geolint_core._execution import _ExecutionGuard
+from geolint_core._validation import evaluate_dataset
 
 # Generous enough for slow hosts; tests about the deadline pass their own ExecutionControl.
 DEADLINE_SECONDS = 60.0
@@ -41,6 +44,24 @@ def validate(
         contract,
         resource_budget=resource_budget,
         execution_control=execution_control,
+    )
+
+
+def evaluate(
+    dataset: _Dataset,
+    contract: bytes,
+    *,
+    resource_budget: ResourceBudget | None = None,
+    execution_control: ExecutionControl | None = None,
+) -> ValidationResult:
+    """Evaluate an in-memory Dataset like `validate`, through the internal evaluation entry."""
+
+    resource_budget, execution_control = _baseline(resource_budget, execution_control)
+    return evaluate_dataset(
+        load_validation_contract(contract),
+        dataset,
+        resource_budget=resource_budget,
+        guard=_ExecutionGuard(execution_control),
     )
 
 

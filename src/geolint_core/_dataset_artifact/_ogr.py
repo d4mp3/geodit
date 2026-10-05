@@ -23,6 +23,7 @@ from geolint_core._dataset import (
     _LogicalType,
     _SourceType,
     _UnreadableValue,
+    geometry_state,
 )
 from geolint_core._dataset_artifact._workload import _WorkloadConsumption, enforce_limit
 from geolint_core._execution import _ExecutionGuard
@@ -349,22 +350,8 @@ def _decoded_geometry(
     if consumption.guard is not None:
         consumption.guard.check()
     if wkb is None:
-        return None, _GeometryState(
-            geometry_type=None,
-            is_null=True,
-            is_empty=None,
-            is_valid=None,
-            has_z=None,
-            has_m=None,
-        )
+        return None, geometry_state(None)
 
     geometry = cast(BaseGeometry, from_wkb(wkb))
     consumption.consume_coordinates(int(get_num_coordinates(geometry)))
-    return geometry, _GeometryState(
-        geometry_type=geometry.geom_type,
-        is_null=False,
-        is_empty=bool(geometry.is_empty),
-        is_valid=bool(geometry.is_valid),
-        has_z=bool(geometry.has_z),
-        has_m=bool(geometry.has_m),
-    )
+    return geometry, geometry_state(geometry)

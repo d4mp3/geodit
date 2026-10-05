@@ -7,7 +7,6 @@ from hashlib import sha256
 from pathlib import Path
 
 import numpy as np
-import pyogrio
 import pyproj
 import shapely
 
@@ -22,7 +21,7 @@ def build_result_provenance(
     contract: _ValidationContract,
     dataset: _Dataset,
     *,
-    validation_contract_bytes: bytes,
+    validation_contract_sha256: str,
 ) -> ResultProvenance:
     try:
         engine_build_sha256, compatibility_manifest, compatibility_fingerprint = (
@@ -34,7 +33,7 @@ def build_result_provenance(
         ) from error
     return ResultProvenance(
         delivery_package_sha256=dataset.content_sha256,
-        validation_contract_sha256=f"sha256:{sha256(validation_contract_bytes).hexdigest()}",
+        validation_contract_sha256=validation_contract_sha256,
         engine_name="geolint_core",
         engine_version=__version__,
         engine_build_sha256=engine_build_sha256,
@@ -51,6 +50,10 @@ def build_result_provenance(
 
 
 def _engine_compatibility() -> tuple[str, dict[str, object], str]:
+    # The manifest names the whole native stack of the build, but only Dataset Artifact
+    # reading needs GDAL loaded, so evaluating an in-memory Dataset defers it to here.
+    import pyogrio
+
     build_content_sha256 = _build_content_sha256()
     manifest: dict[str, object] = {
         "engine": {
