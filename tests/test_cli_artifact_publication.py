@@ -4,10 +4,13 @@ import os
 from pathlib import Path
 from typing import BinaryIO, Literal, cast
 
+import click
 import pytest
 from click.testing import CliRunner
 
+import geolint_core
 from geolint_cli.main import click_cli as cli
+from geolint_core import ArtifactGenerationError
 from gpkg_inspector import inspect_findings
 
 CORPUS = Path(__file__).parent / "corpus" / "json_v1"
@@ -147,8 +150,6 @@ def test_unsafe_json_destination_is_rejected_before_validation(tmp_path: Path, k
 def test_findings_failure_preserves_published_json_and_verdict(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from geolint_core import ArtifactGenerationError
-
     def fail_findings(*_args: object, **_kwargs: object) -> None:
         raise ArtifactGenerationError(
             "findings_geopackage_failed",
@@ -156,7 +157,7 @@ def test_findings_failure_preserves_published_json_and_verdict(
             artifact_kind="findings_geopackage",
         )
 
-    monkeypatch.setattr("geolint_cli.main.write_findings_geopackage", fail_findings)
+    monkeypatch.setattr(geolint_core, "write_findings_geopackage", fail_findings)
     destination = tmp_path / "result.json"
     status, stdout, stderr = _invoke(
         "fail", "--json", str(destination), "--findings", str(tmp_path / "findings.gpkg")
@@ -179,7 +180,7 @@ def test_json_install_failure_preserves_existing_file_and_cleans_stage(
     def deny_replace(_source: Path, _destination: Path) -> None:
         raise OSError("injected failure")
 
-    monkeypatch.setattr("geolint_cli._artifacts.os.replace", deny_replace)
+    monkeypatch.setattr(os, "replace", deny_replace)
     status, stdout, stderr = _invoke(
         "fail",
         "--json",
@@ -212,8 +213,6 @@ def test_nonregular_findings_destination_is_never_replaced(tmp_path: Path) -> No
 def test_broken_json_stdout_pipe_reports_artifact_failure_and_verdict(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import click
-
     class BrokenStream:
         def write(self, _data: bytes) -> int:
             raise BrokenPipeError("closed pipe")
@@ -228,7 +227,7 @@ def test_broken_json_stdout_pipe_reports_artifact_failure_and_verdict(
             return cast(BinaryIO, BrokenStream())
         return original_stream(name)
 
-    monkeypatch.setattr("geolint_cli.main.click.get_binary_stream", stream)
+    monkeypatch.setattr(click, "get_binary_stream", stream)
     status, stdout, stderr = _invoke("fail")
 
     assert status == 5

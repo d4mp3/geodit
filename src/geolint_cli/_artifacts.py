@@ -3,13 +3,56 @@ from __future__ import annotations
 import os
 import stat
 import tempfile
-from contextlib import suppress
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from geolint_core import ArtifactGenerationError
+import click
+
+# Core functions are looked up on the package so tests can substitute the public function.
+import geolint_core
+from geolint_core import ArtifactGenerationError, ValidationResult, Verdict
 
 _ArtifactKind = Literal["json", "findings"]
+_STDOUT = Path("-")
+
+
+@dataclass(frozen=True)
+class CommitState:
+    verdict: Verdict
+    json_committed: bool
+    findings_committed: bool
+
+
+class ArtifactFailure(Exception):
+    """An output could not be published.
+
+    A destination that fails its check before validation belongs to no publication yet, so
+    only failures after validation name the artifact and its commit state.
+    """
+
+    def __init__(
+        self,
+        code: str,
+        artifact: _ArtifactKind | None = None,
+        commit_state: CommitState | None = None,
+    ) -> None:
+        super().__init__(code)
+        self.code = code
+        self.artifact = artifact
+        self.commit_state = commit_state
+
+
+@dataclass(frozen=True)
+class Outputs:
+    """Checked output destinations; a missing JSON path means canonical JSON goes to stdout."""
+
+    json_path: Path | None
+    findings_path: Path | None
+    replace: bool
+    inputs: tuple[Path, ...]
 
 
 def _failure(kind: _ArtifactKind, message: str) -> ArtifactGenerationError:
@@ -49,39 +92,75 @@ def _check_destination(path: Path, kind: _ArtifactKind, replace: bool) -> None:
         raise _failure(kind, message) from error
 
 
-def preflight_outputs(
-    json_path: Path,
-    findings_path: Path | None,
-    *,
-    replace: bool,
-    delivery_package: Path,
-    contract_path: Path,
-    execution_profile: Path | None,
-    json_committed: bool = False,
-) -> None:
-    inputs = [contract_path]
-    if delivery_package != Path("-"):
-        inputs.append(delivery_package)
-    if execution_profile is not None:
-        inputs.append(execution_profile)
-    outputs: list[tuple[Path, _ArtifactKind]] = []
-    if json_path != Path("-"):
-        outputs.append((json_path, "json"))
-    if findings_path is not None:
-        outputs.append((findings_path, "findings"))
-    for index, (output, kind) in enumerate(outputs):
+def _preflight(outputs: Outputs, *, json_committed: bool = False) -> None:
+    destinations: list[tuple[Path, _ArtifactKind]] = []
+    if outputs.json_path is not None:
+        destinations.append((outputs.json_path, "json"))
+    if outputs.findings_path is not None:
+        destinations.append((outputs.findings_path, "findings"))
+    for index, (output, kind) in enumerate(destinations):
         if not (json_committed and kind == "json"):
-            _check_destination(output, kind, replace)
+            _check_destination(output, kind, outputs.replace)
         try:
-            if any(_same_target(output, source) for source in inputs):
+            if any(_same_target(output, source) for source in outputs.inputs):
                 raise _failure(kind, "An output destination aliases an input.")
-            if any(_same_target(output, other) for other, _ in outputs[index + 1 :]):
+            if any(_same_target(output, other) for other, _ in destinations[index + 1 :]):
                 raise _failure(kind, "Output destinations must be distinct.")
         except (OSError, RuntimeError) as error:
             raise _failure(kind, "An output destination is unsafe.") from error
 
 
-def publish_json(data: bytes, destination: Path, *, replace: bool) -> None:
+def plan_outputs(
+    json_path: Path, findings_path: Path | None, *, replace: bool, inputs: tuple[Path, ...]
+) -> Outputs:
+    """Check the destinations before any input is read."""
+
+    outputs = Outputs(None if json_path == _STDOUT else json_path, findings_path, replace, inputs)
+    try:
+        _preflight(outputs)
+    except ArtifactGenerationError as error:
+        raise ArtifactFailure(error.code) from error
+    return outputs
+
+
+@contextmanager
+def _committing(
+    artifact: _ArtifactKind, fallback_code: str, commit_state: CommitState
+) -> Iterator[None]:
+    try:
+        yield
+    except ArtifactGenerationError as error:
+        raise ArtifactFailure(error.code, artifact, commit_state) from error
+    except Exception as error:
+        raise ArtifactFailure(fallback_code, artifact, commit_state) from error
+
+
+def publish(outputs: Outputs, result: ValidationResult) -> None:
+    """Publish canonical JSON, then the Findings GeoPackage, after validation completed."""
+
+    with _committing(
+        "json", "validation_result_json_failed", CommitState(result.verdict, False, False)
+    ):
+        canonical_json = geolint_core.serialize_validation_result_json(result)
+        if outputs.json_path is None:
+            stdout = click.get_binary_stream("stdout")
+            stdout.write(canonical_json)
+            stdout.flush()
+        else:
+            _preflight(outputs)
+            _publish_json(canonical_json, outputs.json_path, replace=outputs.replace)
+    if outputs.findings_path is None:
+        return
+    with _committing(
+        "findings", "findings_geopackage_failed", CommitState(result.verdict, True, False)
+    ):
+        _preflight(outputs, json_committed=outputs.json_path is not None)
+        geolint_core.write_findings_geopackage(
+            result, outputs.findings_path, replace=outputs.replace
+        )
+
+
+def _publish_json(data: bytes, destination: Path, *, replace: bool) -> None:
     staged_path: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(

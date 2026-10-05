@@ -2,28 +2,18 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
 from shapely.geometry import LineString
 
-from geolint_cli._validation import run_local_validation
+import geolint_core
 from geolint_cli.main import click_cli
-from geolint_core import (
-    ArtifactGenerationError,
-    CancellationToken,
-    ExecutionControl,
-    Finding,
-    ResourceBudget,
-    Severity,
-    TechnicalFailure,
-    ValidationResult,
-    Verdict,
-)
+from geolint_core import ArtifactGenerationError, TechnicalFailure, ValidationResult
 from support.contracts import contract, rule
 from support.dataset_artifacts import Layer, geopackage
+from support.interrupts import InterruptingStdin
 
 CORPUS = Path(__file__).parent / "corpus" / "json_v1"
 
@@ -191,7 +181,7 @@ def test_artifact_failure_has_priority_and_reports_committed_verdict(
             artifact_kind="findings_geopackage",
         )
 
-    monkeypatch.setattr("geolint_cli.main.write_findings_geopackage", fail_findings)
+    monkeypatch.setattr(geolint_core, "write_findings_geopackage", fail_findings)
     json_path = tmp_path / "result.json"
     result = CliRunner().invoke(
         click_cli,
@@ -218,44 +208,17 @@ def test_artifact_failure_has_priority_and_reports_committed_verdict(
     assert json_path.read_bytes() == (CORPUS / "fail.json").read_bytes()
 
 
-def test_status_previews_at_most_ten_blocking_findings(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    import geolint_cli.main as main
-
-    def many_findings(
-        delivery_package_path: Path,
-        contract_path: Path,
-        *,
-        resource_budget: ResourceBudget,
-        execution_control: ExecutionControl,
-        cancellation_token: CancellationToken | None = None,
-    ) -> ValidationResult:
-        result = run_local_validation(
-            delivery_package_path,
-            contract_path,
-            resource_budget=resource_budget,
-            execution_control=execution_control,
-            cancellation_token=cancellation_token,
-        )
-        finding = Finding(
-            finding_id="F000001",
-            rule_id="missing_cafe",
-            severity=Severity.ERROR,
-            message="Missing layer.",
-            suggested_action="Add layer.",
-            target={"kind": "layer"},
-            details={},
-        )
-        findings = tuple(replace(finding, finding_id=f"F{index:06d}") for index in range(1, 13))
-        summary = dict(result.summary)
-        summary.update(findings_total=12, findings_blocking=12, findings_error=12)
-        return replace(result, verdict=Verdict.FAIL, findings=findings, summary=summary)
-
-    monkeypatch.setattr(main, "run_local_validation", many_findings)
+def test_status_previews_at_most_ten_blocking_findings(tmp_path: Path) -> None:
+    package = tmp_path / "lines.gpkg"
+    contract_path = tmp_path / "contract.yml"
+    geopackage(package, Layer("lines", {"value": ["a"]}))
+    layers = ", ".join(f"missing_{index:02d}" for index in range(12))
+    contract_path.write_bytes(
+        contract(rule("required_layers", "required_layers", f"{{layers: [{layers}]}}"))
+    )
     result = CliRunner().invoke(
         click_cli,
-        [*_args(), "--status", "always", "--json", "-"],
+        ["validate", str(package), "-c", str(contract_path), "--status", "always", "--json", "-"],
     )
 
     assert result.exit_code == 1
@@ -264,14 +227,11 @@ def test_status_previews_at_most_ten_blocking_findings(
     assert b"Preview truncated: 2 more Findings." in result.stderr_bytes
 
 
-def test_structured_cancellation_has_no_result(monkeypatch: pytest.MonkeyPatch) -> None:
-    def cancelled(*_args: object, **_kwargs: object) -> ValidationResult:
-        raise TechnicalFailure("validation_cancelled")
-
-    monkeypatch.setattr("geolint_cli.main.run_local_validation", cancelled)
+def test_structured_cancellation_has_no_result() -> None:
     result = CliRunner().invoke(
         click_cli,
-        [*_args(), "--error-format", "json"],
+        ["validate", "-", "-c", str(CORPUS / "pass.yml"), "--error-format", "json"],
+        input=InterruptingStdin((CORPUS / "point.gpkg").read_bytes()),
     )
     diagnostic = json.loads(result.stderr_bytes)
 
@@ -361,13 +321,13 @@ def test_core_technical_failure_facts_are_only_bounded(
 ) -> None:
     operation = "tab\there/" + "x" * 300
 
-    def fail(*_args: object, **_kwargs: object) -> ValidationResult:
+    def fail(*_args: object, **_kwargs: object) -> None:
         raise TechnicalFailure(
             "validation_engine_failed",
             details={"operation": operation, "nested": {"a": {"b": {"c": {"d": 1}}}}},
         )
 
-    monkeypatch.setattr("geolint_cli.main.run_local_validation", fail)
+    monkeypatch.setattr(geolint_core, "validate_delivery_package", fail)
     result = CliRunner().invoke(click_cli, [*_args(), "--error-format", "json"])
     diagnostic = json.loads(result.stderr_bytes)
 
@@ -385,7 +345,7 @@ def test_serialization_failure_is_an_artifact_failure_with_verdict(
     def fail_serialization(_result: ValidationResult) -> bytes:
         raise ValueError("token=/private/secret")
 
-    monkeypatch.setattr("geolint_cli.main.serialize_validation_result_json", fail_serialization)
+    monkeypatch.setattr(geolint_core, "serialize_validation_result_json", fail_serialization)
     result = CliRunner().invoke(click_cli, [*_args("fail"), "--error-format", "json"])
     diagnostic = json.loads(result.stderr_bytes)
 

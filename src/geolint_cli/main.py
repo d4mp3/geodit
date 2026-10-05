@@ -1,77 +1,34 @@
 from __future__ import annotations
 
-import signal
+import dataclasses
 from pathlib import Path
-from types import FrameType
-from typing import Any
 
 import click
 
-from geolint_cli._artifacts import preflight_outputs, publish_json
-from geolint_cli._execution_profile import ExecutionProfileError, effective_execution_profile
-from geolint_cli._presentation import (
-    artifact_failure_message,
-    emit_error,
-    show_result,
-    show_start,
+# Core functions are looked up on the package so tests can substitute the public function.
+import geolint_core
+from geolint_cli._artifacts import plan_outputs, publish
+from geolint_cli._execution_profile import effective_execution_profile
+from geolint_cli._inputs import capture_contract, capture_dataset_artifact, local_input_files
+from geolint_cli._interrupts import cancellation_on_interrupt
+from geolint_cli._outcomes import (
+    UsageErrorCommand,
+    UsageErrorGroup,
+    exit_with,
+    reported_failures,
+    verdict_exit_code,
 )
-from geolint_cli._validation import (
-    ContractAccessFailure,
-    DeliveryPackageAccessFailure,
-    run_local_validation,
-)
-from geolint_core import (
-    ArtifactGenerationError,
-    ContractValidationError,
-    TechnicalFailure,
-    TechnicalFailureCategory,
-    Verdict,
-    __version__,
-    serialize_validation_result_json,
-    write_findings_geopackage,
-)
+from geolint_cli._presentation import show_result, show_start
+from geolint_core import __version__
 
 
-class _InterruptToken:
-    cancelled = False
-
-    def is_cancelled(self) -> bool:
-        return self.cancelled
-
-
-class _UsageErrorCommand(click.Command):
-    def make_context(
-        self,
-        info_name: str | None,
-        args: list[str],
-        parent: click.Context | None = None,
-        **extra: Any,
-    ) -> click.Context:
-        try:
-            return super().make_context(info_name, args, parent=parent, **extra)
-        except click.UsageError as error:
-            error.exit_code = 64
-            raise
-
-
-class _UsageErrorGroup(_UsageErrorCommand, click.Group):
-    def resolve_command(
-        self, ctx: click.Context, args: list[str]
-    ) -> tuple[str | None, click.Command | None, list[str]]:
-        try:
-            return super().resolve_command(ctx, args)
-        except click.UsageError as error:
-            error.exit_code = 64
-            raise
-
-
-@click.group(name="geolint", cls=_UsageErrorGroup)
+@click.group(name="geolint", cls=UsageErrorGroup)
 @click.version_option(version=__version__)
 def click_cli() -> None:
     """GeoLint spatial data validation tools."""
 
 
-@click.command(name="validate", cls=_UsageErrorCommand)
+@click.command(name="validate", cls=UsageErrorCommand)
 @click.argument("delivery_package", type=click.Path(path_type=Path))
 @click.option(
     "--contract",
@@ -121,257 +78,33 @@ def click_validate(
 
     DELIVERY_PACKAGE is the path to the local Delivery Package to validate.
     """
-    _invoke_validation(
-        delivery_package,
-        contract_path,
-        json_path,
-        findings_path,
-        replace,
-        execution_profile,
-        list(limit),
-        max_elapsed_seconds,
-        status,
-        error_format,
-    )
+    with cancellation_on_interrupt() as cancellation_token, reported_failures(error_format):
+        profile = effective_execution_profile(execution_profile, list(limit), max_elapsed_seconds)
+        outputs = plan_outputs(
+            json_path,
+            findings_path,
+            replace=replace,
+            inputs=local_input_files(delivery_package, contract_path, execution_profile),
+        )
+        if error_format == "text":
+            show_start(status)
+        validation_contract = capture_contract(contract_path)
+        dataset_artifact = capture_dataset_artifact(delivery_package, profile.resource_budget)
+        result = geolint_core.validate_delivery_package(
+            dataset_artifact,
+            validation_contract,
+            resource_budget=profile.resource_budget,
+            execution_control=dataclasses.replace(
+                profile.execution_control, cancellation_token=cancellation_token
+            ),
+        )
+        publish(outputs, result)
+        show_result(status, result, outputs)
+        exit_with(verdict_exit_code(result.verdict))
 
 
 click_cli.add_command(click_validate)
 click_cli.add_command(click_validate, "v")
-
-
-def _invoke_validation(
-    delivery_package: Path,
-    contract_path: Path,
-    json_path: Path,
-    findings_path: Path | None,
-    replace: bool,
-    execution_profile: Path | None,
-    limit: list[str],
-    max_elapsed_seconds: str | None,
-    status: str,
-    error_format: str,
-) -> None:
-
-    cancellation_token = _InterruptToken()
-
-    def record_interrupt(_signum: int, _frame: FrameType | None) -> None:
-        cancellation_token.cancelled = True
-
-    previous_handler = signal.signal(signal.SIGINT, record_interrupt)
-    try:
-        try:
-            profile = effective_execution_profile(execution_profile, limit, max_elapsed_seconds)
-        except ExecutionProfileError as error:
-            emit_error(
-                error_format,
-                exit_code=64,
-                kind="cli_configuration_error",
-                code="invalid_execution_profile",
-                message=str(error),
-                suggested_action="Correct the Execution Profile or overrides.",
-            )
-            raise click.exceptions.Exit(64) from error
-        try:
-            preflight_outputs(
-                json_path,
-                findings_path,
-                replace=replace,
-                delivery_package=delivery_package,
-                contract_path=contract_path,
-                execution_profile=execution_profile,
-            )
-        except ArtifactGenerationError as error:
-            emit_error(
-                error_format,
-                exit_code=5,
-                kind="artifact_generation_failure",
-                code=error.code,
-                message=artifact_failure_message(error.code),
-                suggested_action="Choose a safe output destination.",
-            )
-            raise click.exceptions.Exit(5) from error
-        if error_format == "text":
-            show_start(status)
-        try:
-            result = run_local_validation(
-                delivery_package,
-                contract_path,
-                resource_budget=profile.resource_budget,
-                execution_control=profile.execution_control,
-                cancellation_token=cancellation_token,
-            )
-        except ContractAccessFailure as error:
-            emit_error(
-                error_format,
-                exit_code=3,
-                kind="contract_access_failure",
-                code="contract_access_failed",
-                message=str(error),
-                suggested_action="Provide a readable Validation Contract.",
-            )
-            raise click.exceptions.Exit(3) from error
-        except DeliveryPackageAccessFailure as error:
-            emit_error(
-                error_format,
-                exit_code=2,
-                kind="technical_failure",
-                code="delivery_package_access_failed",
-                message=str(error),
-                suggested_action="Provide a readable Delivery Package.",
-            )
-            raise click.exceptions.Exit(2) from error
-        except ContractValidationError as error:
-            emit_error(
-                error_format,
-                exit_code=3,
-                kind="contract_validation_failure",
-                code=error.code,
-                message=error.message,
-                suggested_action="Correct the Validation Contract.",
-                details=error.details,
-            )
-            raise click.exceptions.Exit(3) from error
-        except TechnicalFailure as error:
-            if error.category is TechnicalFailureCategory.CANCELLED:
-                exit_code = 130
-            elif error.category is TechnicalFailureCategory.UNSUPPORTED_FORMAT:
-                exit_code = 4
-            else:
-                exit_code = 2
-            emit_error(
-                error_format,
-                exit_code=exit_code,
-                kind="interrupted" if exit_code == 130 else "technical_failure",
-                code=error.code,
-                message=error.message,
-                suggested_action=(
-                    "Provide one GeoPackage or a ZIP archive containing Shapefiles."
-                    if exit_code == 4
-                    else "Inspect the Delivery Package and execution limits."
-                ),
-                details=error.details,
-            )
-            raise click.exceptions.Exit(exit_code) from error
-        try:
-            canonical_json = serialize_validation_result_json(result)
-            if json_path == Path("-"):
-                stdout = click.get_binary_stream("stdout")
-                stdout.write(canonical_json)
-                stdout.flush()
-            else:
-                preflight_outputs(
-                    json_path,
-                    findings_path,
-                    replace=replace,
-                    delivery_package=delivery_package,
-                    contract_path=contract_path,
-                    execution_profile=execution_profile,
-                )
-                publish_json(canonical_json, json_path, replace=replace)
-        except OSError as error:
-            emit_error(
-                error_format,
-                exit_code=5,
-                kind="artifact_generation_failure",
-                code="validation_result_json_failed",
-                message="The canonical JSON could not be published.",
-                suggested_action="Choose a writable JSON destination.",
-                details={
-                    "verdict": result.verdict.value,
-                    "json_committed": False,
-                    "findings_committed": False,
-                },
-            )
-            raise click.exceptions.Exit(5) from error
-        except ArtifactGenerationError as error:
-            emit_error(
-                error_format,
-                exit_code=5,
-                kind="artifact_generation_failure",
-                code=error.code,
-                message=artifact_failure_message(error.code),
-                suggested_action="Choose a writable JSON destination.",
-                details={
-                    "verdict": result.verdict.value,
-                    "json_committed": False,
-                    "findings_committed": False,
-                },
-            )
-            raise click.exceptions.Exit(5) from error
-        except Exception as error:
-            emit_error(
-                error_format,
-                exit_code=5,
-                kind="artifact_generation_failure",
-                code="validation_result_json_failed",
-                message="The canonical JSON could not be published.",
-                suggested_action="Choose a writable JSON destination.",
-                details={
-                    "verdict": result.verdict.value,
-                    "json_committed": False,
-                    "findings_committed": False,
-                },
-            )
-            raise click.exceptions.Exit(5) from error
-        if findings_path is not None:
-            try:
-                preflight_outputs(
-                    json_path,
-                    findings_path,
-                    replace=replace,
-                    delivery_package=delivery_package,
-                    contract_path=contract_path,
-                    execution_profile=execution_profile,
-                    json_committed=json_path != Path("-"),
-                )
-                write_findings_geopackage(result, findings_path, replace=replace)
-            except ArtifactGenerationError as error:
-                emit_error(
-                    error_format,
-                    exit_code=5,
-                    kind="artifact_generation_failure",
-                    code=error.code,
-                    message=artifact_failure_message(error.code),
-                    suggested_action="Choose a writable Findings GeoPackage destination.",
-                    details={
-                        "verdict": result.verdict.value,
-                        "json_committed": True,
-                        "findings_committed": False,
-                    },
-                )
-                raise click.exceptions.Exit(5) from error
-            except Exception as error:
-                emit_error(
-                    error_format,
-                    exit_code=5,
-                    kind="artifact_generation_failure",
-                    code="findings_geopackage_failed",
-                    message="The Findings GeoPackage could not be created.",
-                    suggested_action="Choose a writable Findings GeoPackage destination.",
-                    details={
-                        "verdict": result.verdict.value,
-                        "json_committed": True,
-                        "findings_committed": False,
-                    },
-                )
-                raise click.exceptions.Exit(5) from error
-        show_result(status, result, json_path, findings_path)
-        if result.verdict is Verdict.FAIL:
-            raise click.exceptions.Exit(1)
-    except click.exceptions.Exit:
-        raise
-    except Exception as error:
-        emit_error(
-            error_format,
-            exit_code=2,
-            kind="cli_internal_error",
-            code="cli_internal_error",
-            message="The CLI could not complete validation.",
-            suggested_action="Retry the command or report the failure.",
-        )
-        raise click.exceptions.Exit(2) from error
-    finally:
-        signal.signal(signal.SIGINT, previous_handler)
 
 
 cli = click_cli

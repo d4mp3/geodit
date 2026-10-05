@@ -17,6 +17,7 @@ from geolint_core import (
     Verdict,
 )
 from support.dataset_artifacts import Layer, geopackage
+from support.interrupts import InterruptingStdin
 from support.validation import validate
 from support.workloads import limit_facts, over_limit
 
@@ -122,30 +123,15 @@ def test_cancellation_after_completion_cannot_change_result(
     assert error.value.code == "validation_cancelled"
 
 
-def test_cli_interrupt_exits_without_json(
-    tmp_path: Path, valid_contract_bytes: bytes, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_cli_interrupt_exits_without_json(tmp_path: Path, valid_contract_bytes: bytes) -> None:
     package_path = tmp_path / "delivery.gpkg"
     contract_path = tmp_path / "contract.yml"
     geopackage(package_path, _LINES)
     contract_path.write_bytes(valid_contract_bytes)
-    original_get_stream = click.get_binary_stream
-
-    def get_stream(name: Literal["stdin", "stdout", "stderr"]) -> BinaryIO:
-        stream = original_get_stream(name)
-        if name != "stdin":
-            return stream
-
-        class _InterruptingStream:
-            def read(self, size: int = -1) -> bytes:
-                signal.raise_signal(signal.SIGINT)
-                return stream.read(size)
-
-        return cast(BinaryIO, _InterruptingStream())
-
-    monkeypatch.setattr(click, "get_binary_stream", get_stream)
     result = CliRunner().invoke(
-        cli, ["validate", "-", "-c", str(contract_path)], input=package_path.read_bytes()
+        cli,
+        ["validate", "-", "-c", str(contract_path)],
+        input=InterruptingStdin(package_path.read_bytes()),
     )
     assert result.exit_code == 130
     assert result.stdout_bytes == b""

@@ -12,6 +12,7 @@ from click.testing import CliRunner
 from pyproj import CRS
 from shapely.geometry import Point
 
+import geolint_core
 from geolint_cli.main import click_cli as cli
 from geolint_core import (
     ArtifactGenerationError,
@@ -291,7 +292,7 @@ def test_cli_generation_failure_keeps_completed_json_and_verdict(
             artifact_kind="findings_geopackage",
         )
 
-    monkeypatch.setattr("geolint_cli.main.write_findings_geopackage", fail_after_validation)
+    monkeypatch.setattr(geolint_core, "write_findings_geopackage", fail_after_validation)
     destination = tmp_path / "findings.gpkg"
     cli_result = CliRunner().invoke(
         cli,

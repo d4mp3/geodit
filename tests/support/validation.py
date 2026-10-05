@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 
 from click.testing import CliRunner
 
+from geolint_cli._outcomes import classify_failure, verdict_exit_code
 from geolint_cli.main import click_cli
 from geolint_core import (
     ContractValidationError,
@@ -17,7 +18,6 @@ from geolint_core import (
     TechnicalFailure,
     ValidationContract,
     ValidationResult,
-    Verdict,
     load_validation_contract,
     serialize_validation_result_json,
     validate_delivery_package,
@@ -139,25 +139,20 @@ def validate_through_core_and_cli(
             assert tuple(rule_types) == tuple(outcome.rule_id for outcome in result.rule_outcomes)
 
     if failure is not None:
-        if isinstance(failure, ContractValidationError):
-            exit_code, kind = 3, "contract_validation_failure"
-        elif failure.code == "unsupported_package_format":
-            exit_code, kind = 4, "technical_failure"
-        else:
-            exit_code, kind = 2, "technical_failure"
-        assert cli.exit_code == exit_code, cli.stderr
+        expected = classify_failure(failure)
+        assert cli.exit_code == expected.exit_code, cli.stderr
         assert cli.stdout_bytes == b""
         diagnostic = json.loads(cli.stderr_bytes)
-        assert (diagnostic["kind"], diagnostic["code"]) == (kind, failure.code)
-        if isinstance(failure, TechnicalFailure):
-            assert (diagnostic["message"], diagnostic["details"]) == (
-                failure.message,
-                failure.details,
-            )
+        assert (
+            diagnostic["kind"],
+            diagnostic["code"],
+            diagnostic["message"],
+            diagnostic["details"],
+        ) == (expected.kind, failure.code, failure.message, failure.details)
         raise failure
 
     assert result is not None
-    assert cli.exit_code == (0 if result.verdict is Verdict.PASS else 1), cli.stderr
+    assert cli.exit_code == verdict_exit_code(result.verdict), cli.stderr
     assert cli.stderr_bytes == b""
     assert cli.stdout_bytes == serialize_validation_result_json(result)
     return result
