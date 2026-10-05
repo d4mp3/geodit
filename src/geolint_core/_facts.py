@@ -79,29 +79,15 @@ def _crs_present_fact(layer: str) -> _Fact:
     return _Fact(_FactKind.CRS_PRESENT, (layer,))
 
 
-def _crs_matches_fact(layer: str) -> _Fact:
-    return _Fact(_FactKind.CRS_MATCHES, (layer,))
-
-
 def _geometry_usable_fact(layer: str) -> _Fact:
     return _Fact(_FactKind.GEOMETRY_USABLE, (layer,))
 
 
-def _geometry_valid_fact(layer: str) -> _Fact:
-    return _Fact(_FactKind.GEOMETRY_VALID, (layer,))
-
-
-def _coordinate_range_fact(layer: str) -> _Fact:
-    return _Fact(_FactKind.COORDINATE_IN_RANGE, (layer,))
-
-
-def _spatial_requirements(layer: str) -> tuple[_Fact, ...]:
-    return (
-        _layer_fact(layer),
-        _crs_matches_fact(layer),
-        _geometry_usable_fact(layer),
-        _geometry_valid_fact(layer),
-    )
+_SPATIAL_REQUIREMENTS: Final = (
+    _FactKind.CRS_MATCHES,
+    _FactKind.GEOMETRY_USABLE,
+    _FactKind.GEOMETRY_VALID,
+)
 
 
 class _Provider(Protocol):

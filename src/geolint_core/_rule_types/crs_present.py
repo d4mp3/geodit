@@ -3,10 +3,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
 
-from geolint_core._facts import _crs_present_fact, _layer_fact
+from geolint_core._facts import _FactKind
 from geolint_core._findings import _LayerTarget
-from geolint_core._rule_types._rule_type import _RuleFacts, _RuleType
-from geolint_core._validation_contract._specification import _LayerName, _Rejection
+from geolint_core._rule_types._rule_type import _FactKinds, _RuleType
+from geolint_core._validation_contract._specification import _LayerRole, _Name, _Rejection
 
 if TYPE_CHECKING:
     from geolint_core._rule_types._run import _RuleRun
@@ -16,23 +16,12 @@ if TYPE_CHECKING:
 class _CrsPresentConfiguration:
     layer: Annotated[
         str,
-        _LayerName(
+        _Name(
             missing=_Rejection("missing_required_field", "crs_present config is missing layer."),
             invalid=_Rejection("invalid_layer_name", "Rule layer must be non-empty text."),
+            role=_LayerRole(target=True),
         ),
     ]
-
-
-def _facts(configuration: _CrsPresentConfiguration) -> _RuleFacts:
-    layer = configuration.layer
-    return _RuleFacts(
-        requires=(_layer_fact(layer),),
-        produces=(_crs_present_fact(layer),),
-    )
-
-
-def _repeated_selector(configuration: _CrsPresentConfiguration) -> tuple[str, ...]:
-    return (configuration.layer,)
 
 
 def _evaluate(run: _RuleRun, configuration: _CrsPresentConfiguration) -> None:
@@ -68,7 +57,6 @@ RULE_TYPE = _RuleType(
     name="crs_present",
     configuration=_CrsPresentConfiguration,
     unknown_field=_Rejection("unknown_field", "crs_present config contains an unknown field."),
-    facts=_facts,
     evaluate=_evaluate,
-    repeated_selector=_repeated_selector,
+    fact_kinds=_FactKinds(produces=(_FactKind.CRS_PRESENT,)),
 )

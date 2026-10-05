@@ -47,8 +47,7 @@ class _PlannedRule:
 
     @property
     def layers(self) -> tuple[str, ...]:
-        """The Layers this Rule's facts name, which are the only Layers it may read."""
-        return tuple(dict.fromkeys(fact.layer for fact in self.prerequisites + self.produces))
+        return self.declaration.rule_type.layers(self.declaration.configuration)
 
 
 @dataclass(frozen=True)
@@ -151,9 +150,10 @@ def _validate_plan(
 
 def _semantic_selector(declaration: _DeclaredRule[Any]) -> tuple[str, ...] | None:
     rule_type = declaration.rule_type
-    if rule_type.repeated_selector is None:
+    selector = rule_type.repeated_selector(declaration.configuration)
+    if selector is None:
         return None
-    return (rule_type.name, *rule_type.repeated_selector(declaration.configuration))
+    return (rule_type.name, *selector)
 
 
 def _plan_rule(index: int, declaration: _DeclaredRule[Any]) -> _PlannedRule:

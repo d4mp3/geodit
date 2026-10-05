@@ -4,13 +4,14 @@ from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Annotated
 
-from geolint_core._facts import _coordinate_range_fact, _spatial_requirements
+from geolint_core._facts import _SPATIAL_REQUIREMENTS, _FactKind
 from geolint_core._findings import _FeatureTarget
-from geolint_core._rule_types._rule_type import _RuleFacts, _RuleType
+from geolint_core._rule_types._rule_type import _FactKinds, _RuleType
 from geolint_core._technical_failure import TechnicalFailure
 from geolint_core._validation_contract._needs import EXPECTED_CRS, PROJECTED_METRIC_CRS
 from geolint_core._validation_contract._specification import (
-    _LayerName,
+    _LayerRole,
+    _Name,
     _PositiveFiniteNumber,
     _Rejection,
 )
@@ -29,20 +30,22 @@ _Endpoint = tuple[float, float]
 class _EndpointNearFeatureConfiguration:
     line_layer: Annotated[
         str,
-        _LayerName(
+        _Name(
             missing=_Rejection(
                 "missing_required_field", "endpoint_near_feature config is missing line_layer."
             ),
             invalid=_Rejection("invalid_layer_name", "Rule layer must be non-empty text."),
+            role=_LayerRole(target=True),
         ),
     ]
     target_layer: Annotated[
         str,
-        _LayerName(
+        _Name(
             missing=_Rejection(
                 "missing_required_field", "endpoint_near_feature config is missing target_layer."
             ),
             invalid=_Rejection("invalid_layer_name", "Rule layer must be non-empty text."),
+            role=_LayerRole(target=True),
         ),
     ]
     max_distance_m: Annotated[
@@ -57,18 +60,6 @@ class _EndpointNearFeatureConfiguration:
             ),
         ),
     ]
-
-
-def _facts(configuration: _EndpointNearFeatureConfiguration) -> _RuleFacts:
-    layers = (configuration.line_layer, configuration.target_layer)
-    return _RuleFacts(
-        requires=tuple(fact for layer in layers for fact in _spatial_requirements(layer)),
-        optional_requires=tuple(_coordinate_range_fact(layer) for layer in layers),
-    )
-
-
-def _repeated_selector(configuration: _EndpointNearFeatureConfiguration) -> tuple[str, ...]:
-    return (configuration.line_layer, configuration.target_layer)
 
 
 def _evaluate(run: _RuleRun, configuration: _EndpointNearFeatureConfiguration) -> None:
@@ -238,8 +229,9 @@ RULE_TYPE = _RuleType(
     unknown_field=_Rejection(
         "unknown_field", "endpoint_near_feature config contains an unknown field."
     ),
-    facts=_facts,
     evaluate=_evaluate,
-    repeated_selector=_repeated_selector,
+    fact_kinds=_FactKinds(
+        requires=_SPATIAL_REQUIREMENTS, optional_requires=(_FactKind.COORDINATE_IN_RANGE,)
+    ),
     needs=frozenset({EXPECTED_CRS, PROJECTED_METRIC_CRS}),
 )

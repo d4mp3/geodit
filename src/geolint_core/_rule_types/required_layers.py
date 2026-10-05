@@ -3,10 +3,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
 
-from geolint_core._facts import _layer_fact
+from geolint_core._facts import _FactKind
 from geolint_core._findings import _LayerTarget
-from geolint_core._rule_types._rule_type import _RuleFacts, _RuleType
-from geolint_core._validation_contract._specification import _NameList, _Rejection
+from geolint_core._rule_types._rule_type import _FactKinds, _RuleType
+from geolint_core._validation_contract._specification import _LayerRole, _NameList, _Rejection
 
 if TYPE_CHECKING:
     from geolint_core._rule_types._run import _RuleRun
@@ -29,13 +29,10 @@ class _RequiredLayersConfiguration:
             duplicate_item=_Rejection(
                 "duplicate_layer_name", "required_layers layer names must be unique."
             ),
+            role=_LayerRole(target=False),
             checked_when_missing=False,
         ),
     ]
-
-
-def _facts(configuration: _RequiredLayersConfiguration) -> _RuleFacts:
-    return _RuleFacts(produces=tuple(_layer_fact(layer) for layer in configuration.layers))
 
 
 def _evaluate(run: _RuleRun, configuration: _RequiredLayersConfiguration) -> None:
@@ -48,6 +45,6 @@ RULE_TYPE = _RuleType(
     name="required_layers",
     configuration=_RequiredLayersConfiguration,
     unknown_field=_Rejection("unknown_field", "required_layers config contains an unknown field."),
-    facts=_facts,
     evaluate=_evaluate,
+    fact_kinds=_FactKinds(produces=(_FactKind.LAYER_PRESENT,)),
 )

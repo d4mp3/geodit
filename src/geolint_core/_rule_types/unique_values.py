@@ -6,15 +6,15 @@ from math import isfinite
 from typing import TYPE_CHECKING, Annotated, cast
 
 from geolint_core._dataset import _LogicalType
-from geolint_core._facts import _field_fact, _layer_fact
 from geolint_core._findings import _FeatureTarget
-from geolint_core._rule_types._rule_type import _RuleFacts, _RuleType
+from geolint_core._rule_types._rule_type import _RuleType
 from geolint_core._technical_failure import TechnicalFailure
 from geolint_core._validation_contract._needs import EXPECTED_CRS
 from geolint_core._validation_contract._specification import (
     _Choice,
-    _FieldName,
-    _LayerName,
+    _FieldRole,
+    _LayerRole,
+    _Name,
     _Rejection,
 )
 
@@ -31,16 +31,18 @@ _OBSERVED_VALUE_DISPLAY_BYTES = 512
 class _UniqueValuesConfiguration:
     layer: Annotated[
         str,
-        _LayerName(
+        _Name(
             missing=_Rejection("missing_required_field", "unique_values config is missing layer."),
             invalid=_Rejection("invalid_layer_name", "Rule layer must be non-empty text."),
+            role=_LayerRole(target=True),
         ),
     ]
     field: Annotated[
         str,
-        _FieldName(
+        _Name(
             missing=_Rejection("missing_required_field", "unique_values config is missing field."),
             invalid=_Rejection("invalid_field_name", "Rule field must be non-empty text."),
+            role=_FieldRole(layer="layer", target=True),
         ),
     ]
     null_policy: Annotated[
@@ -76,19 +78,6 @@ class _ObservedValue:
             "byte_length": len(self.canonical_bytes),
             "sha256": f"sha256:{sha256(self.canonical_bytes).hexdigest()}",
         }
-
-
-def _facts(configuration: _UniqueValuesConfiguration) -> _RuleFacts:
-    return _RuleFacts(
-        requires=(
-            _layer_fact(configuration.layer),
-            _field_fact(configuration.layer, configuration.field),
-        )
-    )
-
-
-def _repeated_selector(configuration: _UniqueValuesConfiguration) -> tuple[str, ...]:
-    return (configuration.layer, configuration.field)
 
 
 def _evaluate(run: _RuleRun, configuration: _UniqueValuesConfiguration) -> None:
@@ -258,8 +247,6 @@ RULE_TYPE = _RuleType(
     name="unique_values",
     configuration=_UniqueValuesConfiguration,
     unknown_field=_Rejection("unknown_field", "unique_values config contains an unknown field."),
-    facts=_facts,
     evaluate=_evaluate,
-    repeated_selector=_repeated_selector,
     needs=frozenset({EXPECTED_CRS}),
 )

@@ -4,12 +4,12 @@ from dataclasses import dataclass
 from math import isfinite
 from typing import TYPE_CHECKING, Annotated
 
-from geolint_core._facts import _coordinate_range_fact, _spatial_requirements
+from geolint_core._facts import _SPATIAL_REQUIREMENTS, _FactKind
 from geolint_core._findings import _FeatureTarget
-from geolint_core._rule_types._rule_type import _RuleFacts, _RuleType
+from geolint_core._rule_types._rule_type import _FactKinds, _RuleType
 from geolint_core._technical_failure import TechnicalFailure
 from geolint_core._validation_contract._needs import BOUNDARY
-from geolint_core._validation_contract._specification import _LayerName, _Rejection
+from geolint_core._validation_contract._specification import _LayerRole, _Name, _Rejection
 
 if TYPE_CHECKING:
     from geolint_core._rule_types._run import _RuleRun
@@ -19,25 +19,14 @@ if TYPE_CHECKING:
 class _WithinBoundaryConfiguration:
     layer: Annotated[
         str,
-        _LayerName(
+        _Name(
             missing=_Rejection(
                 "missing_required_field", "within_boundary config is missing layer."
             ),
             invalid=_Rejection("invalid_layer_name", "Rule layer must be non-empty text."),
+            role=_LayerRole(target=True),
         ),
     ]
-
-
-def _facts(configuration: _WithinBoundaryConfiguration) -> _RuleFacts:
-    layer = configuration.layer
-    return _RuleFacts(
-        requires=_spatial_requirements(layer),
-        optional_requires=(_coordinate_range_fact(layer),),
-    )
-
-
-def _repeated_selector(configuration: _WithinBoundaryConfiguration) -> tuple[str, ...]:
-    return (configuration.layer,)
 
 
 def _evaluate(run: _RuleRun, configuration: _WithinBoundaryConfiguration) -> None:
@@ -80,8 +69,9 @@ RULE_TYPE = _RuleType(
     name="within_boundary",
     configuration=_WithinBoundaryConfiguration,
     unknown_field=_Rejection("unknown_field", "within_boundary config contains an unknown field."),
-    facts=_facts,
     evaluate=_evaluate,
-    repeated_selector=_repeated_selector,
+    fact_kinds=_FactKinds(
+        requires=_SPATIAL_REQUIREMENTS, optional_requires=(_FactKind.COORDINATE_IN_RANGE,)
+    ),
     needs=frozenset({BOUNDARY}),
 )

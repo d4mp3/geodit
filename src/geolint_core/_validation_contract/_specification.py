@@ -29,18 +29,28 @@ class _Text:
 
 
 @dataclass(frozen=True)
+class _LayerRole:
+    """The name references a Layer of the Dataset."""
+
+    # The names identifying a Rule's target form its repeated selector, so two Rules of
+    # one type naming the same target repeat each other.
+    target: bool
+
+
+@dataclass(frozen=True)
+class _FieldRole:
+    """The name references a field of the Layer that a sibling configuration field names."""
+
+    layer: str
+    target: bool
+
+
+_NameRole = _LayerRole | _FieldRole
+
+
+@dataclass(frozen=True)
 class _Name(_Text):
-    pass
-
-
-@dataclass(frozen=True)
-class _LayerName(_Name):
-    pass
-
-
-@dataclass(frozen=True)
-class _FieldName(_Name):
-    pass
+    role: _NameRole
 
 
 @dataclass(frozen=True)
@@ -49,6 +59,7 @@ class _NameList:
     invalid: _Rejection
     invalid_item: _Rejection
     duplicate_item: _Rejection
+    role: _NameRole
     # Absent fields are otherwise also reported as invalid values; required_layers
     # historically reports only that its layers are missing.
     checked_when_missing: bool = True
