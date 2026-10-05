@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Mapping
 from hashlib import sha256
 from pathlib import Path
@@ -12,16 +13,16 @@ from click.testing import CliRunner
 from pyproj import CRS
 from shapely.geometry import Point
 
-import geolint_core
 from geolint_cli.main import click_cli as cli
 from geolint_core import (
     ArtifactGenerationError,
+    CommitState,
     ValidationResult,
     Verdict,
     serialize_validation_result_json,
-    write_findings_geopackage,
 )
 from gpkg_inspector import inspect_findings
+from support.artifacts import publish_findings_geopackage
 from support.contracts import contract, rule
 from support.dataset_artifacts import Layer, geopackage
 from support.validation import validate
@@ -38,7 +39,7 @@ def test_corpus_findings_projection_is_logically_complete(tmp_path: Path, case: 
     result = validate(*_case(case))
     destination = tmp_path / "findings.gpkg"
 
-    write_findings_geopackage(result, destination)
+    publish_findings_geopackage(result, destination)
 
     actual = inspect_findings(destination)
     manifest = json.loads((Path(__file__).parent / "corpus" / "gpkg_v1.json").read_text())
@@ -192,7 +193,7 @@ def test_point_and_null_geometry_survive_in_canonical_order(tmp_path: Path) -> N
     assert len(result.findings) == 2
 
     destination = tmp_path / "findings.gpkg"
-    write_findings_geopackage(result, destination)
+    publish_findings_geopackage(result, destination)
     rows = inspect_findings(destination)["rows"]
     assert [row[1] for row in rows] == [finding.finding_id for finding in result.findings]
     expected_points: list[tuple[int, float, float] | None] = []
@@ -211,16 +212,16 @@ def test_writer_failure_preserves_existing_artifact_and_verdict(tmp_path: Path) 
     destination.write_bytes(b"original")
 
     with pytest.raises(ArtifactGenerationError) as error:
-        write_findings_geopackage(result, destination)
+        publish_findings_geopackage(result, destination)
 
     assert error.value.artifact_kind == "findings_geopackage"
-    assert error.value.code == "artifact_exists"
+    assert error.value.code == "invalid_artifact_destination"
     assert destination.read_bytes() == b"original"
     assert result.verdict is Verdict.FAIL
-    write_findings_geopackage(result, destination, replace=True)
+    publish_findings_geopackage(result, destination, replace=True)
     assert inspect_findings(destination)["rows"]
     with pytest.raises(ArtifactGenerationError):
-        write_findings_geopackage(cast(ValidationResult, object()), tmp_path / "bad.gpkg")
+        publish_findings_geopackage(cast(ValidationResult, object()), tmp_path / "bad.gpkg")
 
 
 def test_install_failure_preserves_existing_artifact_and_cleans_stage(
@@ -233,14 +234,16 @@ def test_install_failure_preserves_existing_artifact_and_cleans_stage(
     def deny_replace(_source: Path, _destination: Path) -> None:
         raise OSError("injected failure")
 
-    monkeypatch.setattr("geolint_core._findings_geopackage.os.replace", deny_replace)
+    monkeypatch.setattr(os, "replace", deny_replace)
     with pytest.raises(ArtifactGenerationError) as error:
-        write_findings_geopackage(result, destination, replace=True)
+        publish_findings_geopackage(result, destination, replace=True)
 
     assert error.value.code == "findings_geopackage_failed"
+    assert error.value.commit_state == CommitState(
+        Verdict.FAIL, json_committed=True, findings_committed=False
+    )
     assert destination.read_bytes() == b"original"
     assert list(tmp_path.iterdir()) == [destination]
-    assert result.verdict is Verdict.FAIL
 
 
 @pytest.mark.parametrize("case,exit_code", [("pass", 0), ("fail", 1)])
@@ -281,19 +284,8 @@ def test_cli_artifact_failure_preserves_completed_verdict(tmp_path: Path) -> Non
 
 
 def test_cli_generation_failure_keeps_completed_json_and_verdict(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    read_only_directory: Path,
 ) -> None:
-    def fail_after_validation(
-        _result: ValidationResult, _destination: Path, *, replace: bool
-    ) -> None:
-        raise ArtifactGenerationError(
-            "findings_geopackage_failed",
-            "The Findings GeoPackage could not be created.",
-            artifact_kind="findings_geopackage",
-        )
-
-    monkeypatch.setattr(geolint_core, "write_findings_geopackage", fail_after_validation)
-    destination = tmp_path / "findings.gpkg"
     cli_result = CliRunner().invoke(
         cli,
         [
@@ -302,10 +294,10 @@ def test_cli_generation_failure_keeps_completed_json_and_verdict(
             "--contract",
             str(CORPUS / "fail.yml"),
             "--findings",
-            str(destination),
+            str(read_only_directory / "findings.gpkg"),
         ],
     )
     assert cli_result.exit_code == 5
     assert cli_result.stdout_bytes == serialize_validation_result_json(validate(*_case("fail")))
     assert b"Completed Verdict: FAIL" in cli_result.stderr_bytes
-    assert not destination.exists()
+    assert list(read_only_directory.iterdir()) == []

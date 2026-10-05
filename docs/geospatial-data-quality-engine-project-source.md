@@ -875,7 +875,7 @@ Validation Engine
 Click
 ```
 
-Dzisiejsze publiczne API biblioteki to `geolint_core.validate_delivery_package(...)`, `serialize_validation_result_json(result)` i `write_findings_geopackage(result, destination)`. Nazwa `delivery_package` zostaje do result schema version 2, w której zmieni się na Dataset Artifact (`docs/roadmap.md`).
+Dzisiejsze publiczne API biblioteki to `geolint_core.validate_delivery_package(...)`, `serialize_validation_result_json(result)` oraz publikacja artefaktów w dwóch krokach: `plan_publication(...)` i `publish_validation_result(plan, result)`. Nazwa `delivery_package` zostaje do result schema version 2, w której zmieni się na Dataset Artifact (`docs/roadmap.md`).
 
 Kierunek po uogólnieniu na dowolny Dataset:
 

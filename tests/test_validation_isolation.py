@@ -17,9 +17,9 @@ from geolint_core import (
     TechnicalFailure,
     ValidationResult,
     serialize_validation_result_json,
-    write_findings_geopackage,
 )
 from gpkg_inspector import inspect_findings
+from support.artifacts import publish_findings_geopackage
 from support.validation import validate
 
 _CORPUS = Path(__file__).parent / "conformance" / "v1"
@@ -76,7 +76,7 @@ def test_overlapping_calls_isolate_results_controls_and_temporary_resources(
     reference_artifacts = []
     for index, reference in enumerate(references):
         path = tmp_path / f"reference-{index}.gpkg"
-        write_findings_geopackage(reference, path)
+        publish_findings_geopackage(reference, path)
         reference_artifacts.append(inspect_findings(path))
 
     original_read = pyogrio.raw.read
@@ -141,7 +141,7 @@ def test_overlapping_calls_isolate_results_controls_and_temporary_resources(
                         result
                     ) == serialize_validation_result_json(references[index])
                     path = tmp_path / f"overlap-{repetition}-{index}.gpkg"
-                    write_findings_geopackage(result, path)
+                    publish_findings_geopackage(result, path)
                     assert inspect_findings(path) == reference_artifacts[index]
                 assert all(not directory.exists() for directory in directories.values())
             finally:

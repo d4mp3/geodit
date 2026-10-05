@@ -1,20 +1,16 @@
 from __future__ import annotations
 
-import os
 import sqlite3
-import stat
 import struct
-import tempfile
 from collections.abc import Mapping
-from contextlib import closing, suppress
-from hashlib import sha256
+from contextlib import closing
 from math import isfinite
 from pathlib import Path
 from typing import cast
 
 from pyproj import CRS
 
-from geolint_core._canonical_json import canonical_json_bytes, serialize_validation_result_json
+from geolint_core._canonical_json import canonical_json_bytes
 from geolint_core._errors import ArtifactGenerationError
 from geolint_core._validation_result import Finding, ValidationResult
 
@@ -70,14 +66,8 @@ CREATE TABLE findings (
 """
 
 
-def write_findings_geopackage(
-    result: ValidationResult, destination: Path, *, replace: bool
-) -> None:
-    if not isinstance(result, ValidationResult):
-        raise _failure("invalid_validation_result", "A completed Validation Result is required.")
-    if not isinstance(destination, Path) or not isinstance(replace, bool):
-        raise _failure("invalid_artifact_request", "The GeoPackage destination is invalid.")
-    _check_destination(destination, replace=replace)
+def write_findings_geopackage(result: ValidationResult, result_sha256: str, path: Path) -> None:
+    """Project a Validation Result into the empty staged file at `path`."""
 
     try:
         crs_text = result.provenance.details["geometry_crs"]
@@ -87,68 +77,31 @@ def write_findings_geopackage(
         if srs_id <= 0 or crs_text != f"EPSG:{srs_id}":
             raise ValueError("invalid CRS")
         crs = CRS.from_epsg(srs_id)
-        canonical_result = serialize_validation_result_json(result)
-        result_hash = f"sha256:{sha256(canonical_result).hexdigest()}"
     except Exception as error:
-        raise _failure(
-            "invalid_result_value", "The Validation Result cannot be projected."
+        raise ArtifactGenerationError(
+            "invalid_result_value",
+            "The Validation Result cannot be projected.",
+            artifact_kind="findings_geopackage",
         ) from error
 
-    staged_path: Path | None = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            prefix=f".{destination.name}.", suffix=".gpkg", dir=destination.parent, delete=False
-        ) as staged:
-            staged_path = Path(staged.name)
-        with closing(sqlite3.connect(staged_path)) as database, database:
-            database.execute("PRAGMA application_id = 1196437808")
-            database.execute("PRAGMA user_version = 10300")
-            database.execute("PRAGMA foreign_keys = ON")
-            database.executescript(_SCHEMA)
-            _insert_metadata(database, result, crs, srs_id, result_hash)
-            for position, finding in enumerate(result.findings, 1):
-                _insert_finding(database, position, finding, srs_id)
-        with closing(sqlite3.connect(f"{staged_path.as_uri()}?mode=ro", uri=True)) as database:
-            if database.execute("PRAGMA integrity_check").fetchone() != ("ok",):
-                raise ValueError("SQLite integrity failure")
-            if database.execute("PRAGMA foreign_key_check").fetchone() is not None:
-                raise ValueError("GeoPackage foreign key failure")
-            if database.execute("SELECT count(*) FROM findings").fetchone() != (
-                len(result.findings),
-            ):
-                raise ValueError("GeoPackage Finding count mismatch")
-        _check_destination(destination, replace=replace)
-        if replace:
-            os.replace(staged_path, destination)
-        else:
-            # A hard link makes no-replace publication atomic even if another writer races us.
-            os.link(staged_path, destination)
-    except Exception as error:
-        raise _failure(
-            "findings_geopackage_failed", "The Findings GeoPackage could not be created."
-        ) from error
-    finally:
-        if staged_path is not None:
-            with suppress(OSError):
-                staged_path.unlink(missing_ok=True)
+    with closing(sqlite3.connect(path)) as database, database:
+        database.execute("PRAGMA application_id = 1196437808")
+        database.execute("PRAGMA user_version = 10300")
+        database.execute("PRAGMA foreign_keys = ON")
+        database.executescript(_SCHEMA)
+        _insert_metadata(database, result, crs, srs_id, result_sha256)
+        for position, finding in enumerate(result.findings, 1):
+            _insert_finding(database, position, finding, srs_id)
 
 
-def _check_destination(destination: Path, *, replace: bool) -> None:
-    try:
-        if not destination.parent.is_dir():
-            raise _failure("invalid_artifact_destination", "The GeoPackage destination is unsafe.")
-        try:
-            target = destination.lstat()
-        except FileNotFoundError:
-            return
-        if not stat.S_ISREG(target.st_mode):
-            raise _failure("invalid_artifact_destination", "The GeoPackage destination is unsafe.")
-        if not replace:
-            raise _failure("artifact_exists", "The GeoPackage destination already exists.")
-    except OSError as error:
-        raise _failure(
-            "invalid_artifact_destination", "The GeoPackage destination is unsafe."
-        ) from error
+def verify_findings_geopackage(path: Path, finding_count: int) -> None:
+    with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)) as database:
+        if database.execute("PRAGMA integrity_check").fetchone() != ("ok",):
+            raise ValueError("SQLite integrity failure")
+        if database.execute("PRAGMA foreign_key_check").fetchone() is not None:
+            raise ValueError("GeoPackage foreign key failure")
+        if database.execute("SELECT count(*) FROM findings").fetchone() != (finding_count,):
+            raise ValueError("GeoPackage Finding count mismatch")
 
 
 def _insert_metadata(
@@ -244,7 +197,3 @@ def _insert_finding(
             blob,
         ),
     )
-
-
-def _failure(code: str, message: str) -> ArtifactGenerationError:
-    return ArtifactGenerationError(code, message, artifact_kind="findings_geopackage")

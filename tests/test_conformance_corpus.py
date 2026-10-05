@@ -30,9 +30,9 @@ from geolint_core import (
     Verdict,
     load_validation_contract,
     serialize_validation_result_json,
-    write_findings_geopackage,
 )
 from gpkg_inspector import inspect_findings
+from support.artifacts import publish_findings_geopackage
 from support.dataset_artifacts import Layer, geopackage
 from support.validation import validate, validate_through_core_and_cli
 
@@ -210,7 +210,7 @@ def test_normative_case_through_public_core_and_real_cli(
             assert canonical == (ROOT / expected["json"]).read_bytes()
 
         artifact = tmp_path / "findings.gpkg"
-        write_findings_geopackage(result, artifact)
+        publish_findings_geopackage(result, artifact)
         _assert_artifact(artifact, result, ROOT / expected["findings"], pytestconfig)
     else:
         failure_type = (
@@ -380,7 +380,7 @@ def test_public_artifact_projection_supports_package_finding_target(tmp_path: Pa
     )
     destination = tmp_path / "findings.gpkg"
 
-    write_findings_geopackage(result, destination)
+    publish_findings_geopackage(result, destination)
 
     row = inspect_findings(destination)["rows"][0]
     assert row[6] == "package"

@@ -8,9 +8,7 @@ import click
 import pytest
 from click.testing import CliRunner
 
-import geolint_core
 from geolint_cli.main import click_cli as cli
-from geolint_core import ArtifactGenerationError
 from gpkg_inspector import inspect_findings
 
 CORPUS = Path(__file__).parent / "corpus" / "json_v1"
@@ -148,19 +146,11 @@ def test_unsafe_json_destination_is_rejected_before_validation(tmp_path: Path, k
 
 
 def test_findings_failure_preserves_published_json_and_verdict(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, read_only_directory: Path
 ) -> None:
-    def fail_findings(*_args: object, **_kwargs: object) -> None:
-        raise ArtifactGenerationError(
-            "findings_geopackage_failed",
-            "The Findings GeoPackage could not be created.",
-            artifact_kind="findings_geopackage",
-        )
-
-    monkeypatch.setattr(geolint_core, "write_findings_geopackage", fail_findings)
     destination = tmp_path / "result.json"
     status, stdout, stderr = _invoke(
-        "fail", "--json", str(destination), "--findings", str(tmp_path / "findings.gpkg")
+        "fail", "--json", str(destination), "--findings", str(read_only_directory / "findings.gpkg")
     )
 
     assert status == 5
@@ -168,7 +158,8 @@ def test_findings_failure_preserves_published_json_and_verdict(
     assert b"The Findings GeoPackage could not be created." in stderr
     assert b"Completed Verdict: FAIL" in stderr
     assert destination.read_bytes() == (CORPUS / "fail.json").read_bytes()
-    assert sorted(path.name for path in tmp_path.iterdir()) == ["result.json"]
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["read-only", "result.json"]
+    assert list(read_only_directory.iterdir()) == []
 
 
 def test_json_install_failure_preserves_existing_file_and_cleans_stage(

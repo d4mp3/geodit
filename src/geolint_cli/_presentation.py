@@ -4,14 +4,14 @@ import json
 import re
 from collections.abc import Mapping
 from math import isfinite
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import click
 
-from geolint_core import Finding, ValidationResult, Verdict
+from geolint_core import Finding, PublicationPlan, ValidationResult, Verdict
 
 if TYPE_CHECKING:
-    from geolint_cli._artifacts import Outputs
     from geolint_cli._outcomes import Diagnostic
 
 _PREVIEW_LIMIT = 10
@@ -96,7 +96,7 @@ def _target(finding: Finding) -> str:
     return ", ".join(f"{key}={_bounded(value)}" for key, value in finding.target.items())
 
 
-def show_result(status: str, result: ValidationResult, outputs: Outputs) -> None:
+def show_result(status: str, result: ValidationResult, publication: PublicationPlan) -> None:
     if status == "never" or (status == "auto" and not click.get_text_stream("stderr").isatty()):
         return
     summary = result.summary
@@ -116,10 +116,14 @@ def show_result(status: str, result: ValidationResult, outputs: Outputs) -> None
         f"{_bounded(identity['validation_contract_version'])}",
         err=True,
     )
-    json_destination = "stdout" if outputs.json_path is None else outputs.json_path
-    click.echo(f"Canonical JSON: {_bounded(json_destination)}", err=True)
-    if outputs.findings_path is not None:
-        click.echo(f"Findings GeoPackage: {_bounded(outputs.findings_path)}", err=True)
+    destination = publication.json_destination
+    # The CLI plans a stream destination only for stdout.
+    json_path = destination if isinstance(destination, Path) else None
+    click.echo(
+        f"Canonical JSON: {_bounded('stdout' if json_path is None else json_path)}", err=True
+    )
+    if publication.findings_destination is not None:
+        click.echo(f"Findings GeoPackage: {_bounded(publication.findings_destination)}", err=True)
     preview = (
         [finding for finding in result.findings if finding.severity.is_blocking]
         if result.verdict is Verdict.FAIL
@@ -136,10 +140,6 @@ def show_result(status: str, result: ValidationResult, outputs: Outputs) -> None
         click.echo(f"Preview truncated: {len(preview) - _PREVIEW_LIMIT} more Findings.", err=True)
     click.echo(
         "Complete Findings: "
-        + (
-            "canonical JSON on stdout"
-            if outputs.json_path is None
-            else f"{_bounded(outputs.json_path)}"
-        ),
+        + ("canonical JSON on stdout" if json_path is None else f"{_bounded(json_path)}"),
         err=True,
     )

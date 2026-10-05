@@ -8,11 +8,11 @@ from typing import Any, NoReturn
 
 import click
 
-from geolint_cli._artifacts import ArtifactFailure
 from geolint_cli._execution_profile import ExecutionProfileError
 from geolint_cli._inputs import ContractAccessFailure, DatasetArtifactAccessFailure
 from geolint_cli._presentation import emit_error
 from geolint_core import (
+    ArtifactGenerationError,
     ContractValidationError,
     TechnicalFailure,
     TechnicalFailureCategory,
@@ -41,14 +41,9 @@ class Diagnostic:
     details: Mapping[str, object] = field(default_factory=dict)
 
 
-_ARTIFACT_ACTIONS = {
-    None: "Choose a safe output destination.",
-    "json": "Choose a writable JSON destination.",
-    "findings": "Choose a writable Findings GeoPackage destination.",
-}
-_ARTIFACT_MESSAGES = {
-    "findings_geopackage_failed": "The Findings GeoPackage could not be created.",
-    "validation_result_json_failed": "The canonical JSON could not be published.",
+_PUBLICATION_ACTIONS = {
+    "validation_result_json": "Choose a writable JSON destination.",
+    "findings_geopackage": "Choose a writable Findings GeoPackage destination.",
 }
 
 
@@ -120,23 +115,18 @@ def classify_failure(error: Exception) -> Diagnostic:
             return Diagnostic(
                 exit_code, kind, error.code, error.message, suggested_action, error.details
             )
-        case ArtifactFailure():
-            commit_state = error.commit_state
+        case ArtifactGenerationError():
+            # Publishing a valid request always states its commit state, so a failure without
+            # one comes from planning, before validation.
             return Diagnostic(
                 ExitCode.ARTIFACT_FAILURE,
                 "artifact_generation_failure",
                 error.code,
-                _ARTIFACT_MESSAGES.get(
-                    error.code, "An output destination is unsafe or could not be published."
-                ),
-                _ARTIFACT_ACTIONS[error.artifact],
-                {}
-                if commit_state is None
-                else {
-                    "verdict": commit_state.verdict.value,
-                    "json_committed": commit_state.json_committed,
-                    "findings_committed": commit_state.findings_committed,
-                },
+                error.message,
+                "Choose a safe output destination."
+                if error.commit_state is None
+                else _PUBLICATION_ACTIONS[error.artifact_kind],
+                error.details,
             )
         case _:
             return Diagnostic(

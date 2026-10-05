@@ -1,5 +1,11 @@
 from __future__ import annotations
 
+import os
+import stat
+import sys
+from collections.abc import Iterator
+from pathlib import Path
+
 import pytest
 
 from support.contracts import contract, rule
@@ -24,3 +30,16 @@ def valid_contract_bytes() -> bytes:
             suggested_action="Add the missing layer.",
         )
     )
+
+
+@pytest.fixture
+def read_only_directory(tmp_path: Path) -> Iterator[Path]:
+    """A directory this user can list but not write, so publishing into it fails."""
+
+    if sys.platform == "win32" or os.geteuid() == 0:
+        pytest.skip("directory permissions do not stop this user from writing")
+    directory = tmp_path / "read-only"
+    directory.mkdir()
+    directory.chmod(stat.S_IRUSR | stat.S_IXUSR)
+    yield directory
+    directory.chmod(stat.S_IRWXU)

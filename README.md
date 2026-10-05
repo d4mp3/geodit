@@ -60,7 +60,8 @@ uv run geolint validate <path_to_geopackage> --contract <path_to_yaml> \
 ```
 
 `--json -` is the default. `--json PATH` leaves stdout empty. Both output files
-are staged beside their destinations and published atomically. Their parent
+are staged beside their destinations, synced to disk, verified and published
+atomically. Their parent
 directories must exist, and the destinations must be distinct regular-file
 targets that do not alias an input. Existing files are protected unless
 `--replace` is supplied. Canonical JSON is published before `findings.gpkg`;
@@ -112,9 +113,28 @@ The [Phase 01 conformance corpus](tests/conformance/v1/README.md) adds the
 industry-neutral lines-and-points contract, both Delivery Package formats,
 Rule and failure cases, CLI adapter matrix, and reviewed artifact expectations.
 
-Call `geolint_core.write_findings_geopackage(result, destination)` to publish
-the optional GeoPackage from a completed result. The `replace=True` argument
-permits atomic replacement. The independent test inspector and versioned logical
+Publish both artifacts from Python in two steps, as the CLI does:
+
+```python
+plan = geolint_core.plan_publication(
+    "result.json",  # or a binary stream such as sys.stdout.buffer
+    findings_destination="findings.gpkg",  # optional
+    replace=False,
+    inputs=[contract_path],  # destinations must not alias these
+)
+# ... load the contract, read the Dataset Artifact and validate ...
+commit_state = geolint_core.publish_validation_result(plan, result)
+```
+
+`plan_publication` checks the destinations before any input is read and raises
+`ArtifactGenerationError` code `invalid_artifact_destination` for an unsafe,
+existing (without `replace`), aliasing or duplicate destination.
+`publish_validation_result` serialises the result once, publishes canonical JSON
+and then the Findings GeoPackage, and checks each destination again just before
+committing it. A file commit is a hard link without `replace` and an atomic
+replacement with it. It returns a `CommitState`. A failure raises
+`ArtifactGenerationError` whose `commit_state` and `details` state the Verdict and
+which artifacts were committed. The independent test inspector and versioned logical
 manifest are in `tests/gpkg_inspector.py` and `tests/corpus/gpkg_v1.json`.
 
 ### Execution controls

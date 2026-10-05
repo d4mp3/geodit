@@ -12,11 +12,13 @@ _ROOT = _PACKAGE / "__init__.py"
 _PUBLIC_TYPES = {
     "ArtifactGenerationError",
     "CancellationToken",
+    "CommitState",
     "ContractValidationError",
     "ExecutionControl",
     "ExecutionProfile",
     "Finding",
     "InvalidValidationRequestError",
+    "PublicationPlan",
     "ResourceBudget",
     "ResultProvenance",
     "RuleOutcome",
@@ -30,9 +32,10 @@ _PUBLIC_TYPES = {
 }
 _ORCHESTRATION = {
     "load_validation_contract",
+    "plan_publication",
+    "publish_validation_result",
     "serialize_validation_result_json",
     "validate_delivery_package",
-    "write_findings_geopackage",
 }
 
 

@@ -248,7 +248,7 @@ Every testing bullet in #18 is mapped below, in specification order.
 
 ### Complete package-root API
 
-The supported imports are exactly the nineteen names in
+The supported imports are exactly the twenty-five names in
 `geolint_core.__all__`. No Rule implementation, snapshot, planner, execution
 context or CLI service is part of this consumer boundary.
 
@@ -258,7 +258,8 @@ context or CLI service is part of this consumer boundary.
 | `ValidationContract` | Checked, immutable contract exposing `content_sha256`, `contract_id`, `contract_version`, `schema_version`, `expected_crs` and `rule_types`; reusable across Validation Runs; public contract-loading and request-boundary tests |
 | `validate_delivery_package` | Synchronous `(delivery_package_bytes: bytes, validation_contract: ValidationContract, *, resource_budget: ResourceBudget, execution_control: ExecutionControl) -> ValidationResult`; public request-boundary tests and every C case |
 | `serialize_validation_result_json` | `(result: ValidationResult) -> bytes`; complete canonical result, J and C |
-| `write_findings_geopackage` | `(result: ValidationResult, destination: str \| Path, *, replace: bool = False) -> None`; explicit staged/verified atomic projection, G and publication tests |
+| `plan_publication`, `PublicationPlan` | `(json_destination: str \| Path \| BinaryIO, *, findings_destination: str \| Path \| None = None, replace: bool = False, inputs: Iterable[str \| Path] = ()) -> PublicationPlan`; checks every destination before any input is read; `test_artifact_publication.py` |
+| `publish_validation_result`, `CommitState` | `(plan: PublicationPlan, result: ValidationResult) -> CommitState`; one serialisation, canonical JSON then the Findings GeoPackage, each staged, synced, verified, re-checked and committed by hard link or atomic replacement; a failure raises `ArtifactGenerationError` carrying the `CommitState`; G, `test_artifact_publication.py` and CLI publication tests |
 | `ValidationResult`, `Finding`, `RuleOutcome`, `ResultProvenance` | Frozen result values with recursively frozen Finding/provenance mappings, tuple collections and read-only summaries; public immutability tests |
 | `Verdict`, `Severity`, `RuleOutcomeStatus` | PASS/FAIL, four severities with `is_blocking`, completed/not-evaluated; public severity tests, C and J |
 | `ResourceBudget`, `ExecutionControl`, `CancellationToken`, `ExecutionProfile` | Fourteen positive finite integer limits with each per-item limit no larger than its total, named `phase01_local_v1()` factory, positive finite cooperative deadline and optional `is_cancelled()` signal; `ExecutionProfile.default()` pairs the named budget with the 600-second deadline; request, budget, control and stress tests |

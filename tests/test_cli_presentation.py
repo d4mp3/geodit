@@ -10,7 +10,13 @@ from shapely.geometry import LineString
 
 import geolint_core
 from geolint_cli.main import click_cli
-from geolint_core import ArtifactGenerationError, TechnicalFailure, ValidationResult
+from geolint_core import (
+    ArtifactGenerationError,
+    CommitState,
+    PublicationPlan,
+    TechnicalFailure,
+    ValidationResult,
+)
 from support.contracts import contract, rule
 from support.dataset_artifacts import Layer, geopackage
 from support.interrupts import InterruptingStdin
@@ -172,16 +178,8 @@ def test_structured_package_errors(
 
 
 def test_artifact_failure_has_priority_and_reports_committed_verdict(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, read_only_directory: Path
 ) -> None:
-    def fail_findings(*_args: object, **_kwargs: object) -> None:
-        raise ArtifactGenerationError(
-            "findings_geopackage_failed",
-            "The Findings GeoPackage could not be created.",
-            artifact_kind="findings_geopackage",
-        )
-
-    monkeypatch.setattr(geolint_core, "write_findings_geopackage", fail_findings)
     json_path = tmp_path / "result.json"
     result = CliRunner().invoke(
         click_cli,
@@ -190,7 +188,7 @@ def test_artifact_failure_has_priority_and_reports_committed_verdict(
             "--json",
             str(json_path),
             "--findings",
-            str(tmp_path / "out.gpkg"),
+            str(read_only_directory / "out.gpkg"),
             "--error-format",
             "json",
         ],
@@ -339,18 +337,30 @@ def test_core_technical_failure_facts_are_only_bounded(
     }
 
 
-def test_serialization_failure_is_an_artifact_failure_with_verdict(
+def test_a_publication_failure_is_rendered_with_the_commit_state_the_core_reports(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def fail_serialization(_result: ValidationResult) -> bytes:
-        raise ValueError("token=/private/secret")
+    def fail_publication(_plan: PublicationPlan, result: ValidationResult) -> CommitState:
+        raise ArtifactGenerationError(
+            "invalid_result_value",
+            "The Validation Result cannot be serialized as JSON.",
+            artifact_kind="validation_result_json",
+            commit_state=CommitState(
+                result.verdict, json_committed=False, findings_committed=False
+            ),
+        )
 
-    monkeypatch.setattr(geolint_core, "serialize_validation_result_json", fail_serialization)
+    monkeypatch.setattr(geolint_core, "publish_validation_result", fail_publication)
     result = CliRunner().invoke(click_cli, [*_args("fail"), "--error-format", "json"])
     diagnostic = json.loads(result.stderr_bytes)
 
     assert result.exit_code == 5
     assert result.stdout_bytes == b""
-    assert diagnostic["details"]["verdict"] == "fail"
-    assert diagnostic["code"] == "validation_result_json_failed"
-    assert b"secret" not in result.stderr_bytes
+    assert diagnostic["code"] == "invalid_result_value"
+    assert diagnostic["message"] == "The Validation Result cannot be serialized as JSON."
+    assert diagnostic["suggested_action"] == "Choose a writable JSON destination."
+    assert diagnostic["details"] == {
+        "verdict": "fail",
+        "json_committed": False,
+        "findings_committed": False,
+    }

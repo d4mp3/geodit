@@ -22,9 +22,9 @@ from geolint_core import (
     TechnicalFailure,
     ValidationResult,
     serialize_validation_result_json,
-    write_findings_geopackage,
 )
 from gpkg_inspector import inspect_findings
+from support.artifacts import publish_findings_geopackage
 from support.validation import validate
 
 # Every place the build identity appears inside Result Provenance. Rewriting is
@@ -414,7 +414,7 @@ class _Prover:
 
     def _inspect(self, result: ValidationResult) -> dict[str, Any]:
         destination = Path(self.scratch.name) / "findings.gpkg"
-        write_findings_geopackage(result, destination, replace=True)
+        publish_findings_geopackage(result, destination, replace=True)
         # The JSON round-trip matches the committed manifests, which store tuples as lists.
         inspected: dict[str, Any] = json.loads(json.dumps(inspect_findings(destination)))
         return inspected

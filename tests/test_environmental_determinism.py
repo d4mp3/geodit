@@ -19,9 +19,9 @@ from shapely.geometry import LineString, Point
 from geolint_core import (
     ResourceBudget,
     serialize_validation_result_json,
-    write_findings_geopackage,
 )
 from gpkg_inspector import inspect_findings
+from support.artifacts import publish_findings_geopackage
 from support.dataset_artifacts import Layer, geopackage
 from support.validation import validate
 
@@ -78,8 +78,8 @@ def test_native_candidate_permutations_preserve_findings_and_smallest_index_ties
         reference
     )
     first, second = tmp_path / "reference.gpkg", tmp_path / "permuted.gpkg"
-    write_findings_geopackage(reference, first)
-    write_findings_geopackage(perturbed, second)
+    publish_findings_geopackage(reference, first)
+    publish_findings_geopackage(perturbed, second)
     assert inspect_findings(first) == inspect_findings(second)
 
 
@@ -127,7 +127,7 @@ def test_installed_cli_is_identical_across_hash_seeds_locales_and_filesystem_cre
     canonical = serialize_validation_result_json(reference)
     script = Path(sys.executable).parent / "geolint"
     reference_artifact = tmp_path / "reference.gpkg"
-    write_findings_geopackage(reference, reference_artifact)
+    publish_findings_geopackage(reference, reference_artifact)
     logical = inspect_findings(reference_artifact)
 
     for locale_name in ("C", "en_US.UTF-8"):

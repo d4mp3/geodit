@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import Path
+from typing import BinaryIO
 
+from geolint_core import _publication
 from geolint_core._errors import (
     ArtifactGenerationError,
     ContractValidationError,
@@ -15,6 +18,7 @@ from geolint_core._execution_profile import (
     ExecutionProfile,
     ResourceBudget,
 )
+from geolint_core._publication import CommitState, PublicationPlan
 from geolint_core._rule_outcome import RuleOutcomeStatus
 from geolint_core._severity import Severity
 from geolint_core._technical_failure import (
@@ -116,30 +120,46 @@ def serialize_validation_result_json(result: ValidationResult) -> bytes:
     return serialize(result)
 
 
-def write_findings_geopackage(
-    result: ValidationResult, destination: str | Path, *, replace: bool = False
-) -> None:
-    """Atomically publish a GeoPackage projection of a completed Validation Result."""
+def plan_publication(
+    json_destination: str | Path | BinaryIO,
+    *,
+    findings_destination: str | Path | None = None,
+    replace: bool = False,
+    inputs: Iterable[str | Path] = (),
+) -> PublicationPlan:
+    """Check artifact destinations before any input is read, or raise ArtifactGenerationError.
 
-    from geolint_core._findings_geopackage import write_findings_geopackage as write
+    Canonical JSON goes to a file path or to a binary stream; the Findings GeoPackage is
+    optional. Without `replace` no file destination may exist, and no file destination may
+    alias another destination or any of `inputs`.
+    """
 
-    if not isinstance(destination, str | Path):
-        raise ArtifactGenerationError(
-            "invalid_artifact_request",
-            "The GeoPackage destination is invalid.",
-            artifact_kind="findings_geopackage",
-        )
-    write(result, Path(destination), replace=replace)
+    return _publication.plan_publication(
+        json_destination, findings_destination, replace=replace, inputs=inputs
+    )
+
+
+def publish_validation_result(plan: PublicationPlan, result: ValidationResult) -> CommitState:
+    """Publish canonical JSON, then the Findings GeoPackage, from one serialisation.
+
+    Each file is staged beside its destination, flushed to disk, verified, and committed
+    atomically after its destination is checked again. A failure raises ArtifactGenerationError
+    carrying the CommitState, so the caller knows which artifacts were committed.
+    """
+
+    return _publication.publish_validation_result(plan, result)
 
 
 __all__ = [
     "ArtifactGenerationError",
     "CancellationToken",
+    "CommitState",
     "ContractValidationError",
     "ExecutionControl",
     "ExecutionProfile",
     "Finding",
     "InvalidValidationRequestError",
+    "PublicationPlan",
     "ResourceBudget",
     "ResultProvenance",
     "RuleOutcome",
@@ -152,7 +172,8 @@ __all__ = [
     "Verdict",
     "__version__",
     "load_validation_contract",
+    "plan_publication",
+    "publish_validation_result",
     "serialize_validation_result_json",
     "validate_delivery_package",
-    "write_findings_geopackage",
 ]

@@ -7,7 +7,6 @@ import click
 
 # Core functions are looked up on the package so tests can substitute the public function.
 import geolint_core
-from geolint_cli._artifacts import plan_outputs, publish
 from geolint_cli._execution_profile import effective_execution_profile
 from geolint_cli._inputs import capture_contract, capture_dataset_artifact, local_input_files
 from geolint_cli._interrupts import cancellation_on_interrupt
@@ -20,6 +19,8 @@ from geolint_cli._outcomes import (
 )
 from geolint_cli._presentation import show_result, show_start
 from geolint_core import __version__
+
+_STDOUT = Path("-")
 
 
 @click.group(name="geolint", cls=UsageErrorGroup)
@@ -80,9 +81,9 @@ def click_validate(
     """
     with cancellation_on_interrupt() as cancellation_token, reported_failures(error_format):
         profile = effective_execution_profile(execution_profile, list(limit), max_elapsed_seconds)
-        outputs = plan_outputs(
-            json_path,
-            findings_path,
+        publication = geolint_core.plan_publication(
+            click.get_binary_stream("stdout") if json_path == _STDOUT else json_path,
+            findings_destination=findings_path,
             replace=replace,
             inputs=local_input_files(delivery_package, contract_path, execution_profile),
         )
@@ -98,8 +99,8 @@ def click_validate(
                 profile.execution_control, cancellation_token=cancellation_token
             ),
         )
-        publish(outputs, result)
-        show_result(status, result, outputs)
+        geolint_core.publish_validation_result(publication, result)
+        show_result(status, result, publication)
         exit_with(verdict_exit_code(result.verdict))
 
 
