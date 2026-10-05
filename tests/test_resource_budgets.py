@@ -11,7 +11,7 @@ from geolint_core import ResourceBudget, TechnicalFailure, Verdict
 from support.contracts import contract, rule
 from support.dataset_artifacts import geopackage, shapefile_zip, zip_archive
 from support.validation import validate_through_core_and_cli
-from support.workloads import WORKLOAD_AT_LIMITS, WORKLOAD_LAYERS
+from support.workloads import WORKLOAD_AT_LIMITS, WORKLOAD_LAYERS, limit_facts, over_limit
 
 
 def _contract_bytes(*required_layers: str) -> bytes:
@@ -52,14 +52,15 @@ def test_generated_delivery_package_workloads_fail_immediately_above_each_limit(
     limited_field: str,
 ) -> None:
     at_limits = replace(ResourceBudget.phase01_local_v1(), **WORKLOAD_AT_LIMITS)
-    budget = replace(at_limits, **{limited_field: WORKLOAD_AT_LIMITS[limited_field] - 1})
+    lowered = WORKLOAD_AT_LIMITS[limited_field] - 1
+    budget = replace(at_limits, **{limited_field: lowered})
 
     with pytest.raises(TechnicalFailure) as error:
         validate_through_core_and_cli(
             generated_package_bytes, _contract_bytes(), resource_budget=budget
         )
 
-    assert error.value.code == "validation_work_limit_exceeded"
+    assert limit_facts(error.value) == over_limit(limited_field, lowered)
 
 
 def test_source_bytes_are_accepted_at_equality_and_rejected_above_it(
@@ -86,7 +87,9 @@ def test_source_bytes_are_accepted_at_equality_and_rejected_above_it(
             ),
         )
 
-    assert error.value.code == "validation_work_limit_exceeded"
+    assert limit_facts(error.value) == over_limit(
+        "max_source_bytes", len(generated_package_bytes) - 1
+    )
 
 
 def test_sufficient_budget_changes_do_not_change_a_completed_validation_result(
@@ -125,7 +128,7 @@ def test_findings_are_accepted_at_equality_and_never_truncated(
             resource_budget=replace(exact_budget, max_findings=1),
         )
 
-    assert error.value.code == "validation_work_limit_exceeded"
+    assert limit_facts(error.value) == over_limit("max_findings", 1)
 
 
 def test_cli_reports_a_default_profile_work_limit_without_partial_output(tmp_path: Path) -> None:
@@ -142,5 +145,6 @@ def test_cli_reports_a_default_profile_work_limit_without_partial_output(tmp_pat
     assert result.exit_code == 2
     assert result.stdout_bytes == b""
     assert result.stderr_bytes == (
-        b"Delivery Package exceeds the configured archive entry limit.\n"
+        b"Validation exceeds a configured resource limit. "
+        b"[limit=max_archive_entries, configured_value=256]\n"
     )

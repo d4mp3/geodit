@@ -144,7 +144,10 @@ def test_stdin_read_is_bounded_by_effective_source_limit(tmp_path: Path) -> None
 
     assert result.exit_code == 2
     assert result.stdout_bytes == b""
-    assert result.stderr_bytes == b"Delivery Package exceeds the configured source byte limit.\n"
+    assert result.stderr_bytes == (
+        b"Validation exceeds a configured resource limit. "
+        b"[limit=max_source_bytes, configured_value=10]\n"
+    )
 
 
 def test_output_preflight_precedes_contract_content_failure(tmp_path: Path) -> None:

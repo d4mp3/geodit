@@ -18,6 +18,7 @@ from geolint_core import (
 )
 from support.dataset_artifacts import Layer, geopackage
 from support.validation import validate
+from support.workloads import limit_facts, over_limit
 
 
 class _CancellationSignal:
@@ -47,7 +48,11 @@ def test_pre_cancelled_call_exposes_no_validation_result(
             valid_contract_bytes,
             execution_control=ExecutionControl(60, _CancellationSignal(cancelled=True)),
         )
-    assert error.value.code == "validation_cancelled"
+    assert (error.value.code, error.value.category, error.value.details) == (
+        "validation_cancelled",
+        "cancelled",
+        {},
+    )
 
 
 def test_deadline_precedes_simultaneous_cancellation(
@@ -81,7 +86,7 @@ def test_deadline_expiring_during_native_read_exposes_no_result(
     monkeypatch.setattr(pyogrio.raw, "read", read_after_deadline)
     with pytest.raises(TechnicalFailure) as error:
         validate(package, valid_contract_bytes, execution_control=ExecutionControl(60))
-    assert error.value.code == "validation_deadline_exceeded"
+    assert limit_facts(error.value) == over_limit("max_elapsed_seconds", 60)
 
 
 def test_cancellation_observed_after_native_read_exposes_no_result(

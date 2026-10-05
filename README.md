@@ -132,7 +132,10 @@ can be selected with `--execution-profile profile.json`. It must contain exactly
 `max_expanded_archive_bytes`. Use repeatable `--limit FIELD=POSITIVE_INTEGER` and
 `--max-elapsed-seconds NUMBER` to override the selected baseline. Invalid or duplicate fields,
 incomplete profiles, non-positive values, and inconsistent per-item and total limits exit with
-code `64` before reading the Validation Contract or Delivery Package. The CLI treats
+code `64` before reading the Validation Contract or Delivery Package. A run that exceeds a limit
+or the deadline exits with code `2` and names the core field and its configured value, for
+example `[limit=max_findings, configured_value=1]`, or `limit` and `configured_value` in the
+`details` of `--error-format json`. The CLI treats
 Ctrl+C as cooperative cancellation. Deadline expiry takes precedence if both signals are observed
 at one check. Either condition before completion raises a typed Technical Failure and produces no
 Validation Result or CLI JSON. Checks run between bounded Python work and after native calls;

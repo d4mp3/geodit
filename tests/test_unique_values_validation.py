@@ -8,7 +8,7 @@ import pytest
 from shapely.geometry import Point, Polygon
 from shapely.geometry.base import BaseGeometry
 
-from geolint_core import RuleOutcomeStatus, Severity, ValidationResult, Verdict
+from geolint_core import RuleOutcomeStatus, Severity, TechnicalFailure, ValidationResult, Verdict
 from geolint_core._dataset import (
     _Dataset,
     _FieldValue,
@@ -388,3 +388,17 @@ def test_unique_values_is_not_evaluated_when_its_field_is_unavailable() -> None:
     assert result.findings[0].rule_id == "selected_field_required"
     assert result.rule_outcomes[0].status is RuleOutcomeStatus.NOT_EVALUATED
     assert result.rule_outcomes[0].root_blocking_finding_ids == ("F000001",)
+
+
+def test_a_field_without_a_logical_type_cannot_be_compared_for_unique_values() -> None:
+    dataset = build_dataset(
+        build_layer("records", fields=[build_field("record_id", None, ["a", "b"])])
+    )
+
+    with pytest.raises(TechnicalFailure) as failure:
+        evaluate(dataset, _contract_bytes())
+
+    assert (failure.value.code, failure.value.details) == (
+        "delivery_package_unreadable",
+        {"format": "in_memory", "reason": "field_type_not_comparable"},
+    )

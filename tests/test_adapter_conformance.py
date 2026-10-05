@@ -41,7 +41,7 @@ from support.dataset_artifacts import (
 )
 from support.minimal_dataset_artifact import MINIMAL_ADAPTER, minimal_dataset_artifact, misread
 from support.validation import evaluate
-from support.workloads import WORKLOAD_AT_LIMITS, WORKLOAD_LAYERS
+from support.workloads import WORKLOAD_AT_LIMITS, WORKLOAD_LAYERS, limit_facts, over_limit
 
 
 @dataclass(frozen=True)
@@ -219,29 +219,22 @@ def test_equivalent_inputs_read_into_the_same_dataset_model(
     assert _logical_model(dataset) == _logical_model(_EXPECTED_MODEL)
 
 
-def _over_limit(workload: str) -> tuple[str, str]:
-    return (
-        "validation_work_limit_exceeded",
-        f"Delivery Package exceeds the configured {workload} limit.",
-    )
-
-
 @pytest.mark.parametrize(
-    ("limit", "workload"),
+    "limit",
     [
-        ("max_source_bytes", "source byte"),
-        ("max_layers", "layer"),
-        ("max_fields_per_layer", "fields per layer"),
-        ("max_features_per_layer", "features per layer"),
-        ("max_total_features", "total features"),
-        ("max_coordinates_per_feature", "coordinates per feature"),
-        ("max_total_coordinates", "total coordinates"),
-        ("max_variable_width_value_bytes", "bytes per variable-width value"),
-        ("max_total_variable_width_bytes", "total variable-width bytes"),
+        "max_source_bytes",
+        "max_layers",
+        "max_fields_per_layer",
+        "max_features_per_layer",
+        "max_total_features",
+        "max_coordinates_per_feature",
+        "max_total_coordinates",
+        "max_variable_width_value_bytes",
+        "max_total_variable_width_bytes",
     ],
 )
 def test_a_dataset_artifact_over_a_resource_limit_fails_on_that_limit(
-    adapter: _Adapter, tmp_path: Path, limit: str, workload: str
+    adapter: _Adapter, tmp_path: Path, limit: str
 ) -> None:
     source = adapter.write(tmp_path / "input", WORKLOAD_LAYERS)
     at_limits = replace(
@@ -249,10 +242,11 @@ def test_a_dataset_artifact_over_a_resource_limit_fails_on_that_limit(
     )
     _read(source, at_limits)
 
+    lowered = getattr(at_limits, limit) - 1
     with pytest.raises(TechnicalFailure) as failure:
-        _read(source, replace(at_limits, **{limit: getattr(at_limits, limit) - 1}))
+        _read(source, replace(at_limits, **{limit: lowered}))
 
-    assert (failure.value.code, failure.value.message) == _over_limit(workload)
+    assert limit_facts(failure.value) == over_limit(limit, lowered)
 
 
 @pytest.mark.parametrize(
@@ -282,29 +276,27 @@ _OVER_COUNT_LIMITS = Layer(
 
 
 @pytest.mark.parametrize(
-    ("limits", "workload"),
+    ("limits", "limit"),
     [
-        ({"max_layers": 1}, "layer"),
-        ({"max_fields_per_layer": 1}, "fields per layer"),
-        ({"max_features_per_layer": 1}, "features per layer"),
-        ({"max_features_per_layer": 2, "max_total_features": 2}, "total features"),
+        ({"max_layers": 1}, "max_layers"),
+        ({"max_fields_per_layer": 1}, "max_fields_per_layer"),
+        ({"max_features_per_layer": 1}, "max_features_per_layer"),
+        ({"max_features_per_layer": 2, "max_total_features": 2}, "max_total_features"),
     ],
 )
 def test_declared_counts_are_charged_before_any_data_is_materialised(
-    adapter: _Adapter, tmp_path: Path, limits: dict[str, int], workload: str
+    adapter: _Adapter, tmp_path: Path, limits: dict[str, int], limit: str
 ) -> None:
     source = adapter.write(tmp_path / "input", (_OVER_DATA_LIMIT, _OVER_COUNT_LIMITS))
     data_limit = replace(ResourceBudget.phase01_local_v1(), max_variable_width_value_bytes=2)
     with pytest.raises(TechnicalFailure) as data_failure:
         _read(source, data_limit)
-    assert (data_failure.value.code, data_failure.value.message) == _over_limit(
-        "bytes per variable-width value"
-    )
+    assert limit_facts(data_failure.value) == over_limit("max_variable_width_value_bytes", 2)
 
     with pytest.raises(TechnicalFailure) as failure:
         _read(source, replace(data_limit, **limits))
 
-    assert (failure.value.code, failure.value.message) == _over_limit(workload)
+    assert limit_facts(failure.value) == over_limit(limit, limits[limit])
 
 
 _RECORDS = Layer(
@@ -353,9 +345,9 @@ def test_an_unreadable_value_fails_only_a_rule_that_reads_it(
     with pytest.raises(TechnicalFailure) as failure:
         evaluate(dataset, _records_contract(reading=field_name))
 
-    assert (failure.value.code, failure.value.message) == (
+    assert (failure.value.code, failure.value.details) == (
         "delivery_package_unreadable",
-        "Delivery Package field value has an invalid source representation.",
+        {"format": adapter.format, "reason": "invalid_value_representation"},
     )
 
 
@@ -382,7 +374,7 @@ def test_a_layer_holding_more_than_it_declared_is_unreadable(
     with pytest.raises(TechnicalFailure) as failure:
         _read(source)
 
-    assert (failure.value.code, failure.value.message) == (
+    assert (failure.value.code, failure.value.details) == (
         "delivery_package_unreadable",
-        "Minimal Delivery Package could not be read completely.",
+        {"format": "minimal"},
     )

@@ -14,15 +14,6 @@ _PREVIEW_LIMIT = 10
 _TEXT_LIMIT = 240
 _CODE = re.compile(r"[a-z][a-z0-9_]{0,79}\Z")
 _DEPTH_LIMIT = 3
-_SAFE_LIMIT_MESSAGE = re.compile(r"Delivery Package exceeds the configured [a-z -]{1,60} limit\.\Z")
-_SENSITIVE_TEXT = re.compile(r"secret|token|password|api[_-]?key|private", re.IGNORECASE)
-_KNOWN_TECHNICAL_MESSAGES = frozenset(
-    {
-        "Delivery Package content is not a supported format.",
-        "Validation was cancelled.",
-        "Validation exceeded its execution deadline.",
-    }
-)
 
 
 def _bounded(value: object) -> str:
@@ -35,20 +26,12 @@ def _safe_code(value: str) -> str:
     return value if _CODE.fullmatch(value) else "unknown_failure"
 
 
-def safe_core_message(kind: str, code: str, message: str) -> str:
-    if kind == "technical_failure" or kind == "interrupted":
-        if message in _KNOWN_TECHNICAL_MESSAGES or (
-            code == "validation_work_limit_exceeded" and _SAFE_LIMIT_MESSAGE.fullmatch(message)
-        ):
-            return message
-        return "Validation could not complete."
-    if kind == "artifact_generation_failure":
-        if code == "findings_geopackage_failed":
-            return "The Findings GeoPackage could not be created."
-        if code == "validation_result_json_failed":
-            return "The canonical JSON could not be published."
-        return "An output destination is unsafe or could not be published."
-    return message
+def artifact_failure_message(code: str) -> str:
+    if code == "findings_geopackage_failed":
+        return "The Findings GeoPackage could not be created."
+    if code == "validation_result_json_failed":
+        return "The canonical JSON could not be published."
+    return "An output destination is unsafe or could not be published."
 
 
 def _bounded_value(value: object, depth: int = 0) -> object:
@@ -71,49 +54,8 @@ def _bounded_value(value: object, depth: int = 0) -> object:
     return None
 
 
-def _safe_detail_text(value: str) -> str:
-    if _SENSITIVE_TEXT.search(value) or any(
-        character in value for character in ("/", "\\", "\n", "\r", "=")
-    ):
-        return "Diagnostic detail was redacted."
-    return _bounded(value)
-
-
-def _safe_value(value: object, depth: int = 0) -> object:
-    if isinstance(value, str):
-        return _safe_detail_text(value)
-    if value is None or isinstance(value, bool | int):
-        return value
-    if isinstance(value, float):
-        return value if isfinite(value) else None
-    if depth >= _DEPTH_LIMIT:
-        return None
-    if isinstance(value, Mapping):
-        return {
-            ("redacted_detail" if _SENSITIVE_TEXT.search(key) else _safe_code(key)): (
-                "Diagnostic detail was redacted."
-                if _SENSITIVE_TEXT.search(key)
-                else _safe_value(item, depth + 1)
-            )
-            for key, item in list(value.items())[:20]
-            if isinstance(key, str)
-        }
-    if isinstance(value, tuple | list):
-        return [_safe_value(item, depth + 1) for item in value[:20]]
-    return None
-
-
-def _safe_details(details: Mapping[str, object]) -> dict[str, object]:
-    safe = {
-        ("redacted_detail" if _SENSITIVE_TEXT.search(key) else _safe_code(key)): (
-            "Diagnostic detail was redacted." if _SENSITIVE_TEXT.search(key) else _safe_value(value)
-        )
-        for key, value in list(details.items())[:20]
-        if isinstance(key, str)
-    }
-    if len(details) > 20:
-        safe["details_truncated"] = True
-    return safe
+def _text_fact(value: object) -> str:
+    return value if isinstance(value, str) else json.dumps(value)
 
 
 def emit_error(
@@ -126,13 +68,9 @@ def emit_error(
     suggested_action: str,
     details: Mapping[str, object] | None = None,
 ) -> None:
-    # The core builds Contract Validation Failure diagnostics display-safe, so they are only
-    # bounded, never redacted.
-    safe_details = (
-        {_bounded(key): _bounded_value(value) for key, value in (details or {}).items()}
-        if kind == "contract_validation_failure"
-        else _safe_details(details or {})
-    )
+    # The core states its diagnostics display-safe, so they are only bounded, never redacted.
+    message = _bounded(message)
+    safe_details = {_bounded(key): _bounded_value(value) for key, value in (details or {}).items()}
     if error_format == "json":
         click.echo(
             json.dumps(
@@ -154,6 +92,9 @@ def emit_error(
         suffix = ""
         if "verdict" in safe_details:
             suffix = f" Completed Verdict: {str(safe_details['verdict']).upper()}."
+        elif kind in ("technical_failure", "interrupted") and safe_details:
+            facts = ", ".join(f"{key}={_text_fact(value)}" for key, value in safe_details.items())
+            suffix = f" [{facts}]"
         click.echo(message + suffix, err=True)
 
 

@@ -20,6 +20,7 @@ from geolint_core import ResourceBudget, TechnicalFailure, Verdict
 from support.contracts import contract, rule
 from support.dataset_artifacts import Layer, geopackage, misread_field
 from support.validation import validate, validate_through_core_and_cli
+from support.workloads import limit_facts, over_limit
 
 
 def _records(values: NDArray[np.generic]) -> Layer:
@@ -88,9 +89,9 @@ def _assert_only_the_reading_rule_fails(package_bytes: bytes) -> None:
         validate_through_core_and_cli(package_bytes, _contract_bytes(unique_values=True))
 
     assert unread.verdict is Verdict.PASS
-    assert error.value.code == "delivery_package_unreadable"
-    assert error.value.message == (
-        "Delivery Package field value has an invalid source representation."
+    assert (error.value.code, error.value.details) == (
+        "delivery_package_unreadable",
+        {"format": "geopackage", "reason": "invalid_value_representation"},
     )
 
 
@@ -108,8 +109,10 @@ def test_a_variable_width_value_that_is_neither_text_nor_bytes_fails_the_read(
     with pytest.raises(TechnicalFailure) as error:
         validate(package_bytes, _contract_bytes(unique_values=False))
 
-    assert error.value.code == "delivery_package_unreadable"
-    assert error.value.message == "GeoPackage Delivery Package could not be read completely."
+    assert (error.value.code, error.value.details) == (
+        "delivery_package_unreadable",
+        {"format": "geopackage"},
+    )
 
 
 def test_an_oversized_value_fails_before_a_later_value_is_inspected(
@@ -125,10 +128,7 @@ def test_an_oversized_value_fails_before_a_later_value_is_inspected(
     with pytest.raises(TechnicalFailure) as error:
         validate(package_bytes, _contract_bytes(unique_values=False), resource_budget=budget)
 
-    assert error.value.code == "validation_work_limit_exceeded"
-    assert error.value.message == (
-        "Delivery Package exceeds the configured bytes per variable-width value limit."
-    )
+    assert limit_facts(error.value) == over_limit("max_variable_width_value_bytes", 2)
 
 
 @pytest.mark.parametrize(

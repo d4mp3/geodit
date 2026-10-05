@@ -3,7 +3,10 @@
   "exit_code": 2,
   "kind": "technical_failure",
   "code": "delivery_package_unreadable",
-  "message": "Validation could not complete.",
+  "message": "Delivery Package could not be read completely.",
   "suggested_action": "Inspect the Delivery Package and execution limits.",
-  "details": {}
+  "details": {
+    "format": "shapefile_zip",
+    "reason": "incomplete_shapefile"
+  }
 }

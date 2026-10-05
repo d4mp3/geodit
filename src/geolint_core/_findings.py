@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, assert_never, final
 from geolint_core._canonical_json import canonical_json_bytes
 from geolint_core._dataset import _SourceType
 from geolint_core._severity import Severity
-from geolint_core._technical_failure import TechnicalFailure
+from geolint_core._technical_failure import engine_operation_failed
 from geolint_core._validation_result import Finding
 
 # Rule Type modules import Finding targets from here, and planning imports the Rule
@@ -214,9 +214,7 @@ def _order_key(draft: _Draft) -> tuple[object, ...]:
     try:
         details = canonical_json_bytes(draft.details)
     except (TypeError, ValueError, UnicodeError) as error:
-        raise TechnicalFailure(
-            "validation_engine_failed", "The validation engine produced an invalid detail value."
-        ) from error
+        raise engine_operation_failed("finding_details") from error
     return (
         draft.declaration_index,
         kind_order,

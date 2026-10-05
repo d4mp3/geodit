@@ -19,7 +19,7 @@ from geolint_core._rule_outcome import RuleOutcomeStatus
 from geolint_core._severity import Severity
 from geolint_core._technical_failure import (
     TechnicalFailure,
-    TechnicalFailureDiagnostic,
+    TechnicalFailureCategory,
     unexpected_failure,
 )
 from geolint_core._validation_contract import ValidationContract
@@ -146,7 +146,7 @@ __all__ = [
     "RuleOutcomeStatus",
     "Severity",
     "TechnicalFailure",
-    "TechnicalFailureDiagnostic",
+    "TechnicalFailureCategory",
     "ValidationContract",
     "ValidationResult",
     "Verdict",

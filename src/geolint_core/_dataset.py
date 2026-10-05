@@ -53,18 +53,17 @@ class _DatasetArtifactReadingError(Exception):
     """Dataset Artifact content that cannot be read.
 
     Adapters raise it instead of any reading-library exception, so a library's error types
-    never become domain errors. `message` is the display-safe text of the Technical Failure
-    the core states for it; without one, the core states that the Dataset Artifact could
-    not be read completely.
+    never become domain errors. `reason` is a fixed identifier that the Technical Failure
+    carries as a fact, never text from the content.
     """
 
-    def __init__(self, message: str | None = None) -> None:
-        super().__init__(message)
-        self._message = message
+    def __init__(self, reason: str | None = None) -> None:
+        super().__init__(reason)
+        self._reason = reason
 
     @property
-    def message(self) -> str | None:
-        return self._message
+    def reason(self) -> str | None:
+        return self._reason
 
 
 @dataclass(frozen=True)
@@ -99,9 +98,7 @@ class _Field:
             raise AssertionError(f"field {self.name!r} has no value at feature {index}")
         value = self.values[index]
         if isinstance(value, _UnreadableValue):
-            raise _DatasetArtifactReadingError(
-                "Delivery Package field value has an invalid source representation."
-            )
+            raise _DatasetArtifactReadingError("invalid_value_representation")
         if self.values.dtype.kind == "M":
             return str(value)
         # Only NumPy scalars have `item`; object-array elements are Python values already.

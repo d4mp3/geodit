@@ -19,22 +19,22 @@ from geolint_core._dataset import build_dataset, build_geometry_column, build_la
 from support.contracts import contract, rule
 from support.dataset_artifacts import geopackage, shapefile_members, zip_archive
 from support.validation import evaluate, validate
-from support.workloads import WORKLOAD_AT_LIMITS, WORKLOAD_LAYERS
+from support.workloads import WORKLOAD_AT_LIMITS, WORKLOAD_LAYERS, limit_facts, over_limit
 
 _READING_ORDER = (
-    ("max_source_bytes", "source byte"),
-    ("max_archive_entries", "archive entry"),
-    ("max_expanded_archive_bytes", "expanded archive byte"),
-    ("max_layers", "layer"),
-    ("max_fields_per_layer", "fields per layer"),
-    ("max_features_per_layer", "features per layer"),
-    ("max_total_features", "total features"),
+    "max_source_bytes",
+    "max_archive_entries",
+    "max_expanded_archive_bytes",
+    "max_layers",
+    "max_fields_per_layer",
+    "max_features_per_layer",
+    "max_total_features",
     # Each Layer's values are read before its geometries, and the first Layer before the
     # second, so per-item limits fire on the first Layer and totals only on the second.
-    ("max_variable_width_value_bytes", "bytes per variable-width value"),
-    ("max_coordinates_per_feature", "coordinates per feature"),
-    ("max_total_variable_width_bytes", "total variable-width bytes"),
-    ("max_total_coordinates", "total coordinates"),
+    "max_variable_width_value_bytes",
+    "max_coordinates_per_feature",
+    "max_total_variable_width_bytes",
+    "max_total_coordinates",
 )
 _ARCHIVE_LIMITS = frozenset({"max_archive_entries", "max_expanded_archive_bytes"})
 
@@ -64,18 +64,11 @@ def _workload(adapter: str, directory: Path) -> tuple[bytes, Mapping[str, int]]:
     }
 
 
-def _ladder(adapter: str) -> tuple[tuple[str, str], ...]:
+def _ladder(adapter: str) -> tuple[str, ...]:
     return tuple(
-        step
-        for step in _READING_ORDER
-        if adapter == "shapefile_zip" or step[0] not in _ARCHIVE_LIMITS
-    )
-
-
-def _over(workload: str) -> tuple[str, str]:
-    return (
-        "validation_work_limit_exceeded",
-        f"Delivery Package exceeds the configured {workload} limit.",
+        limit
+        for limit in _READING_ORDER
+        if adapter == "shapefile_zip" or limit not in _ARCHIVE_LIMITS
     )
 
 
@@ -95,11 +88,11 @@ def test_the_earliest_exceeded_reading_limit_fails_the_run(
     assert validate(source, contract_bytes, resource_budget=exact).verdict is Verdict.PASS
 
     ladder = _ladder(adapter)
-    lowered = {name: at_limits[name] - 1 for name, _ in ladder[position:]}
+    lowered = {name: at_limits[name] - 1 for name in ladder[position:]}
     with pytest.raises(TechnicalFailure) as failure:
         validate(source, contract_bytes, resource_budget=replace(exact, **lowered))
 
-    assert (failure.value.code, failure.value.message) == _over(ladder[position][1])
+    assert limit_facts(failure.value) == over_limit(ladder[position], lowered[ladder[position]])
 
 
 @pytest.mark.parametrize("adapter", ["geopackage", "shapefile_zip"])
@@ -122,16 +115,6 @@ def test_a_layer_that_declares_no_feature_count_is_unreadable(
     assert failure.value.code == "delivery_package_unreadable"
 
 
-_FINDING_LIMIT = (
-    "validation_work_limit_exceeded",
-    "Validation exceeds the configured Finding limit.",
-)
-_PAIR_LIMIT = (
-    "validation_work_limit_exceeded",
-    "Validation exceeds the configured spatial candidate-pair limit.",
-)
-
-
 def test_findings_are_charged_one_by_one_up_to_the_finding_limit(tmp_path: Path) -> None:
     source = geopackage(tmp_path / "workload.gpkg", *WORKLOAD_LAYERS)
     contract_bytes = _required_layers_contract("missing_a", "missing_b")
@@ -141,7 +124,7 @@ def test_findings_are_charged_one_by_one_up_to_the_finding_limit(tmp_path: Path)
     with pytest.raises(TechnicalFailure) as failure:
         validate(source, contract_bytes, resource_budget=replace(exact, max_findings=1))
 
-    assert (failure.value.code, failure.value.message) == _FINDING_LIMIT
+    assert limit_facts(failure.value) == over_limit("max_findings", 1)
 
 
 def _far_endpoints() -> bytes:
@@ -195,15 +178,18 @@ _FAR_ENDPOINTS = build_dataset(
 @pytest.mark.parametrize(
     ("lowered", "expected"),
     [
-        ({"max_spatial_candidate_pairs_per_rule": 1}, _PAIR_LIMIT),
-        ({"max_total_spatial_candidate_pairs": 3}, _PAIR_LIMIT),
-        ({"max_findings": 3}, _FINDING_LIMIT),
+        ({"max_spatial_candidate_pairs_per_rule": 1}, "max_spatial_candidate_pairs_per_rule"),
+        ({"max_total_spatial_candidate_pairs": 3}, "max_total_spatial_candidate_pairs"),
+        ({"max_findings": 3}, "max_findings"),
         # A batch's candidate pairs are charged before any of its Findings.
-        ({"max_spatial_candidate_pairs_per_rule": 1, "max_findings": 1}, _PAIR_LIMIT),
+        (
+            {"max_spatial_candidate_pairs_per_rule": 1, "max_findings": 1},
+            "max_spatial_candidate_pairs_per_rule",
+        ),
     ],
 )
 def test_spatial_candidate_pairs_are_charged_per_rule_and_in_total(
-    lowered: dict[str, int], expected: tuple[str, str]
+    lowered: dict[str, int], expected: str
 ) -> None:
     exact = replace(
         ResourceBudget.phase01_local_v1(),
@@ -216,4 +202,4 @@ def test_spatial_candidate_pairs_are_charged_per_rule_and_in_total(
     with pytest.raises(TechnicalFailure) as failure:
         evaluate(_FAR_ENDPOINTS, _far_endpoints(), resource_budget=replace(exact, **lowered))
 
-    assert (failure.value.code, failure.value.message) == expected
+    assert limit_facts(failure.value) == over_limit(expected, lowered[expected])

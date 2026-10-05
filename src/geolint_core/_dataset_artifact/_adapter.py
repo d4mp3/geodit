@@ -101,12 +101,7 @@ class _OpenedDatasetArtifact(Protocol):
 class _DatasetArtifactAdapter(Protocol):
     @property
     def format(self) -> str:
-        """The format identifier that Result Provenance records."""
-        ...
-
-    @property
-    def name(self) -> str:
-        """The format as diagnostics name it."""
+        """The format identifier that Result Provenance and Technical Failures record."""
         ...
 
     def recognizes(self, source: bytes) -> bool:

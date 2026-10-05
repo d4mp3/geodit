@@ -1,70 +1,97 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
-from types import MappingProxyType
+from enum import StrEnum
 
 from geolint_core._dataset import _DatasetArtifactReadingError
+from geolint_core._errors import InvalidValidationRequestError, _StructuredPublicError
 
 
-@dataclass(frozen=True)
-class TechnicalFailureDiagnostic:
-    """Safe diagnostic attached to a Technical Failure."""
+class TechnicalFailureCategory(StrEnum):
+    """What kind of inability to complete validation a Technical Failure reports."""
 
-    code: str
-    message: str
-    details: Mapping[str, object]
-
-    def __post_init__(self) -> None:
-        # object.__setattr__ bypasses FrozenInstanceError to freeze mappings in frozen dataclasses.
-        object.__setattr__(self, "details", MappingProxyType(dict(self.details)))
+    UNREADABLE_INPUT = "unreadable_input"
+    UNSUPPORTED_FORMAT = "unsupported_format"
+    LIMIT_EXCEEDED = "limit_exceeded"
+    CANCELLED = "cancelled"
+    ENGINE_FAILURE = "engine_failure"
 
 
-class TechnicalFailure(Exception):
+# Messages are fixed per code and never interpolate data, so every adapter can display
+# them as stated; whatever varies between failures of one code travels in details.
+_FAILURES: Mapping[str, tuple[TechnicalFailureCategory, str]] = {
+    "delivery_package_unreadable": (
+        TechnicalFailureCategory.UNREADABLE_INPUT,
+        "Delivery Package could not be read completely.",
+    ),
+    "unsupported_package_format": (
+        TechnicalFailureCategory.UNSUPPORTED_FORMAT,
+        "Delivery Package content is not a supported format.",
+    ),
+    "validation_work_limit_exceeded": (
+        TechnicalFailureCategory.LIMIT_EXCEEDED,
+        "Validation exceeds a configured resource limit.",
+    ),
+    "validation_deadline_exceeded": (
+        TechnicalFailureCategory.LIMIT_EXCEEDED,
+        "Validation exceeded its execution deadline.",
+    ),
+    "validation_cancelled": (
+        TechnicalFailureCategory.CANCELLED,
+        "Validation was cancelled.",
+    ),
+    "engine_internal_error": (
+        TechnicalFailureCategory.ENGINE_FAILURE,
+        "Validation engine could not complete.",
+    ),
+    "engine_resource_exhausted": (
+        TechnicalFailureCategory.ENGINE_FAILURE,
+        "Validation engine resources were exhausted.",
+    ),
+    "validation_engine_failed": (
+        TechnicalFailureCategory.ENGINE_FAILURE,
+        "Validation engine could not complete an operation.",
+    ),
+}
+
+
+class TechnicalFailure(_StructuredPublicError):
     """Validation could not complete and produced no Validation Result."""
 
-    def __init__(
-        self,
-        code: str,
-        message: str,
-        *,
-        diagnostic: TechnicalFailureDiagnostic | None = None,
-    ) -> None:
-        super().__init__(message)
-        self._code = code
-        self._message = message
-        self._diagnostic = diagnostic
+    def __init__(self, code: str, *, details: Mapping[str, object] | None = None) -> None:
+        if code not in _FAILURES:
+            raise InvalidValidationRequestError(
+                "invalid_technical_failure_code",
+                "Technical Failure code is unknown.",
+                details={"field": "code"},
+            )
+        category, message = _FAILURES[code]
+        super().__init__(code, message, details=details)
+        self._category = category
 
     @property
-    def code(self) -> str:
-        return self._code
-
-    @property
-    def message(self) -> str:
-        return self._message
-
-    @property
-    def diagnostic(self) -> TechnicalFailureDiagnostic | None:
-        return self._diagnostic
+    def category(self) -> TechnicalFailureCategory:
+        return self._category
 
 
 def unreadable_dataset_artifact(
-    error: _DatasetArtifactReadingError, format_name: str | None = None
+    error: _DatasetArtifactReadingError, artifact_format: str
 ) -> TechnicalFailure:
     """The Technical Failure of every reading error, raised eagerly or by a lazy value."""
 
-    message = error.message
-    if message is None:
-        subject = "Delivery Package" if format_name is None else f"{format_name} Delivery Package"
-        message = f"{subject} could not be read completely."
-    return TechnicalFailure("delivery_package_unreadable", message)
+    details: dict[str, object] = {"format": artifact_format}
+    if error.reason is not None:
+        details["reason"] = error.reason
+    return TechnicalFailure("delivery_package_unreadable", details=details)
 
 
 def unexpected_failure(error: Exception) -> TechnicalFailure:
     if isinstance(error, MemoryError):
-        code = "engine_resource_exhausted"
-        message = "Validation engine resources were exhausted."
-    else:
-        code = "engine_internal_error"
-        message = "Validation engine could not complete."
-    return TechnicalFailure(code, message, diagnostic=TechnicalFailureDiagnostic(code, message, {}))
+        return TechnicalFailure("engine_resource_exhausted")
+    return TechnicalFailure("engine_internal_error")
+
+
+def engine_operation_failed(operation: str) -> TechnicalFailure:
+    """A library the engine relies on failed during one named operation."""
+
+    return TechnicalFailure("validation_engine_failed", details={"operation": operation})

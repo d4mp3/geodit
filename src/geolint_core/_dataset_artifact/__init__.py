@@ -47,15 +47,12 @@ def read_metered_dataset_artifact(
     meter.charge_source_bytes(len(source))
     adapter = next((adapter for adapter in adapters if adapter.recognizes(source)), None)
     if adapter is None:
-        raise TechnicalFailure(
-            "unsupported_package_format",
-            "Delivery Package content is not a supported format.",
-        )
+        raise TechnicalFailure("unsupported_package_format")
     try:
         with adapter.open(source, meter) as artifact:
             layers = _read_layers(artifact, meter)
     except _DatasetArtifactReadingError as error:
-        raise unreadable_dataset_artifact(error, adapter.name) from error
+        raise unreadable_dataset_artifact(error, adapter.format) from error
     return _Dataset(
         format=adapter.format,
         content_sha256=f"sha256:{sha256(source).hexdigest()}",

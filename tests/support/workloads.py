@@ -7,7 +7,26 @@ from types import MappingProxyType
 
 from shapely.geometry import LineString
 
+from geolint_core import TechnicalFailure
 from support.dataset_artifacts import Layer
+
+type LimitFacts = tuple[str, str, Mapping[str, object]]
+
+
+def over_limit(limit: str, configured_value: float) -> LimitFacts:
+    """The facts of a run that exceeded this ResourceBudget or Execution Control field."""
+
+    return (
+        "validation_work_limit_exceeded"
+        if limit != "max_elapsed_seconds"
+        else "validation_deadline_exceeded",
+        "limit_exceeded",
+        {"limit": limit, "configured_value": configured_value},
+    )
+
+
+def limit_facts(failure: TechnicalFailure) -> LimitFacts:
+    return (failure.code, failure.category, failure.details)
 
 
 def _layer(name: str) -> Layer:

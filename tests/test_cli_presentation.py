@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
+from shapely.geometry import LineString
 
 from geolint_cli._validation import run_local_validation
 from geolint_cli.main import click_cli
@@ -17,10 +19,11 @@ from geolint_core import (
     ResourceBudget,
     Severity,
     TechnicalFailure,
-    TechnicalFailureDiagnostic,
     ValidationResult,
     Verdict,
 )
+from support.contracts import contract, rule
+from support.dataset_artifacts import Layer, geopackage
 
 CORPUS = Path(__file__).parent / "corpus" / "json_v1"
 
@@ -263,7 +266,7 @@ def test_status_previews_at_most_ten_blocking_findings(
 
 def test_structured_cancellation_has_no_result(monkeypatch: pytest.MonkeyPatch) -> None:
     def cancelled(*_args: object, **_kwargs: object) -> ValidationResult:
-        raise TechnicalFailure("validation_cancelled", "Validation was cancelled.")
+        raise TechnicalFailure("validation_cancelled")
 
     monkeypatch.setattr("geolint_cli.main.run_local_validation", cancelled)
     result = CliRunner().invoke(
@@ -278,60 +281,102 @@ def test_structured_cancellation_has_no_result(monkeypatch: pytest.MonkeyPatch) 
     assert diagnostic["code"] == "validation_cancelled"
 
 
-def test_runtime_diagnostics_do_not_echo_arbitrary_failure_text(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    def fail(*_args: object, **_kwargs: object) -> ValidationResult:
-        raise TechnicalFailure("dependency_failed", "token=/private/secret\ntraceback")
-
-    monkeypatch.setattr("geolint_cli.main.run_local_validation", fail)
-    result = CliRunner().invoke(click_cli, [*_args(), "--error-format", "json"])
-    diagnostic = json.loads(result.stderr_bytes)
-
-    assert result.exit_code == 2
-    assert diagnostic["kind"] == "technical_failure"
-    assert diagnostic["message"] == "Validation could not complete."
-    assert b"secret" not in result.stderr_bytes
-    assert b"traceback" not in result.stderr_bytes
+def _two_missing_layers(tmp_path: Path) -> list[str]:
+    package = tmp_path / "lines.gpkg"
+    contract_path = tmp_path / "contract.yml"
+    geopackage(package, Layer("lines", {"value": ["a"]}))
+    contract_path.write_bytes(
+        contract(rule("required_layers", "required_layers", "{layers: [missing_a, missing_b]}"))
+    )
+    return ["validate", str(package), "-c", str(contract_path)]
 
 
-def test_structured_core_details_are_preserved(monkeypatch: pytest.MonkeyPatch) -> None:
-    def fail(*_args: object, **_kwargs: object) -> ValidationResult:
-        raise TechnicalFailure(
-            "validation_work_limit_exceeded",
-            "Delivery Package exceeds the configured source byte limit.",
-            diagnostic=TechnicalFailureDiagnostic(
-                "work_limit", "Limit reached.", {"limit": 20, "actual": 21}
+def _far_endpoints(tmp_path: Path) -> list[str]:
+    package = tmp_path / "endpoints.gpkg"
+    contract_path = tmp_path / "contract.yml"
+    geopackage(
+        package,
+        Layer("lines", geometries=[LineString([(0, 0), (10, 0)])], geometry_type="LineString"),
+        Layer("targets", geometries=[LineString([(0, 10), (10, 10)])], geometry_type="LineString"),
+    )
+    contract_path.write_bytes(
+        contract(
+            rule(
+                "near",
+                "endpoint_near_feature",
+                "{line_layer: lines, target_layer: targets, max_distance_m: 1}",
             ),
+            *(
+                rule(f"{rule_type}_{layer}", rule_type, f"{{layer: {layer}}}")
+                for layer in ("lines", "targets")
+                for rule_type in (
+                    "crs_present",
+                    "crs_matches",
+                    "geometry_not_empty",
+                    "geometry_valid",
+                )
+            ),
+            rule("layers_required", "required_layers", "{layers: [lines, targets]}"),
         )
-
-    monkeypatch.setattr("geolint_cli.main.run_local_validation", fail)
-    result = CliRunner().invoke(click_cli, [*_args(), "--error-format", "json"])
-    diagnostic = json.loads(result.stderr_bytes)
-
-    assert result.exit_code == 2
-    assert diagnostic["details"] == {"limit": 20, "actual": 21}
+    )
+    return ["validate", str(package), "-c", str(contract_path)]
 
 
-def test_structured_core_details_redact_sensitive_values(
+@pytest.mark.parametrize(
+    ("inputs", "limit"),
+    [
+        (_two_missing_layers, "max_findings"),
+        (_far_endpoints, "max_spatial_candidate_pairs_per_rule"),
+    ],
+)
+def test_a_limit_failure_names_the_limit_and_its_configured_value(
+    tmp_path: Path, inputs: Callable[[Path], list[str]], limit: str
+) -> None:
+    arguments = [*inputs(tmp_path), "--limit", f"{limit}=1"]
+
+    text = CliRunner().invoke(click_cli, arguments)
+    structured = CliRunner().invoke(click_cli, [*arguments, "--error-format", "json"])
+
+    assert (text.exit_code, structured.exit_code) == (2, 2)
+    assert text.stdout_bytes == structured.stdout_bytes == b""
+    assert (
+        text.stderr_bytes
+        == (
+            f"Validation exceeds a configured resource limit. [limit={limit}, configured_value=1]\n"
+        ).encode()
+    )
+    assert json.loads(structured.stderr_bytes) == {
+        "cli_error_schema_version": 1,
+        "exit_code": 2,
+        "kind": "technical_failure",
+        "code": "validation_work_limit_exceeded",
+        "message": "Validation exceeds a configured resource limit.",
+        "suggested_action": "Inspect the Delivery Package and execution limits.",
+        "details": {"limit": limit, "configured_value": 1},
+    }
+
+
+def test_core_technical_failure_facts_are_only_bounded(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    operation = "tab\there/" + "x" * 300
+
     def fail(*_args: object, **_kwargs: object) -> ValidationResult:
         raise TechnicalFailure(
             "validation_engine_failed",
-            "Untrusted message",
-            diagnostic=TechnicalFailureDiagnostic(
-                "engine", "Untrusted message", {"token": "plaintext", "context": "/private/path"}
-            ),
+            details={"operation": operation, "nested": {"a": {"b": {"c": {"d": 1}}}}},
         )
 
     monkeypatch.setattr("geolint_cli.main.run_local_validation", fail)
     result = CliRunner().invoke(click_cli, [*_args(), "--error-format", "json"])
+    diagnostic = json.loads(result.stderr_bytes)
 
     assert result.exit_code == 2
-    assert b"plaintext" not in result.stderr_bytes
-    assert b"/private/path" not in result.stderr_bytes
-    assert b"token" not in result.stderr_bytes
+    assert diagnostic["message"] == "Validation engine could not complete an operation."
+    assert diagnostic["details"] == {
+        "operation": "tab here/" + "x" * 231 + "…",
+        "nested": {"a": {"b": {"c": None}}},
+    }
 
 
 def test_serialization_failure_is_an_artifact_failure_with_verdict(

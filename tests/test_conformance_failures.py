@@ -40,9 +40,7 @@ def test_native_engine_fault_has_no_result_through_core_and_cli(
         )
     assert error.value.code == code
     assert error.value.__cause__ is native_error
-    assert error.value.diagnostic is not None
-    assert error.value.diagnostic.code == code
-    assert error.value.diagnostic.details == {}
+    assert (error.value.category, error.value.details) == ("engine_failure", {})
     assert "secret" not in error.value.message
 
     json_path = tmp_path / "result.json"
@@ -67,7 +65,7 @@ def test_native_engine_fault_has_no_result_through_core_and_cli(
     diagnostic = json.loads(cli.stderr_bytes)
     assert diagnostic["kind"] == "technical_failure"
     assert diagnostic["code"] == code
-    assert "verdict" not in diagnostic["details"]
+    assert diagnostic["details"] == {}
     assert "secret" not in cli.stderr and "/private" not in cli.stderr
     assert not json_path.exists() and not findings_path.exists()
 

@@ -42,10 +42,6 @@ class _GeoPackageAdapter:
     def format(self) -> str:
         return "geopackage"
 
-    @property
-    def name(self) -> str:
-        return "GeoPackage"
-
     def recognizes(self, source: bytes) -> bool:
         # A SQLite database too short to hold an Application ID is a GeoPackage that
         # cannot be read; one with another Application ID is not a GeoPackage at all.

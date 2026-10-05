@@ -80,10 +80,6 @@ class _ShapefileZipAdapter:
     def format(self) -> str:
         return "shapefile_zip"
 
-    @property
-    def name(self) -> str:
-        return "Shapefile ZIP"
-
     def recognizes(self, source: bytes) -> bool:
         return source.startswith(_ZIP_SIGNATURES)
 
@@ -152,7 +148,7 @@ def _validate_shapefile_archive(
 ) -> tuple[_ShapefileLayerMember, ...]:
     members = archive.infolist()
     if not members:
-        raise _DatasetArtifactReadingError("Shapefile ZIP has no archive entries.")
+        raise _DatasetArtifactReadingError("empty_archive")
     meter.charge_archive(
         entries=len(members),
         expanded_bytes=sum(member.file_size for member in members),
@@ -169,18 +165,14 @@ def _validate_shapefile_archive(
         path_text = path.as_posix()
         casefolded_path = path_text.casefold()
         if path_text in seen_paths or casefolded_path in seen_casefolded_paths:
-            raise _DatasetArtifactReadingError(
-                "Shapefile ZIP contains duplicate or case-colliding member paths."
-            )
+            raise _DatasetArtifactReadingError("duplicate_archive_member")
         seen_paths.add(path_text)
         seen_casefolded_paths.add(casefolded_path)
         if member.is_dir():
             continue
         extension = path.suffix.lower()
         if extension not in _SHAPEFILE_EXTENSIONS:
-            raise _DatasetArtifactReadingError(
-                "Shapefile ZIP contains unsupported archive content."
-            )
+            raise _DatasetArtifactReadingError("unsupported_archive_member")
         component_sets.setdefault(path.with_suffix(""), set()).add(extension)
         if extension == ".shp":
             shapefile_paths[path.with_suffix("")] = path
@@ -196,12 +188,10 @@ def _validate_shapefile_archive(
     for stem, extensions in component_sets.items():
         meter.charge_work()
         if not _REQUIRED_SHAPEFILE_EXTENSIONS.issubset(extensions):
-            raise _DatasetArtifactReadingError(
-                "Shapefile ZIP contains incomplete or orphaned Shapefile components."
-            )
+            raise _DatasetArtifactReadingError("incomplete_shapefile")
         layer_name = stem.name
         if not layer_name or layer_name.casefold() in seen_layer_names:
-            raise _DatasetArtifactReadingError("Shapefile ZIP contains ambiguous layer names.")
+            raise _DatasetArtifactReadingError("ambiguous_layer_names")
         seen_layer_names.add(layer_name.casefold())
         if stem in unusable_prj_stems:
             crs_declaration = _CrsDeclaration.UNUSABLE
@@ -217,7 +207,7 @@ def _validate_shapefile_archive(
         )
 
     if not layer_members:
-        raise _DatasetArtifactReadingError("Shapefile ZIP does not contain a complete Shapefile.")
+        raise _DatasetArtifactReadingError("no_shapefile")
     return tuple(
         sorted(
             layer_members,
@@ -243,7 +233,7 @@ def _validate_dbf_field_names(source: bytes) -> None:
     ]
     normalized_names = [name.lower() for name in names]
     if any(not name for name in names) or len(normalized_names) != len(set(normalized_names)):
-        raise _DatasetArtifactReadingError("Shapefile ZIP contains ambiguous field names.")
+        raise _DatasetArtifactReadingError("ambiguous_field_names")
 
 
 def _is_usable_prj(source: bytes) -> bool:
@@ -295,7 +285,7 @@ def _validated_member_path(member: ZipInfo) -> PurePosixPath:
         or member.flag_bits & 0x1
         or (member.create_system == 3 and file_type not in {0, stat.S_IFREG, stat.S_IFDIR})
     ):
-        raise _DatasetArtifactReadingError("Shapefile ZIP contains an unsafe archive member.")
+        raise _DatasetArtifactReadingError("unsafe_archive_member")
     return path
 
 

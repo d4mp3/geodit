@@ -75,7 +75,10 @@ def check_ceiling(name: str, tier: str) -> dict[str, object]:
                 execution_control=profile.execution_control,
             )
         except TechnicalFailure as error:
-            assert error.code == "validation_work_limit_exceeded"
+            assert (error.code, error.details) == (
+                "validation_work_limit_exceeded",
+                {"limit": name, "configured_value": limit - 1},
+            )
         else:
             raise AssertionError(f"{name} accepted a workload one above its ceiling")
         return {

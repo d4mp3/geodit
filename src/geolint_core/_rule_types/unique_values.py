@@ -5,10 +5,9 @@ from hashlib import sha256
 from math import isfinite
 from typing import TYPE_CHECKING, Annotated, cast
 
-from geolint_core._dataset import _LogicalType
+from geolint_core._dataset import _DatasetArtifactReadingError, _LogicalType
 from geolint_core._findings import _FeatureTarget
 from geolint_core._rule_types._rule_type import _RuleType
-from geolint_core._technical_failure import TechnicalFailure
 from geolint_core._validation_contract._needs import EXPECTED_CRS
 from geolint_core._validation_contract._specification import (
     _Choice,
@@ -166,11 +165,7 @@ def _observed_source_value(field: _Field, feature_index: int) -> _ObservedValue:
             payload = cast(bytes, field.value(feature_index))
             display = payload.hex()
         case None:
-            raise TechnicalFailure(
-                "delivery_package_unreadable",
-                f"Field type '{field.source_type.name}' cannot be evaluated for exact unique "
-                "values.",
-            )
+            raise _DatasetArtifactReadingError("field_type_not_comparable")
 
     canonical_bytes = value_type.encode("ascii") + b":" + payload
     return _observed_value(value_type, display, canonical_bytes)

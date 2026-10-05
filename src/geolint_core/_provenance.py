@@ -11,7 +11,7 @@ import pyproj
 import shapely
 
 from geolint_core._dataset import _Dataset
-from geolint_core._technical_failure import TechnicalFailure
+from geolint_core._technical_failure import engine_operation_failed
 from geolint_core._validation_contract import ValidationContract
 from geolint_core._validation_result import ResultProvenance
 from geolint_core._version import __version__
@@ -25,9 +25,7 @@ def build_result_provenance(
             _engine_compatibility()
         )
     except OSError as error:
-        raise TechnicalFailure(
-            "validation_engine_failed", "The validation engine build could not be identified."
-        ) from error
+        raise engine_operation_failed("engine_build_identification") from error
     return ResultProvenance(
         delivery_package_sha256=dataset.content_sha256,
         validation_contract_sha256=validation_contract.content_sha256,

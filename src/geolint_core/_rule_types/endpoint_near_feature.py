@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Annotated
 from geolint_core._facts import _SPATIAL_REQUIREMENTS, _FactKind
 from geolint_core._findings import _FeatureTarget
 from geolint_core._rule_types._rule_type import _FactKinds, _RuleType
-from geolint_core._technical_failure import TechnicalFailure
+from geolint_core._technical_failure import engine_operation_failed
 from geolint_core._validation_contract._needs import EXPECTED_CRS, PROJECTED_METRIC_CRS
 from geolint_core._validation_contract._specification import (
     _LayerRole,
@@ -116,10 +116,7 @@ def _target_tree(target_column: _GeometryColumn, target_indexes: tuple[int, ...]
     try:
         return STRtree([target_column.geometry(index) for index in target_indexes])
     except ShapelyError as error:
-        raise TechnicalFailure(
-            "validation_engine_failed",
-            "The validation engine could not index eligible target geometries.",
-        ) from error
+        raise engine_operation_failed("spatial_index") from error
 
 
 def _feature_endpoints(
@@ -130,10 +127,7 @@ def _feature_endpoints(
     try:
         return _outer_line_endpoints(line_column.geometry(feature_index))
     except ShapelyError as error:
-        raise TechnicalFailure(
-            "validation_engine_failed",
-            "The validation engine could not derive line endpoints.",
-        ) from error
+        raise engine_operation_failed("line_endpoints") from error
 
 
 def _outer_line_endpoints(geometry: BaseGeometry) -> tuple[_Endpoint, ...] | None:
@@ -179,10 +173,7 @@ def _evaluate_batch(
                 return_distance=True,
             )
         except ShapelyError as error:
-            raise TechnicalFailure(
-                "validation_engine_failed",
-                "The validation engine could not evaluate endpoint proximity.",
-            ) from error
+            raise engine_operation_failed("endpoint_proximity") from error
         # The whole batch is charged before any of its Findings is emitted, so a pair
         # limit fails before the Finding budget can.
         for position in run.charge_spatial_candidate_pairs(len(distances)):

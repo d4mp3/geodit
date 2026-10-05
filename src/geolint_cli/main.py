@@ -9,7 +9,12 @@ import click
 
 from geolint_cli._artifacts import preflight_outputs, publish_json
 from geolint_cli._execution_profile import ExecutionProfileError, effective_execution_profile
-from geolint_cli._presentation import emit_error, safe_core_message, show_result, show_start
+from geolint_cli._presentation import (
+    artifact_failure_message,
+    emit_error,
+    show_result,
+    show_start,
+)
 from geolint_cli._validation import (
     ContractAccessFailure,
     DeliveryPackageAccessFailure,
@@ -19,6 +24,7 @@ from geolint_core import (
     ArtifactGenerationError,
     ContractValidationError,
     TechnicalFailure,
+    TechnicalFailureCategory,
     Verdict,
     __version__,
     serialize_validation_result_json,
@@ -180,7 +186,7 @@ def _invoke_validation(
                 exit_code=5,
                 kind="artifact_generation_failure",
                 code=error.code,
-                message=safe_core_message("artifact_generation_failure", error.code, error.message),
+                message=artifact_failure_message(error.code),
                 suggested_action="Choose a safe output destination.",
             )
             raise click.exceptions.Exit(5) from error
@@ -226,9 +232,9 @@ def _invoke_validation(
             )
             raise click.exceptions.Exit(3) from error
         except TechnicalFailure as error:
-            if error.code == "validation_cancelled":
+            if error.category is TechnicalFailureCategory.CANCELLED:
                 exit_code = 130
-            elif error.code == "unsupported_package_format":
+            elif error.category is TechnicalFailureCategory.UNSUPPORTED_FORMAT:
                 exit_code = 4
             else:
                 exit_code = 2
@@ -237,13 +243,13 @@ def _invoke_validation(
                 exit_code=exit_code,
                 kind="interrupted" if exit_code == 130 else "technical_failure",
                 code=error.code,
-                message=safe_core_message("technical_failure", error.code, error.message),
+                message=error.message,
                 suggested_action=(
                     "Provide one GeoPackage or a ZIP archive containing Shapefiles."
                     if exit_code == 4
                     else "Inspect the Delivery Package and execution limits."
                 ),
-                details=error.diagnostic.details if error.diagnostic else None,
+                details=error.details,
             )
             raise click.exceptions.Exit(exit_code) from error
         try:
@@ -283,7 +289,7 @@ def _invoke_validation(
                 exit_code=5,
                 kind="artifact_generation_failure",
                 code=error.code,
-                message=safe_core_message("artifact_generation_failure", error.code, error.message),
+                message=artifact_failure_message(error.code),
                 suggested_action="Choose a writable JSON destination.",
                 details={
                     "verdict": result.verdict.value,
@@ -325,9 +331,7 @@ def _invoke_validation(
                     exit_code=5,
                     kind="artifact_generation_failure",
                     code=error.code,
-                    message=safe_core_message(
-                        "artifact_generation_failure", error.code, error.message
-                    ),
+                    message=artifact_failure_message(error.code),
                     suggested_action="Choose a writable Findings GeoPackage destination.",
                     details={
                         "verdict": result.verdict.value,

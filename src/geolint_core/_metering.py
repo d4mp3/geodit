@@ -25,12 +25,14 @@ class _Meter:
     Every charge first observes the deadline and cancellation, then adds to its running
     total and fails the run when a limit is exceeded. Declared counts are charged before
     the data they describe is materialised, so each limit is checked once per read.
+    A limit failure names the exceeded field and its configured value.
     """
 
     def __init__(
         self, resource_budget: ResourceBudget, execution_control: ExecutionControl
     ) -> None:
         self._budget = resource_budget
+        self._max_elapsed_seconds = execution_control.max_elapsed_seconds
         self._deadline = _clock() + execution_control.max_elapsed_seconds
         self._cancellation_token = execution_control.cancellation_token
         self._features = 0
@@ -47,58 +49,49 @@ class _Meter:
         if _clock() >= self._deadline:
             raise TechnicalFailure(
                 "validation_deadline_exceeded",
-                "Validation exceeded its execution deadline.",
+                details=_limit_details("max_elapsed_seconds", self._max_elapsed_seconds),
             )
         if self._cancellation_token is not None and self._cancellation_token.is_cancelled():
-            raise TechnicalFailure("validation_cancelled", "Validation was cancelled.")
+            raise TechnicalFailure("validation_cancelled")
 
     def charge_source_bytes(self, count: int) -> None:
         self.charge_work()
-        _read_within(count, self._budget.max_source_bytes, "source byte")
+        self._within(count, "max_source_bytes")
 
     def charge_archive(self, *, entries: int, expanded_bytes: int) -> None:
         self.charge_work()
-        _read_within(entries, self._budget.max_archive_entries, "archive entry")
-        _read_within(
-            expanded_bytes, self._budget.max_expanded_archive_bytes, "expanded archive byte"
-        )
+        self._within(entries, "max_archive_entries")
+        self._within(expanded_bytes, "max_expanded_archive_bytes")
 
     def charge_layer_count(self, count: int) -> None:
         self.charge_work()
-        _read_within(count, self._budget.max_layers, "layer")
+        self._within(count, "max_layers")
 
     def charge_layer(self, *, fields: int, features: int) -> None:
         self.charge_work()
-        _read_within(fields, self._budget.max_fields_per_layer, "fields per layer")
-        _read_within(features, self._budget.max_features_per_layer, "features per layer")
+        self._within(fields, "max_fields_per_layer")
+        self._within(features, "max_features_per_layer")
         self._features += features
-        _read_within(self._features, self._budget.max_total_features, "total features")
+        self._within(self._features, "max_total_features")
 
     def charge_variable_width_value(self, size: int) -> None:
         self.charge_work()
-        _read_within(
-            size, self._budget.max_variable_width_value_bytes, "bytes per variable-width value"
-        )
+        self._within(size, "max_variable_width_value_bytes")
         self._variable_width_bytes += size
-        _read_within(
-            self._variable_width_bytes,
-            self._budget.max_total_variable_width_bytes,
-            "total variable-width bytes",
-        )
+        self._within(self._variable_width_bytes, "max_total_variable_width_bytes")
 
     def charge_feature_coordinates(self, count: int) -> None:
         self.charge_work()
-        _read_within(count, self._budget.max_coordinates_per_feature, "coordinates per feature")
+        self._within(count, "max_coordinates_per_feature")
         self._coordinates += count
-        _read_within(self._coordinates, self._budget.max_total_coordinates, "total coordinates")
+        self._within(self._coordinates, "max_total_coordinates")
 
     def charge_finding(self) -> None:
         # Charged before each Finding is admitted, so the Technical Failure fires on the
         # first Finding beyond the limit, wherever its Rule is in the plan.
         self.charge_work()
         self._findings += 1
-        if self._findings > self._budget.max_findings:
-            raise _limit_exceeded("Validation exceeds the configured Finding limit.")
+        self._within(self._findings, "max_findings")
 
     def for_rule(self) -> _RuleMeter:
         return _RuleMeter(self)
@@ -114,11 +107,15 @@ class _Meter:
         # Technical Failure fires on the batch that crosses either limit.
         self.charge_work()
         self._spatial_candidate_pairs += count
-        if (
-            rule_pairs + count > self._budget.max_spatial_candidate_pairs_per_rule
-            or self._spatial_candidate_pairs > self._budget.max_total_spatial_candidate_pairs
-        ):
-            raise _limit_exceeded("Validation exceeds the configured spatial candidate-pair limit.")
+        self._within(rule_pairs + count, "max_spatial_candidate_pairs_per_rule")
+        self._within(self._spatial_candidate_pairs, "max_total_spatial_candidate_pairs")
+
+    def _within(self, actual: int, limit: str) -> None:
+        configured_value = getattr(self._budget, limit)
+        if actual > configured_value:
+            raise TechnicalFailure(
+                "validation_work_limit_exceeded", details=_limit_details(limit, configured_value)
+            )
 
 
 class _RuleMeter:
@@ -147,10 +144,5 @@ class _RuleMeter:
             yield position
 
 
-def _read_within(actual: int, limit: int, workload: str) -> None:
-    if actual > limit:
-        raise _limit_exceeded(f"Delivery Package exceeds the configured {workload} limit.")
-
-
-def _limit_exceeded(message: str) -> TechnicalFailure:
-    return TechnicalFailure("validation_work_limit_exceeded", message)
+def _limit_details(limit: str, configured_value: float) -> dict[str, object]:
+    return {"limit": limit, "configured_value": configured_value}

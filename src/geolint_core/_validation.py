@@ -48,7 +48,7 @@ def evaluate_dataset(
     except TechnicalFailure:
         raise
     except _DatasetArtifactReadingError as error:
-        raise unreadable_dataset_artifact(error) from error
+        raise unreadable_dataset_artifact(error, dataset.format) from error
     except Exception as error:
         raise unexpected_failure(error) from error
 

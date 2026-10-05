@@ -112,10 +112,6 @@ class _MinimalDatasetArtifactAdapter:
     def format(self) -> str:
         return "minimal"
 
-    @property
-    def name(self) -> str:
-        return "Minimal"
-
     def recognizes(self, source: bytes) -> bool:
         return source.startswith(_MAGIC)
 

@@ -146,8 +146,7 @@ def test_engine_fault_while_loading_is_a_technical_failure(
 
     assert error.value.code == code
     assert error.value.__cause__ is library_error
-    assert error.value.diagnostic is not None
-    assert error.value.diagnostic.details == {}
+    assert (error.value.category, error.value.details) == ("engine_failure", {})
     assert "secret" not in error.value.message
 
 

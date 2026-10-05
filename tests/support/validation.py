@@ -149,6 +149,11 @@ def validate_through_core_and_cli(
         assert cli.stdout_bytes == b""
         diagnostic = json.loads(cli.stderr_bytes)
         assert (diagnostic["kind"], diagnostic["code"]) == (kind, failure.code)
+        if isinstance(failure, TechnicalFailure):
+            assert (diagnostic["message"], diagnostic["details"]) == (
+                failure.message,
+                failure.details,
+            )
         raise failure
 
     assert result is not None

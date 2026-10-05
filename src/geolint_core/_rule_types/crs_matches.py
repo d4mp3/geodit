@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Annotated
 from geolint_core._facts import _FactKind
 from geolint_core._findings import _LayerTarget
 from geolint_core._rule_types._rule_type import _FactKinds, _RuleType
-from geolint_core._technical_failure import TechnicalFailure
+from geolint_core._technical_failure import engine_operation_failed
 from geolint_core._validation_contract._needs import EXPECTED_CRS
 from geolint_core._validation_contract._specification import _LayerRole, _Name, _Rejection
 
@@ -39,10 +39,7 @@ def _evaluate(run: _RuleRun, configuration: _CrsMatchesConfiguration) -> None:
         actual = CRS.from_user_input(run.crs(layer))
         expected = CRS.from_user_input(expected_crs)
     except CRSError as error:
-        raise TechnicalFailure(
-            "validation_engine_failed",
-            "The validation engine could not evaluate a usable CRS.",
-        ) from error
+        raise engine_operation_failed("crs_comparison") from error
 
     if actual.equals(expected, ignore_axis_order=True):
         return

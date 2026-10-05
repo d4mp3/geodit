@@ -262,7 +262,7 @@ context or CLI service is part of this consumer boundary.
 | `ValidationResult`, `Finding`, `RuleOutcome`, `ResultProvenance` | Frozen result values with recursively frozen Finding/provenance mappings, tuple collections and read-only summaries; public immutability tests |
 | `Verdict`, `Severity`, `RuleOutcomeStatus` | PASS/FAIL, four severities with `is_blocking`, completed/not-evaluated; public severity tests, C and J |
 | `ResourceBudget`, `ExecutionControl`, `CancellationToken`, `ExecutionProfile` | Fourteen positive finite integer limits with each per-item limit no larger than its total, named `phase01_local_v1()` factory, positive finite cooperative deadline and optional `is_cancelled()` signal; `ExecutionProfile.default()` pairs the named budget with the 600-second deadline; request, budget, control and stress tests |
-| `InvalidValidationRequestError`, `ContractValidationError`, `TechnicalFailure`, `TechnicalFailureDiagnostic`, `ArtifactGenerationError` | Distinct typed failure families with safe codes/diagnostics; public request tests, C failures, native-fault/control/publication tests; artifact error also identifies artifact kind |
+| `InvalidValidationRequestError`, `ContractValidationError`, `TechnicalFailure`, `TechnicalFailureCategory`, `ArtifactGenerationError` | Distinct typed failure families with code, fixed display-safe message and structured details; a Technical Failure also states one category per code, and a limit failure names the exceeded limit and its configured value; `test_technical_failures.py`, public request tests, C failures, budget, native-fault/control/publication tests; artifact error also identifies artifact kind |
 | `__version__` | Engine release `0.1.0`; source-content build and compatibility fingerprint are separate provenance identities |
 
 Invalid Python requests fail before validation. A structurally or semantically
@@ -272,8 +272,10 @@ engine and interruption failures expose no Validation Result. Artifact
 generation consumes a completed result; its failure cannot change the Verdict.
 Contract Validation Failure diagnostics are display-safe as the core states them:
 paths use only schema-declared names and indexes, with `<field>` for any other
-key, and messages are fixed texts. CLI exit codes, presentation bounds and
-filesystem policies belong to the adapter and are covered separately by A.
+key, and messages are fixed texts. Technical Failure messages are fixed per code
+too, and their details carry only display-safe facts, so adapters render both as
+stated. CLI exit codes, presentation bounds and filesystem policies belong to the
+adapter and are covered separately by A.
 
 ### Certified destination
 

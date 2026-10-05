@@ -23,7 +23,7 @@ _PUBLIC_TYPES = {
     "RuleOutcomeStatus",
     "Severity",
     "TechnicalFailure",
-    "TechnicalFailureDiagnostic",
+    "TechnicalFailureCategory",
     "ValidationContract",
     "ValidationResult",
     "Verdict",
