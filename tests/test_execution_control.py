@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import BinaryIO, Literal, cast
 
 import click
-import numpy as np
 import pyogrio.raw
 import pytest
 from click.testing import CliRunner
@@ -14,11 +13,11 @@ from geolint_cli.main import click_cli as cli
 from geolint_core import (
     ExecutionControl,
     InvalidValidationRequestError,
-    ResourceBudget,
     TechnicalFailure,
     Verdict,
-    validate_delivery_package,
 )
+from support.dataset_artifacts import Layer, geopackage
+from support.validation import validate
 
 
 class _CancellationSignal:
@@ -29,26 +28,7 @@ class _CancellationSignal:
         return self.cancelled
 
 
-def _package_bytes(tmp_path: Path) -> bytes:
-    path = tmp_path / "delivery.gpkg"
-    pyogrio.raw.write(
-        path,
-        None,
-        [np.asarray(["value"], dtype=object)],
-        ["value"],
-        layer="lines",
-        driver="GPKG",
-    )
-    return path.read_bytes()
-
-
-def _validate(package: bytes, contract: bytes, control: ExecutionControl) -> Verdict:
-    return validate_delivery_package(
-        package,
-        contract,
-        resource_budget=ResourceBudget.phase01_local_v1(),
-        execution_control=control,
-    ).verdict
+_LINES = Layer("lines", {"value": ["value"]})
 
 
 @pytest.mark.parametrize("seconds", [0, -1, float("nan"), float("inf"), True])
@@ -62,10 +42,10 @@ def test_pre_cancelled_call_exposes_no_validation_result(
     tmp_path: Path, valid_contract_bytes: bytes
 ) -> None:
     with pytest.raises(TechnicalFailure) as error:
-        _validate(
-            _package_bytes(tmp_path),
+        validate(
+            geopackage(tmp_path / "delivery.gpkg", _LINES),
             valid_contract_bytes,
-            ExecutionControl(60, _CancellationSignal(cancelled=True)),
+            execution_control=ExecutionControl(60, _CancellationSignal(cancelled=True)),
         )
     assert error.value.code == "validation_cancelled"
 
@@ -76,10 +56,10 @@ def test_deadline_precedes_simultaneous_cancellation(
     times = iter((0.0, 1.0))
     monkeypatch.setattr("geolint_core._execution.monotonic", lambda: next(times))
     with pytest.raises(TechnicalFailure) as error:
-        _validate(
-            _package_bytes(tmp_path),
+        validate(
+            geopackage(tmp_path / "delivery.gpkg", _LINES),
             valid_contract_bytes,
-            ExecutionControl(1, _CancellationSignal(cancelled=True)),
+            execution_control=ExecutionControl(1, _CancellationSignal(cancelled=True)),
         )
     assert error.value.code == "validation_deadline_exceeded"
 
@@ -87,7 +67,7 @@ def test_deadline_precedes_simultaneous_cancellation(
 def test_deadline_expiring_during_native_read_exposes_no_result(
     tmp_path: Path, valid_contract_bytes: bytes, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    package = _package_bytes(tmp_path)
+    package = geopackage(tmp_path / "delivery.gpkg", _LINES)
     elapsed = 0.0
     monkeypatch.setattr("geolint_core._execution.monotonic", lambda: elapsed)
     original_read = pyogrio.raw.read
@@ -100,14 +80,14 @@ def test_deadline_expiring_during_native_read_exposes_no_result(
 
     monkeypatch.setattr(pyogrio.raw, "read", read_after_deadline)
     with pytest.raises(TechnicalFailure) as error:
-        _validate(package, valid_contract_bytes, ExecutionControl(60))
+        validate(package, valid_contract_bytes, execution_control=ExecutionControl(60))
     assert error.value.code == "validation_deadline_exceeded"
 
 
 def test_cancellation_observed_after_native_read_exposes_no_result(
     tmp_path: Path, valid_contract_bytes: bytes, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    package = _package_bytes(tmp_path)
+    package = geopackage(tmp_path / "delivery.gpkg", _LINES)
     token = _CancellationSignal()
     original_read = pyogrio.raw.read
 
@@ -118,7 +98,7 @@ def test_cancellation_observed_after_native_read_exposes_no_result(
 
     monkeypatch.setattr(pyogrio.raw, "read", read_and_cancel)
     with pytest.raises(TechnicalFailure) as error:
-        _validate(package, valid_contract_bytes, ExecutionControl(60, token))
+        validate(package, valid_contract_bytes, execution_control=ExecutionControl(60, token))
     assert error.value.code == "validation_cancelled"
 
 
@@ -126,12 +106,14 @@ def test_cancellation_after_completion_cannot_change_result(
     tmp_path: Path, valid_contract_bytes: bytes
 ) -> None:
     token = _CancellationSignal()
-    package = _package_bytes(tmp_path)
-    completed = _validate(package, valid_contract_bytes, ExecutionControl(60, token))
+    package = geopackage(tmp_path / "delivery.gpkg", _LINES)
+    completed = validate(
+        package, valid_contract_bytes, execution_control=ExecutionControl(60, token)
+    ).verdict
     token.cancelled = True
     assert completed is Verdict.PASS
     with pytest.raises(TechnicalFailure) as error:
-        _validate(package, valid_contract_bytes, ExecutionControl(60, token))
+        validate(package, valid_contract_bytes, execution_control=ExecutionControl(60, token))
     assert error.value.code == "validation_cancelled"
 
 
@@ -140,7 +122,7 @@ def test_cli_interrupt_exits_without_json(
 ) -> None:
     package_path = tmp_path / "delivery.gpkg"
     contract_path = tmp_path / "contract.yml"
-    package_path.write_bytes(_package_bytes(tmp_path))
+    geopackage(package_path, _LINES)
     contract_path.write_bytes(valid_contract_bytes)
     original_get_stream = click.get_binary_stream
 
@@ -170,7 +152,7 @@ def test_cli_interrupt_after_completion_preserves_json(
 ) -> None:
     package_path = tmp_path / "delivery.gpkg"
     contract_path = tmp_path / "contract.yml"
-    package_path.write_bytes(_package_bytes(tmp_path))
+    geopackage(package_path, _LINES)
     contract_path.write_bytes(valid_contract_bytes)
     original_get_stream = click.get_binary_stream
 

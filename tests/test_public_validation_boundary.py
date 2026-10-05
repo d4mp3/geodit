@@ -23,6 +23,7 @@ from geolint_core import (
     Verdict,
     validate_delivery_package,
 )
+from support.validation import validate
 
 
 def test_package_root_exports_public_validation_boundary() -> None:
@@ -200,12 +201,10 @@ def test_unsupported_delivery_package_content_is_rejected(
     valid_contract_bytes: bytes,
 ) -> None:
     with pytest.raises(TechnicalFailure) as error:
-        validate_delivery_package(
+        validate(
             # Fails magic header check before any filesystem extraction.
             b"not a supported package yet",
             valid_contract_bytes,
-            resource_budget=ResourceBudget.phase01_local_v1(),
-            execution_control=ExecutionControl(max_elapsed_seconds=1.0),
         )
 
     assert error.value.code == "unsupported_package_format"
@@ -215,12 +214,10 @@ def test_malformed_geopackage_content_is_rejected_atomically(
     valid_contract_bytes: bytes,
 ) -> None:
     with pytest.raises(TechnicalFailure) as error:
-        validate_delivery_package(
+        validate(
             # Valid SQLite header, but corrupt payload fails full package ingestion.
             b"SQLite format 3\x00not a database",
             valid_contract_bytes,
-            resource_budget=ResourceBudget.phase01_local_v1(),
-            execution_control=ExecutionControl(max_elapsed_seconds=1.0),
         )
 
     assert error.value.code == "delivery_package_unreadable"
@@ -236,11 +233,9 @@ def test_plain_sqlite_content_is_not_detected_as_geopackage(
     package_bytes = database_path.read_bytes()
 
     with pytest.raises(TechnicalFailure) as error:
-        validate_delivery_package(
+        validate(
             package_bytes,
             valid_contract_bytes,
-            resource_budget=ResourceBudget.phase01_local_v1(),
-            execution_control=ExecutionControl(max_elapsed_seconds=1.0),
         )
 
     assert error.value.code == "unsupported_package_format"

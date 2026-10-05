@@ -160,7 +160,7 @@ real CLI and public core use the same inputs and expected results.
 | 40 | Per-call caches and temporary resources | E7 `test_validation_isolation.py`: overlapping spatial calls, distinct exact candidate ceilings, independent cancellation and observed temporary-directory isolation/cleanup |
 | 41 | Canonical order, numbers, text and spatial ties | E7 `test_environmental_determinism.py`; existing Unicode/binary64/order/batching tests; bounded coverage, not exhaustive proof |
 | 42 | Artifact generation cannot change Verdict | G; `test_cli_artifact_publication.py::test_findings_failure_preserves_published_json_and_verdict` |
-| 43 | Highest public seams prove implementation | C, A, J, G, generated `conformance_surfaces.py`; E8 installed CLI |
+| 43 | Highest public seams prove implementation | C, A, J, G, generated `support/validation.py`; E8 installed CLI |
 | 44 | Private tests support rather than replace conformance | C supplemental evidence; ingestion/private kernel tests remain diagnostic support |
 | 45 | Linux goldens and required platform smoke | J, C, E8; required certified Linux and both portability checks |
 | 46 | Logical GeoPackage comparison | G independent SQLite inspector; C expected Findings manifests |
@@ -233,7 +233,7 @@ Every testing bullet in #18 is mapped below, in specification order.
 | T3 | Separate CLI adapter matrix with real core | A; publication, profile, presentation and signal tests |
 | T4 | Independent logical GeoPackage inspector | G and `tests/corpus/gpkg_v1.json` |
 | T5 | Versioned pinned corpus and reviewed generators/goldens | C hashes; both generator `--check` tests; J; no automatic golden regeneration |
-| T6 | Private/focused probes remain supplemental | C supplemental node IDs and `conformance_surfaces.py` |
+| T6 | Private/focused probes remain supplemental | C supplemental node IDs and `support/validation.py` |
 | T7 | Generated safeguards, budgets, candidate limits, interruption, calibration | Generated contract/resource suites; endpoint and control suites; E9 |
 | T8 | Full Rule/severity/target/outcome/spatial shape coverage | Rule table; C all severities and emitted targets; G package-target support; dependency/CRS/geometry/Boundary/endpoint suites |
 | T9 | Both formats, detection, safety, ambiguity, discovered layers, nonconformance | Ingestion suites; C input/result failure boundary |

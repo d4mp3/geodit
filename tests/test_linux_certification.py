@@ -74,6 +74,7 @@ def test_required_certification_cannot_fall_back_to_semantic_goldens(tmp_path: P
     shutil.copytree(ROOT / "corpus/json_v1", tmp_path / "corpus/json_v1")
     for source in ("conftest.py", "test_canonical_json_goldens.py"):
         shutil.copyfile(ROOT / source, tmp_path / source)
+    shutil.copytree(ROOT / "support", tmp_path / "support")
     manifest_path = tmp_path / "corpus/json_v1/manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     manifest["certified_manifest"]["native_stack"]["gdal"] = "unreviewed"

@@ -12,12 +12,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from geolint_core import (
-    ExecutionControl,
-    ResourceBudget,
-    serialize_validation_result_json,
-    validate_delivery_package,
-)
+from geolint_core import ExecutionControl, serialize_validation_result_json
+from support.validation import validate
 
 ROOT = Path(__file__).resolve().parent
 CERTIFICATION = ROOT / "corpus" / "json_v1" / "manifest.json"
@@ -60,10 +56,9 @@ def main() -> int:
         evidence["expected_manifest"] = certification["certified_manifest"]
         evidence["expected_fingerprint"] = certification["certified_compatibility_fingerprint"]
         evidence["conformance_fingerprint"] = conformance["certified_fingerprint"]
-        result = validate_delivery_package(
+        result = validate(
             (CERTIFICATION.parent / "point.gpkg").read_bytes(),
             (CERTIFICATION.parent / "pass.yml").read_bytes(),
-            resource_budget=ResourceBudget.phase01_local_v1(),
             execution_control=ExecutionControl(10),
         )
         observed = json.loads(serialize_validation_result_json(result))["provenance"][

@@ -22,10 +22,10 @@ from geolint_core import (
     TechnicalFailure,
     ValidationResult,
     serialize_validation_result_json,
-    validate_delivery_package,
     write_findings_geopackage,
 )
 from gpkg_inspector import inspect_findings
+from support.validation import validate
 
 # Every place the build identity appears inside Result Provenance. Rewriting is
 # confined to these members and to the recorded hashes computed from them.
@@ -159,7 +159,11 @@ class _Prover:
                 recorded["contract_sha256"],
                 contract,
             )
-            result = self._validate(package, contract, ResourceBudget.phase01_local_v1())
+            result = validate(
+                package.read_bytes(),
+                contract.read_bytes(),
+                execution_control=ExecutionControl(10),
+            )
             observed = serialize_validation_result_json(result)
             outcome = {
                 "verdict": result.verdict.value,
@@ -240,7 +244,12 @@ class _Prover:
         expected: dict[str, Any],
         label: str,
     ) -> None:
-        result = self._validate(package, contract, budget)
+        result = validate(
+            package.read_bytes(),
+            contract.read_bytes(),
+            resource_budget=budget,
+            execution_control=ExecutionControl(10),
+        )
         observed = serialize_validation_result_json(result)
         cli = _invoke_cli(package, contract, limits)
         if cli.stdout_bytes != observed:
@@ -289,7 +298,12 @@ class _Prover:
     ) -> None:
         core_code = None
         try:
-            self._validate(package, contract, budget)
+            validate(
+                package.read_bytes(),
+                contract.read_bytes(),
+                resource_budget=budget,
+                execution_control=ExecutionControl(10),
+            )
         except (ContractValidationError, TechnicalFailure) as error:
             core_code = error.code
         cli = _invoke_cli(package, contract, [*limits, "--error-format", "json"])
@@ -397,14 +411,6 @@ class _Prover:
                 observed.compatibility_fingerprint,
                 f"$.{key}",
             )
-
-    def _validate(self, package: Path, contract: Path, budget: ResourceBudget) -> ValidationResult:
-        return validate_delivery_package(
-            package.read_bytes(),
-            contract.read_bytes(),
-            resource_budget=budget,
-            execution_control=ExecutionControl(10),
-        )
 
     def _inspect(self, result: ValidationResult) -> dict[str, Any]:
         destination = Path(self.scratch.name) / "findings.gpkg"

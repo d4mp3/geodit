@@ -17,30 +17,18 @@ import pyogrio.raw
 import pytest
 from numpy.typing import NDArray
 
-from geolint_core import (
-    ExecutionControl,
-    ResourceBudget,
-    TechnicalFailure,
-    ValidationResult,
-    Verdict,
-    validate_delivery_package,
-)
+from geolint_core import ResourceBudget, TechnicalFailure, Verdict
+from support.contracts import contract, rule
+from support.dataset_artifacts import Layer, geopackage
+from support.validation import validate
 
 
-def _geopackage_bytes(path: Path, values: NDArray[np.generic]) -> bytes:
-    pyogrio.raw.write(path, None, [values], ["value"], layer="records", driver="GPKG")
-    return path.read_bytes()
+def _records(values: NDArray[np.generic]) -> Layer:
+    return Layer("records", {"value": values})
 
 
-def _binary_geopackage_bytes(path: Path) -> bytes:
-    pyogrio.raw.write(
-        path,
-        None,
-        [np.asarray([1, 2], dtype=np.int64)],
-        ["sequence"],
-        layer="records",
-        driver="GPKG",
-    )
+def _binary_records(path: Path) -> bytes:
+    geopackage(path, Layer("records", {"sequence": np.asarray([1, 2], dtype=np.int64)}))
     with closing(sqlite3.connect(path)) as connection, connection:
         connection.execute('ALTER TABLE "records" ADD COLUMN "value" BLOB')
         connection.execute('UPDATE "records" SET "value" = ?', (b"\x00",))
@@ -48,31 +36,27 @@ def _binary_geopackage_bytes(path: Path) -> bytes:
 
 
 def _contract_bytes(*, unique_values: bool) -> bytes:
-    unique_rule = """\
-  - rule_id: values_unique
-    type: unique_values
-    severity: error
-    suggested_action: Populate unique values.
-    config: {layer: records, field: value, null_policy: reject}
-"""
-    return f"""\
-schema_version: 1
-contract_id: phase01-reference
-contract_version: 1.0.0
-expected_crs: EPSG:2180
-rules:
-{unique_rule if unique_values else ""}\
-  - rule_id: value_required
-    type: required_columns
-    severity: error
-    suggested_action: Add the value field.
-    config: {{layer: records, columns: [value]}}
-  - rule_id: records_required
-    type: required_layers
-    severity: error
-    suggested_action: Add records.
-    config: {{layers: [records]}}
-""".encode()
+    unique_rule = rule(
+        "values_unique",
+        "unique_values",
+        "{layer: records, field: value, null_policy: reject}",
+        suggested_action="Populate unique values.",
+    )
+    return contract(
+        *([unique_rule] if unique_values else []),
+        rule(
+            "value_required",
+            "required_columns",
+            "{layer: records, columns: [value]}",
+            suggested_action="Add the value field.",
+        ),
+        rule(
+            "records_required",
+            "required_layers",
+            "{layers: [records]}",
+            suggested_action="Add records.",
+        ),
+    )
 
 
 def _read_field_values(monkeypatch: pytest.MonkeyPatch, values: NDArray[np.generic]) -> None:
@@ -86,20 +70,6 @@ def _read_field_values(monkeypatch: pytest.MonkeyPatch, values: NDArray[np.gener
         return metadata, fids, geometry, replaced
 
     monkeypatch.setattr(pyogrio.raw, "read", read)
-
-
-def _validate(
-    package_bytes: bytes,
-    *,
-    unique_values: bool,
-    resource_budget: ResourceBudget | None = None,
-) -> ValidationResult:
-    return validate_delivery_package(
-        package_bytes,
-        _contract_bytes(unique_values=unique_values),
-        resource_budget=resource_budget or ResourceBudget.phase01_local_v1(),
-        execution_control=ExecutionControl(max_elapsed_seconds=5.0),
-    )
 
 
 @pytest.mark.parametrize(
@@ -117,15 +87,15 @@ def test_a_mistyped_variable_width_value_fails_only_the_rule_that_reads_it(
     values: NDArray[np.generic],
 ) -> None:
     package_bytes = (
-        _binary_geopackage_bytes(tmp_path / "source.gpkg")
+        _binary_records(tmp_path / "source.gpkg")
         if binary
-        else _geopackage_bytes(tmp_path / "source.gpkg", np.asarray(["a", "b"], dtype=object))
+        else geopackage(tmp_path / "source.gpkg", _records(np.asarray(["a", "b"], dtype=object)))
     )
     _read_field_values(monkeypatch, values)
 
-    unread = _validate(package_bytes, unique_values=False)
+    unread = validate(package_bytes, _contract_bytes(unique_values=False))
     with pytest.raises(TechnicalFailure) as error:
-        _validate(package_bytes, unique_values=True)
+        validate(package_bytes, _contract_bytes(unique_values=True))
 
     assert unread.verdict is Verdict.PASS
     assert error.value.code == "delivery_package_unreadable"
@@ -140,13 +110,13 @@ def test_a_variable_width_value_that_is_neither_text_nor_bytes_fails_the_read(
     tmp_path: Path,
     value: object,
 ) -> None:
-    package_bytes = _geopackage_bytes(
-        tmp_path / "source.gpkg", np.asarray(["a", "b"], dtype=object)
+    package_bytes = geopackage(
+        tmp_path / "source.gpkg", _records(np.asarray(["a", "b"], dtype=object))
     )
     _read_field_values(monkeypatch, np.asarray(["a", value], dtype=object))
 
     with pytest.raises(TechnicalFailure) as error:
-        _validate(package_bytes, unique_values=False)
+        validate(package_bytes, _contract_bytes(unique_values=False))
 
     assert error.value.code == "delivery_package_unreadable"
     assert error.value.message == "GeoPackage Delivery Package could not be read completely."
@@ -156,14 +126,14 @@ def test_an_oversized_value_fails_before_a_later_value_is_inspected(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    package_bytes = _geopackage_bytes(
-        tmp_path / "source.gpkg", np.asarray(["a", "b"], dtype=object)
+    package_bytes = geopackage(
+        tmp_path / "source.gpkg", _records(np.asarray(["a", "b"], dtype=object))
     )
     _read_field_values(monkeypatch, np.asarray(["abc", 1], dtype=object))
     budget = replace(ResourceBudget.phase01_local_v1(), max_variable_width_value_bytes=2)
 
     with pytest.raises(TechnicalFailure) as error:
-        _validate(package_bytes, unique_values=False, resource_budget=budget)
+        validate(package_bytes, _contract_bytes(unique_values=False), resource_budget=budget)
 
     assert error.value.code == "validation_work_limit_exceeded"
     assert error.value.message == (
@@ -175,12 +145,14 @@ def test_an_unconvertible_scalar_fails_only_the_rule_that_reads_it(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    package_bytes = _geopackage_bytes(tmp_path / "source.gpkg", np.asarray([1, 2], dtype=np.int64))
+    package_bytes = geopackage(
+        tmp_path / "source.gpkg", _records(np.asarray([1, 2], dtype=np.int64))
+    )
     _read_field_values(monkeypatch, np.asarray([1, "not an integer"], dtype=object))
 
-    unread = _validate(package_bytes, unique_values=False)
+    unread = validate(package_bytes, _contract_bytes(unique_values=False))
     with pytest.raises(TechnicalFailure) as error:
-        _validate(package_bytes, unique_values=True)
+        validate(package_bytes, _contract_bytes(unique_values=True))
 
     assert unread.verdict is Verdict.PASS
     assert error.value.code == "engine_internal_error"

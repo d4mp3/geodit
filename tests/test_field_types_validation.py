@@ -5,55 +5,40 @@ import sqlite3
 from pathlib import Path
 
 import numpy as np
-import pyogrio.raw
 import pytest
 from click.testing import CliRunner
 
 from geolint_cli.main import click_cli as cli
 from geolint_core import (
     ContractValidationError,
-    ExecutionControl,
-    ResourceBudget,
     RuleOutcomeStatus,
     Severity,
     TechnicalFailure,
-    ValidationResult,
     Verdict,
-    validate_delivery_package,
 )
-from gpkg_schema import declare_json_column
+from support.contracts import contract, rule
+from support.dataset_artifacts import Layer, declare_json_column, geopackage
+from support.validation import validate
 
 
-def _geopackage_bytes(path: Path) -> bytes:
-    pyogrio.raw.write(
+def _records_of_every_type(path: Path) -> bytes:
+    geopackage(
         path,
-        None,
-        [
-            np.asarray([True, False], dtype=np.bool_),
-            np.asarray([1, 2], dtype=np.int32),
-            np.asarray([1, 2], dtype=np.int64),
-            np.asarray([1.5, 2.5], dtype=np.float32),
-            np.asarray([1.5, 2.5], dtype=np.float64),
-            np.asarray(["1", "2"], dtype=object),
-            np.asarray(["2026-01-02", "2026-01-03"], dtype="datetime64[D]"),
-            np.asarray(
-                ["2026-01-02T03:04:05", "2026-01-03T04:05:06"],
-                dtype="datetime64[s]",
-            ),
-        ],
-        [
-            "boolean_value",
-            "integer_32_value",
-            "integer_64_value",
-            "real_32_value",
-            "real_64_value",
-            "string_value",
-            "date_value",
-            "datetime_value",
-        ],
-        field_mask=[np.asarray([False, True]), None, None, None, None, None, None, None],
-        layer="records",
-        driver="GPKG",
+        Layer(
+            "records",
+            {
+                "boolean_value": [True, None],
+                "integer_32_value": np.asarray([1, 2], dtype=np.int32),
+                "integer_64_value": np.asarray([1, 2], dtype=np.int64),
+                "real_32_value": np.asarray([1.5, 2.5], dtype=np.float32),
+                "real_64_value": np.asarray([1.5, 2.5], dtype=np.float64),
+                "string_value": ["1", "2"],
+                "date_value": np.asarray(["2026-01-02", "2026-01-03"], dtype="datetime64[D]"),
+                "datetime_value": np.asarray(
+                    ["2026-01-02T03:04:05", "2026-01-03T04:05:06"], dtype="datetime64[s]"
+                ),
+            },
+        ),
     )
     with sqlite3.connect(path) as connection:
         connection.execute('ALTER TABLE "records" ADD COLUMN "binary_value" BLOB')
@@ -64,45 +49,26 @@ def _geopackage_bytes(path: Path) -> bytes:
     return path.read_bytes()
 
 
-def _contract_bytes(rules: str) -> bytes:
-    return f"""\
-schema_version: 1
-contract_id: phase01-reference
-contract_version: 1.0.0
-expected_crs: EPSG:2180
-rules:
-{rules}
-""".encode()
-
-
 def _field_type_contract(*, field: str, expected_type: str) -> bytes:
-    return _contract_bytes(
-        f"""\
-  - rule_id: selected_field_type
-    type: field_types
-    severity: error
-    suggested_action: Store the field with the declared type.
-    config: {{layer: records, field: {field}, expected_type: {expected_type}}}
-  - rule_id: selected_field_required
-    type: required_columns
-    severity: error
-    suggested_action: Add the selected field.
-    config: {{layer: records, columns: [{field}]}}
-  - rule_id: records_required
-    type: required_layers
-    severity: error
-    suggested_action: Add records.
-    config: {{layers: [records]}}
-"""
-    )
-
-
-def _validate(package_bytes: bytes, contract_bytes: bytes) -> ValidationResult:
-    return validate_delivery_package(
-        package_bytes,
-        contract_bytes,
-        resource_budget=ResourceBudget.phase01_local_v1(),
-        execution_control=ExecutionControl(max_elapsed_seconds=1.0),
+    return contract(
+        rule(
+            "selected_field_type",
+            "field_types",
+            f"{{layer: records, field: {field}, expected_type: {expected_type}}}",
+            suggested_action="Store the field with the declared type.",
+        ),
+        rule(
+            "selected_field_required",
+            "required_columns",
+            f"{{layer: records, columns: [{field}]}}",
+            suggested_action="Add the selected field.",
+        ),
+        rule(
+            "records_required",
+            "required_layers",
+            "{layers: [records]}",
+            suggested_action="Add records.",
+        ),
     )
 
 
@@ -125,9 +91,9 @@ def test_field_types_accept_canonical_source_type_and_subtype_pairs(
     field: str,
     expected_type: str,
 ) -> None:
-    package_bytes = _geopackage_bytes(tmp_path / "source.gpkg")
+    package_bytes = _records_of_every_type(tmp_path / "source.gpkg")
 
-    result = _validate(
+    result = validate(
         package_bytes,
         _field_type_contract(field=field, expected_type=expected_type),
     )
@@ -141,14 +107,14 @@ def test_field_types_accept_canonical_source_type_and_subtype_pairs(
 def test_field_type_mismatch_produces_one_field_finding_despite_null_values(
     tmp_path: Path,
 ) -> None:
-    package_bytes = _geopackage_bytes(tmp_path / "source.gpkg")
+    package_bytes = _records_of_every_type(tmp_path / "source.gpkg")
     contract_bytes = _field_type_contract(
         field="boolean_value",
         expected_type="integer",
     )
 
-    first = _validate(package_bytes, contract_bytes)
-    second = _validate(package_bytes, contract_bytes)
+    first = validate(package_bytes, contract_bytes)
+    second = validate(package_bytes, contract_bytes)
 
     assert first == second
     assert first.verdict is Verdict.FAIL
@@ -184,7 +150,7 @@ def test_schema_v1_accepts_the_closed_field_type_vocabulary(
     expected_type: str,
 ) -> None:
     with pytest.raises(TechnicalFailure):
-        _validate(
+        validate(
             b"unsupported package",
             _field_type_contract(field="value", expected_type=expected_type),
         )
@@ -193,7 +159,7 @@ def test_schema_v1_accepts_the_closed_field_type_vocabulary(
 @pytest.mark.parametrize("expected_type", ["uuid", "json", "list"])
 def test_schema_v1_rejects_unsupported_field_type_vocabulary(expected_type: str) -> None:
     with pytest.raises(ContractValidationError) as error:
-        _validate(
+        validate(
             b"unsupported package",
             _field_type_contract(field="value", expected_type=expected_type),
         )
@@ -204,8 +170,8 @@ def test_schema_v1_rejects_unsupported_field_type_vocabulary(expected_type: str)
 
 
 def test_field_types_do_not_coerce_numeric_text_to_integer(tmp_path: Path) -> None:
-    result = _validate(
-        _geopackage_bytes(tmp_path / "source.gpkg"),
+    result = validate(
+        _records_of_every_type(tmp_path / "source.gpkg"),
         _field_type_contract(field="string_value", expected_type="integer"),
     )
 
@@ -217,12 +183,12 @@ def test_field_types_do_not_coerce_numeric_text_to_integer(tmp_path: Path) -> No
 
 def test_json_text_is_not_the_string_logical_type(tmp_path: Path) -> None:
     package_path = tmp_path / "source.gpkg"
-    _geopackage_bytes(package_path)
+    _records_of_every_type(package_path)
     with sqlite3.connect(package_path) as connection:
         connection.execute('ALTER TABLE "records" ADD COLUMN "json_value" TEXT')
     declare_json_column(package_path, "records", "json_value")
 
-    result = _validate(
+    result = validate(
         package_path.read_bytes(),
         _field_type_contract(field="json_value", expected_type="string"),
     )
@@ -245,7 +211,7 @@ def test_json_text_is_not_the_string_logical_type(tmp_path: Path) -> None:
 def test_cli_reports_a_field_type_mismatch_as_a_completed_fail(tmp_path: Path) -> None:
     delivery_path = tmp_path / "source.gpkg"
     contract_path = tmp_path / "contract.yml"
-    _geopackage_bytes(delivery_path)
+    _records_of_every_type(delivery_path)
     contract_path.write_bytes(_field_type_contract(field="boolean_value", expected_type="integer"))
 
     cli_result = CliRunner().invoke(

@@ -4,62 +4,20 @@ from collections.abc import Mapping
 
 import pytest
 
-from conformance_surfaces import validate_through_core_and_cli
-from geolint_core import (
-    ContractValidationError,
-    ExecutionControl,
-    ResourceBudget,
-    TechnicalFailure,
-    validate_delivery_package,
+from geolint_core import ContractValidationError, TechnicalFailure, load_validation_contract
+from support.contracts import contract, rule
+from support.validation import validate
+
+_UNSUPPORTED_PACKAGE = b"not a supported package yet"
+_ACTION = "Add the missing layer."
+_REQUIRED_LINES = rule(
+    "required_layers", "required_layers", "{layers: [lines]}", suggested_action=_ACTION
 )
 
 
-def _budget() -> ResourceBudget:
-    return ResourceBudget.phase01_local_v1()
-
-
-def _control() -> ExecutionControl:
-    return ExecutionControl(max_elapsed_seconds=1.0)
-
-
-def _contract_bytes(**replacements: str) -> bytes:
-    contract = {
-        "schema_version": "1",
-        "contract_id": "phase01-reference",
-        "contract_version": "1.0.0",
-        "expected_crs": "EPSG:2180",
-        "rules": """
-  - rule_id: required_layers
-    type: required_layers
-    severity: error
-    suggested_action: Add the missing layer.
-    config:
-      layers:
-        - lines
-""".rstrip(),
-    }
-    contract.update(replacements)
-    return (
-        f"schema_version: {contract['schema_version']}\n"
-        f"contract_id: {contract['contract_id']}\n"
-        f"contract_version: {contract['contract_version']}\n"
-        f"expected_crs: {contract['expected_crs']}\n"
-        f"rules:\n{contract['rules']}\n"
-    ).encode()
-
-
-def _assert_contract_error(
-    contract_bytes: bytes,
-    *,
-    expected_codes: set[str],
-) -> ContractValidationError:
+def _contract_error(source: bytes, *, expected_codes: set[str]) -> ContractValidationError:
     with pytest.raises(ContractValidationError) as error:
-        validate_through_core_and_cli(
-            b"not a supported package yet",
-            contract_bytes,
-            resource_budget=_budget(),
-            execution_control=_control(),
-        )
+        load_validation_contract(source)
 
     diagnostics = error.value.details["diagnostics"]
     assert isinstance(diagnostics, tuple)
@@ -70,100 +28,67 @@ def _assert_contract_error(
 
 def test_valid_schema_v1_contract_loads_before_delivery_package_ingestion() -> None:
     with pytest.raises(TechnicalFailure) as error:
-        validate_delivery_package(
-            b"not a supported package yet",
-            _contract_bytes(),
-            resource_budget=_budget(),
-            execution_control=_control(),
-        )
+        validate(_UNSUPPORTED_PACKAGE, contract(_REQUIRED_LINES))
 
     assert error.value.code == "unsupported_package_format"
 
 
 def test_contract_failure_takes_precedence_over_invalid_delivery_content() -> None:
-    error = _assert_contract_error(
-        b"schema_version: 2\n",
-        expected_codes={
-            "missing_required_field",
-            "unsupported_schema_version",
-        },
-    )
+    with pytest.raises(ContractValidationError) as error:
+        validate(_UNSUPPORTED_PACKAGE, b"schema_version: 2\n")
 
-    assert error.details["schema_version"] == 1
+    diagnostics = error.value.details["diagnostics"]
+    assert isinstance(diagnostics, tuple)
+    assert {"missing_required_field", "unsupported_schema_version"} <= {
+        diagnostic["code"] for diagnostic in diagnostics
+    }
+    assert error.value.code == "contract_validation_failed"
+    assert error.value.details["schema_version"] == 1
 
 
 @pytest.mark.parametrize(
     ("contract_bytes", "expected_codes"),
     [
+        (contract(_REQUIRED_LINES, contract_id="Phase01"), {"invalid_contract_id"}),
+        (contract(_REQUIRED_LINES, contract_version="1"), {"invalid_contract_version"}),
+        (contract(_REQUIRED_LINES, expected_crs="epsg:2180"), {"invalid_expected_crs"}),
+        (contract(), {"missing_rules"}),
         (
-            _contract_bytes(contract_id="Phase01"),
-            {"invalid_contract_id"},
-        ),
-        (
-            _contract_bytes(contract_version="1"),
-            {"invalid_contract_version"},
-        ),
-        (
-            _contract_bytes(expected_crs="epsg:2180"),
-            {"invalid_expected_crs"},
-        ),
-        (
-            _contract_bytes(rules="  []"),
-            {"missing_rules"},
-        ),
-        (
-            _contract_bytes(
-                rules="""
-  - rule_id: RequiredLayers
-    type: required_layers
-    severity: error
-    suggested_action: Add the missing layer.
-    config:
-      layers:
-        - lines
-""".rstrip()
+            contract(
+                rule(
+                    "RequiredLayers",
+                    "required_layers",
+                    "{layers: [lines]}",
+                    suggested_action=_ACTION,
+                )
             ),
             {"invalid_rule_id"},
         ),
         (
-            _contract_bytes(
-                rules="""
-  - rule_id: required_layers
-    type: custom_rule
-    severity: error
-    suggested_action: Add the missing layer.
-    config:
-      layers:
-        - lines
-""".rstrip()
+            contract(
+                rule(
+                    "required_layers", "custom_rule", "{layers: [lines]}", suggested_action=_ACTION
+                )
             ),
             {"unknown_rule_type"},
         ),
         (
-            _contract_bytes(
-                rules="""
-  - rule_id: required_layers
-    type: required_layers
-    severity: blocker
-    suggested_action: Add the missing layer.
-    config:
-      layers:
-        - lines
-""".rstrip()
+            contract(
+                rule(
+                    "required_layers",
+                    "required_layers",
+                    "{layers: [lines]}",
+                    severity="blocker",
+                    suggested_action=_ACTION,
+                )
             ),
             {"invalid_rule_severity"},
         ),
         (
-            _contract_bytes(
-                rules="""
-  - rule_id: required_layers
-    type: required_layers
-    severity: error
-    suggested_action: ""
-    config:
-      layers:
-        - lines
-""".rstrip()
+            contract(
+                rule(
+                    "required_layers", "required_layers", "{layers: [lines]}", suggested_action='""'
+                )
             ),
             {"invalid_suggested_action"},
         ),
@@ -173,14 +98,14 @@ def test_contract_schema_diagnostics_are_deterministic(
     contract_bytes: bytes,
     expected_codes: set[str],
 ) -> None:
-    first = _assert_contract_error(contract_bytes, expected_codes=expected_codes)
-    second = _assert_contract_error(contract_bytes, expected_codes=expected_codes)
+    first = _contract_error(contract_bytes, expected_codes=expected_codes)
+    second = _contract_error(contract_bytes, expected_codes=expected_codes)
 
     assert first.details == second.details
 
 
 def test_unknown_and_duplicate_fields_are_rejected() -> None:
-    _assert_contract_error(
+    _contract_error(
         b"""
 schema_version: 1
 contract_id: phase01-reference
@@ -214,76 +139,42 @@ def test_forbidden_yaml_features_are_rejected(
     contract_bytes: bytes,
     expected_code: str,
 ) -> None:
-    _assert_contract_error(contract_bytes, expected_codes={expected_code})
+    _contract_error(contract_bytes, expected_codes={expected_code})
 
 
 def test_optional_bbox_boundary_is_validated() -> None:
-    valid_boundary = b"""
-schema_version: 1
-contract_id: phase01-reference
-contract_version: 1.0.0
-expected_crs: EPSG:2180
-boundary:
-  bbox: [0, 1, 2, 3]
-rules:
-  - rule_id: required_layers
-    type: required_layers
-    severity: error
-    suggested_action: Add the missing layer.
-    config:
-      layers:
-        - lines
-"""
-
     with pytest.raises(TechnicalFailure):
-        validate_delivery_package(
-            b"not a supported package yet",
-            valid_boundary,
-            resource_budget=_budget(),
-            execution_control=_control(),
-        )
+        validate(_UNSUPPORTED_PACKAGE, contract(_REQUIRED_LINES, boundary="{bbox: [0, 1, 2, 3]}"))
 
-    _assert_contract_error(
-        valid_boundary.replace(b"bbox: [0, 1, 2, 3]", b"bbox: [0, 1, 2]"),
+    _contract_error(
+        contract(_REQUIRED_LINES, boundary="{bbox: [0, 1, 2]}"),
         expected_codes={"invalid_boundary"},
     )
 
 
 def test_document_safeguards_accept_boundary_and_reject_excess() -> None:
-    exactly_256_rules = "\n".join(
-        f"""  - rule_id: required_layers_{index}
-    type: required_layers
-    severity: error
-    suggested_action: Add the missing layer.
-    config:
-      layers:
-        - layer_{index}"""
-        for index in range(256)
-    )
-    with pytest.raises(TechnicalFailure):
-        validate_delivery_package(
-            b"not a supported package yet",
-            _contract_bytes(rules=exactly_256_rules),
-            resource_budget=_budget(),
-            execution_control=_control(),
+    exactly_256_rules = [
+        rule(
+            f"required_layers_{index}",
+            "required_layers",
+            f"{{layers: [layer_{index}]}}",
+            suggested_action=_ACTION,
         )
+        for index in range(256)
+    ]
+    with pytest.raises(TechnicalFailure):
+        validate(_UNSUPPORTED_PACKAGE, contract(*exactly_256_rules))
 
-    too_many_rules = (
-        exactly_256_rules
-        + """
-  - rule_id: required_layers_extra
-    type: required_layers
-    severity: error
-    suggested_action: Add the missing layer.
-    config:
-      layers:
-        - extra
-"""
-    )
-    _assert_contract_error(
-        _contract_bytes(rules=too_many_rules),
-        expected_codes={"too_many_rules"},
-    )
+    too_many_rules = [
+        *exactly_256_rules,
+        rule(
+            "required_layers_extra",
+            "required_layers",
+            "{layers: [extra]}",
+            suggested_action=_ACTION,
+        ),
+    ]
+    _contract_error(contract(*too_many_rules), expected_codes={"too_many_rules"})
 
 
 @pytest.mark.parametrize(
@@ -291,23 +182,15 @@ def test_document_safeguards_accept_boundary_and_reject_excess() -> None:
     [
         (b"a" * (1_048_576 + 1), {"source_too_large"}),
         ((b"a" * 257) + b": value\n", {"mapping_key_too_large"}),
+        (contract(_REQUIRED_LINES, contract_id="a" * 129), {"identifier_too_large"}),
         (
-            _contract_bytes(contract_id=("a" * 129)),
-            {"identifier_too_large"},
-        ),
-        (
-            _contract_bytes(
-                rules="""
-  - rule_id: required_layers
-    type: required_layers
-    severity: error
-    suggested_action: """
-                + ("A" * 4097)
-                + """
-    config:
-      layers:
-        - lines
-""".rstrip()
+            contract(
+                rule(
+                    "required_layers",
+                    "required_layers",
+                    "{layers: [lines]}",
+                    suggested_action="A" * 4097,
+                )
             ),
             {"text_too_large"},
         ),
@@ -317,37 +200,23 @@ def test_fixed_document_safeguards_reject_excess(
     contract_bytes: bytes,
     expected_codes: set[str],
 ) -> None:
-    _assert_contract_error(contract_bytes, expected_codes=expected_codes)
-
-
-def _assert_contract_loads(contract_bytes: bytes) -> None:
-    with pytest.raises(TechnicalFailure) as error:
-        validate_through_core_and_cli(
-            b"not a supported package yet",
-            contract_bytes,
-            resource_budget=_budget(),
-            # Accepted size boundaries need ample wall time on slower hosts.
-            execution_control=ExecutionControl(max_elapsed_seconds=10.0),
-        )
-    assert error.value.code == "unsupported_package_format"
+    _contract_error(contract_bytes, expected_codes=expected_codes)
 
 
 def test_fixed_document_safeguards_accept_exact_boundaries() -> None:
-    base_contract = _contract_bytes()
+    base_contract = contract(_REQUIRED_LINES)
     exact_source_padding = 1_048_576 - len(base_contract) - len(b"\n# ")
-    _assert_contract_loads(base_contract + b"\n# " + (b"a" * exact_source_padding))
+    load_validation_contract(base_contract + b"\n# " + (b"a" * exact_source_padding))
 
     exact_key = "a" * 256
-    exact_key_error = _assert_contract_error(
-        _contract_bytes(
-            rules=f"""
-  - rule_id: required_layers
-    type: required_columns
-    severity: error
-    suggested_action: Add the missing layer.
-    config:
-      {exact_key}: value
-""".rstrip()
+    exact_key_error = _contract_error(
+        contract(
+            rule(
+                "required_layers",
+                "required_columns",
+                f"{{{exact_key}: value}}",
+                suggested_action=_ACTION,
+            )
         ),
         expected_codes={"unknown_field"},
     )
@@ -360,16 +229,14 @@ def test_fixed_document_safeguards_accept_exact_boundaries() -> None:
     }
 
     exact_scalar = "a" * 524_288
-    exact_scalar_error = _assert_contract_error(
-        _contract_bytes(
-            rules=f"""
-  - rule_id: required_layers
-    type: required_columns
-    severity: error
-    suggested_action: Add the missing layer.
-    config:
-      value: {exact_scalar}
-""".rstrip()
+    exact_scalar_error = _contract_error(
+        contract(
+            rule(
+                "required_layers",
+                "required_columns",
+                f"{{value: {exact_scalar}}}",
+                suggested_action=_ACTION,
+            )
         ),
         expected_codes={"unknown_field"},
     )
@@ -381,33 +248,21 @@ def test_fixed_document_safeguards_accept_exact_boundaries() -> None:
         if isinstance(diagnostic, Mapping)
     }
 
-    exact_text = "A" * 4_096
-    _assert_contract_loads(
-        _contract_bytes(
-            rules=f"""
-  - rule_id: required_layers
-    type: required_layers
-    severity: error
-    suggested_action: {exact_text}
-    config:
-      layers:
-        - lines
-""".rstrip()
+    load_validation_contract(
+        contract(
+            rule(
+                "required_layers",
+                "required_layers",
+                "{layers: [lines]}",
+                suggested_action="A" * 4_096,
+            )
         )
     )
 
     exact_identifier = "r" + ("a" * 127)
-    _assert_contract_loads(
-        _contract_bytes(
-            rules=f"""
-  - rule_id: {exact_identifier}
-    type: required_layers
-    severity: error
-    suggested_action: Add the missing layer.
-    config:
-      layers:
-        - lines
-""".rstrip()
+    load_validation_contract(
+        contract(
+            rule(exact_identifier, "required_layers", "{layers: [lines]}", suggested_action=_ACTION)
         )
     )
 
@@ -417,92 +272,37 @@ def test_fixed_document_safeguards_accept_exact_boundaries() -> None:
         + ["0 0.5", "0 0"]
     )
     exact_wkt = "POLYGON ((" + ", ".join(exact_wkt_points) + "))"
-    _assert_contract_loads(
-        b"""
-schema_version: 1
-contract_id: phase01-reference
-contract_version: 1.0.0
-expected_crs: EPSG:2180
-boundary:
-  wkt: """
-        + exact_wkt.encode()
-        + b"""
-rules:
-  - rule_id: required_layers
-    type: required_layers
-    severity: error
-    suggested_action: Add the missing layer.
-    config:
-      layers:
-        - lines
-"""
-    )
+    load_validation_contract(contract(_REQUIRED_LINES, boundary=f"\n  wkt: {exact_wkt}"))
 
 
 @pytest.mark.parametrize(
     ("contract_bytes", "expected_codes"),
     [
         (
-            _contract_bytes(
-                rules="""
-  - rule_id: required_layers
-    type: required_layers
-    severity: error
-    suggested_action: Add the missing layer.
-    config:
-      value: """
-                + ("a" * 524_289)
-                + """
-""".rstrip()
+            contract(
+                rule(
+                    "required_layers",
+                    "required_layers",
+                    "{value: " + ("a" * 524_289) + "}",
+                    suggested_action=_ACTION,
+                )
             ),
             {"scalar_too_large"},
         ),
         (
-            b"""
-schema_version: 1
-contract_id: phase01-reference
-contract_version: 1.0.0
-expected_crs: EPSG:2180
-boundary:
-  wkt: """
-            + (
-                "POLYGON (("
-                + ", ".join([f"{index} {index}" for index in range(10_000)] + ["0 0"])
-                + "))"
-            ).encode()
-            + b"""
-rules:
-  - rule_id: required_layers
-    type: required_layers
-    severity: error
-    suggested_action: Add the missing layer.
-    config:
-      layers:
-        - lines
-""",
+            contract(
+                _REQUIRED_LINES,
+                boundary=(
+                    "\n  wkt: POLYGON (("
+                    + ", ".join([f"{index} {index}" for index in range(10_000)] + ["0 0"])
+                    + "))"
+                ),
+            ),
             {"boundary_too_large"},
         ),
+        (contract(_REQUIRED_LINES, contract_version="0"), {"invalid_contract_version"}),
         (
-            _contract_bytes(contract_version="0"),
-            {"invalid_contract_version"},
-        ),
-        (
-            b"""
-schema_version: 1
-contract_id: phase01-reference
-contract_version: 1.0.0
-expected_crs: EPSG:2180
-boundary:
-  wkt: POLYGON not-wkt
-rules:
-  - rule_id: required_layers
-    type: required_layers
-    severity: error
-    suggested_action: Add the missing layer.
-    config:
-      layers:
-        - lines
-""",
+            contract(_REQUIRED_LINES, boundary="\n  wkt: POLYGON not-wkt"),
             {"invalid_boundary"},
         ),
     ],
@@ -511,7 +311,7 @@ def test_more_fixed_document_safeguards_reject_excess(
     contract_bytes: bytes,
     expected_codes: set[str],
 ) -> None:
-    _assert_contract_error(contract_bytes, expected_codes=expected_codes)
+    _contract_error(contract_bytes, expected_codes=expected_codes)
 
 
 def _nested_yaml_mapping(level_count: int) -> str:
@@ -522,16 +322,14 @@ def _nested_yaml_mapping(level_count: int) -> str:
 
 
 def test_container_depth_safeguard_accepts_exact_boundary_and_rejects_excess() -> None:
-    exact_depth_error = _assert_contract_error(
-        _contract_bytes(
-            rules=f"""
-  - rule_id: required_layers
-    type: required_columns
-    severity: error
-    suggested_action: Add the missing layer.
-    config:
-{_nested_yaml_mapping(25)}
-""".rstrip()
+    exact_depth_error = _contract_error(
+        contract(
+            rule(
+                "required_layers",
+                "required_columns",
+                "\n" + _nested_yaml_mapping(25),
+                suggested_action=_ACTION,
+            )
         ),
         expected_codes={"unknown_field"},
     )
@@ -543,41 +341,37 @@ def test_container_depth_safeguard_accepts_exact_boundary_and_rejects_excess() -
         if isinstance(diagnostic, Mapping)
     }
 
-    _assert_contract_error(
-        _contract_bytes(
-            rules=f"""
-  - rule_id: required_layers
-    type: required_layers
-    severity: error
-    suggested_action: Add the missing layer.
-    config:
-{_nested_yaml_mapping(30)}
-""".rstrip()
+    _contract_error(
+        contract(
+            rule(
+                "required_layers",
+                "required_layers",
+                "\n" + _nested_yaml_mapping(30),
+                suggested_action=_ACTION,
+            )
         ),
         expected_codes={"container_depth_exceeded"},
     )
 
 
 def test_node_count_safeguard_rejects_excess() -> None:
-    _assert_contract_error(
-        _contract_bytes(
-            rules="""
-  - rule_id: required_layers
-    type: required_layers
-    severity: error
-    suggested_action: Add the missing layer.
-    config:
-      values:
-"""
-            + "\n".join(f"        - item_{index}" for index in range(20_000))
+    _contract_error(
+        contract(
+            rule(
+                "required_layers",
+                "required_layers",
+                "\n      values:\n"
+                + "\n".join(f"        - item_{index}" for index in range(20_000)),
+                suggested_action=_ACTION,
+            )
         ),
         expected_codes={"too_many_nodes"},
     )
 
 
 def test_contract_error_details_are_read_only() -> None:
-    error = _assert_contract_error(
-        _contract_bytes(contract_id="Phase01"),
+    error = _contract_error(
+        contract(_REQUIRED_LINES, contract_id="Phase01"),
         expected_codes={"invalid_contract_id"},
     )
 

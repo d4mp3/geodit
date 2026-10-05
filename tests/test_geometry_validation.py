@@ -3,83 +3,56 @@ from __future__ import annotations
 import json
 import sqlite3
 import struct
-from io import BytesIO
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile
 
 import numpy as np
-import pyogrio.raw
 from click.testing import CliRunner
 from shapely import from_wkt, to_wkb
 from shapely.geometry import LineString, Point, Polygon
 
 from geolint_cli.main import click_cli as cli
-from geolint_core import (
-    ExecutionControl,
-    ResourceBudget,
-    RuleOutcomeStatus,
-    ValidationResult,
-    Verdict,
-    validate_delivery_package,
-)
+from geolint_core import RuleOutcomeStatus, Verdict
+from support.contracts import contract, rule
+from support.dataset_artifacts import Layer, geopackage, shapefile_zip
+from support.validation import validate
 
 
 def _contract_bytes() -> bytes:
-    return b"""\
-schema_version: 1
-contract_id: phase01-reference
-contract_version: 1.0.0
-expected_crs: EPSG:2180
-rules:
-  - rule_id: geometry_valid
-    type: geometry_valid
-    severity: error
-    suggested_action: Repair invalid geometry.
-    config: {layer: features}
-  - rule_id: geometry_not_empty
-    type: geometry_not_empty
-    severity: error
-    suggested_action: Add geometry.
-    config: {layer: features}
-  - rule_id: features_required
-    type: required_layers
-    severity: error
-    suggested_action: Add features.
-    config: {layers: [features]}
-"""
-
-
-def _validate(package_bytes: bytes) -> ValidationResult:
-    return validate_delivery_package(
-        package_bytes,
-        _contract_bytes(),
-        resource_budget=ResourceBudget.phase01_local_v1(),
-        execution_control=ExecutionControl(max_elapsed_seconds=5.0),
+    return contract(
+        rule(
+            "geometry_valid",
+            "geometry_valid",
+            "{layer: features}",
+            suggested_action="Repair invalid geometry.",
+        ),
+        rule(
+            "geometry_not_empty",
+            "geometry_not_empty",
+            "{layer: features}",
+            suggested_action="Add geometry.",
+        ),
+        rule(
+            "features_required",
+            "required_layers",
+            "{layers: [features]}",
+            suggested_action="Add features.",
+        ),
     )
 
 
-def _mixed_geopackage_bytes(path: Path) -> bytes:
-    geometries = np.asarray(
-        [
-            None,
-            to_wkb(Point()),
-            to_wkb(Polygon([(0, 0), (2, 2), (2, 0), (0, 2), (0, 0)])),
-            to_wkb(Point(1, 2, 3)),
-            to_wkb(Point(4, 5)),
-            to_wkb(LineString([(0, 0), (1, 1)])),
-        ],
-        dtype=object,
-    )
-    pyogrio.raw.write(
+def _mixed_features(path: Path) -> bytes:
+    geometries = [
+        None,
+        Point(),
+        Polygon([(0, 0), (2, 2), (2, 0), (0, 2), (0, 0)]),
+        Point(1, 2, 3),
+        Point(4, 5),
+        LineString([(0, 0), (1, 1)]),
+    ]
+    geopackage(
         path,
-        geometries,
-        [np.arange(len(geometries), dtype=np.int64)],
-        ["sequence"],
-        layer="features",
-        driver="GPKG",
-        geometry_type="Unknown",
-        crs="EPSG:2180",
-        layer_options={"SPATIAL_INDEX": "NO"},
+        Layer("features", {"sequence": np.arange(len(geometries), dtype=np.int64)}, geometries),
+        spatial_index=False,
     )
     measured_point_wkb = to_wkb(from_wkt("POINT M (4 5 6)"), flavor="iso")
     geopackage_header = b"GP\x00\x01" + struct.pack("<i", 2180)
@@ -94,10 +67,10 @@ def _mixed_geopackage_bytes(path: Path) -> bytes:
 def test_geometry_rules_report_null_empty_and_invalid_without_excluding_valid_peers(
     tmp_path: Path,
 ) -> None:
-    package_bytes = _mixed_geopackage_bytes(tmp_path / "mixed.gpkg")
+    package_bytes = _mixed_features(tmp_path / "mixed.gpkg")
 
-    first = _validate(package_bytes)
-    second = _validate(package_bytes)
+    first = validate(package_bytes, _contract_bytes())
+    second = validate(package_bytes, _contract_bytes())
 
     assert first == second
     assert first.verdict is Verdict.FAIL
@@ -132,16 +105,9 @@ def test_missing_geometry_column_reports_layer_finding_and_withholds_validity(
     tmp_path: Path,
 ) -> None:
     package_path = tmp_path / "nonspatial.gpkg"
-    pyogrio.raw.write(
-        package_path,
-        None,
-        [np.asarray(["a", "b"], dtype=object)],
-        ["name"],
-        layer="features",
-        driver="GPKG",
-    )
+    package_bytes = geopackage(package_path, Layer("features", {"name": ["a", "b"]}))
 
-    result = _validate(package_path.read_bytes())
+    result = validate(package_bytes, _contract_bytes())
 
     assert result.verdict is Verdict.FAIL
     assert len(result.findings) == 1
@@ -155,11 +121,11 @@ def test_missing_geometry_column_reports_layer_finding_and_withholds_validity(
 
 
 def test_valid_z_and_m_geometries_pass_both_rules(tmp_path: Path) -> None:
-    _mixed_geopackage_bytes(tmp_path / "mixed.gpkg")
+    _mixed_features(tmp_path / "mixed.gpkg")
     with sqlite3.connect(tmp_path / "mixed.gpkg") as connection:
         connection.execute('DELETE FROM "features" WHERE fid IN (1, 2, 3)')
 
-    result = _validate((tmp_path / "mixed.gpkg").read_bytes())
+    result = validate((tmp_path / "mixed.gpkg").read_bytes(), _contract_bytes())
 
     assert result.verdict is Verdict.PASS
     assert result.findings == ()
@@ -168,7 +134,7 @@ def test_valid_z_and_m_geometries_pass_both_rules(tmp_path: Path) -> None:
 
 def test_validity_emits_one_finding_for_each_invalid_eligible_feature(tmp_path: Path) -> None:
     package_path = tmp_path / "invalid-peers.gpkg"
-    _mixed_geopackage_bytes(package_path)
+    _mixed_features(package_path)
     invalid_polygon = to_wkb(Polygon([(3, 0), (5, 2), (5, 0), (3, 2), (3, 0)]))
     geopackage_header = b"GP\x00\x01" + struct.pack("<i", 2180)
     with sqlite3.connect(package_path) as connection:
@@ -177,7 +143,7 @@ def test_validity_emits_one_finding_for_each_invalid_eligible_feature(tmp_path: 
             (geopackage_header + invalid_polygon,),
         )
 
-    result = _validate(package_path.read_bytes())
+    result = validate(package_path.read_bytes(), _contract_bytes())
 
     assert tuple(
         finding.target["feature_ref"]
@@ -188,29 +154,21 @@ def test_validity_emits_one_finding_for_each_invalid_eligible_feature(tmp_path: 
 
 
 def test_shapefile_zip_geometry_rules_report_source_observations(tmp_path: Path) -> None:
-    shapefile_path = tmp_path / "features.shp"
-    pyogrio.raw.write(
-        shapefile_path,
-        np.asarray(
+    package_bytes = shapefile_zip(
+        tmp_path / "shapefile",
+        Layer(
+            "features",
+            {"sequence": np.asarray([0, 1, 2], dtype=np.int64)},
             [
                 None,
-                to_wkb(Polygon([(0, 0), (2, 2), (2, 0), (0, 2), (0, 0)])),
-                to_wkb(Polygon([(3, 0), (5, 0), (5, 2), (3, 2), (3, 0)])),
+                Polygon([(0, 0), (2, 2), (2, 0), (0, 2), (0, 0)]),
+                Polygon([(3, 0), (5, 0), (5, 2), (3, 2), (3, 0)]),
             ],
-            dtype=object,
+            geometry_type="Polygon",
         ),
-        [np.asarray([0, 1, 2], dtype=np.int64)],
-        ["sequence"],
-        driver="ESRI Shapefile",
-        geometry_type="Polygon",
-        crs="EPSG:2180",
     )
-    buffer = BytesIO()
-    with ZipFile(buffer, "w", compression=ZIP_DEFLATED) as archive:
-        for member in sorted(tmp_path.iterdir()):
-            archive.writestr(member.name, member.read_bytes())
 
-    result = _validate(buffer.getvalue())
+    result = validate(package_bytes, _contract_bytes())
 
     assert result.provenance.details["delivery_package_format"] == "shapefile_zip"
     observed_findings = tuple(
@@ -225,7 +183,7 @@ def test_shapefile_zip_geometry_rules_report_source_observations(tmp_path: Path)
 def test_cli_reports_geometry_findings_without_unsafe_locations(tmp_path: Path) -> None:
     delivery_path = tmp_path / "mixed.gpkg"
     contract_path = tmp_path / "contract.yml"
-    _mixed_geopackage_bytes(delivery_path)
+    _mixed_features(delivery_path)
     contract_path.write_bytes(_contract_bytes())
 
     result = CliRunner().invoke(

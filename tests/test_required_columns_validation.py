@@ -3,80 +3,42 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import numpy as np
-import pyogrio.raw
 from click.testing import CliRunner
 
 from geolint_cli.main import click_cli as cli
-from geolint_core import (
-    ExecutionControl,
-    ResourceBudget,
-    RuleOutcomeStatus,
-    Severity,
-    ValidationResult,
-    Verdict,
-    validate_delivery_package,
-)
+from geolint_core import RuleOutcomeStatus, Severity, Verdict
+from support.contracts import contract, rule
+from support.dataset_artifacts import Layer, geopackage
+from support.validation import validate
 
 
-def _geopackage_bytes(path: Path, layer: str, *field_names: str) -> bytes:
-    pyogrio.raw.write(
-        path,
-        None,
-        [np.asarray([f"value-{index}"], dtype=object) for index, _ in enumerate(field_names)],
-        list(field_names),
-        layer=layer,
-        driver="GPKG",
-    )
-    return path.read_bytes()
-
-
-def _contract_bytes(rules: str) -> bytes:
-    return f"""\
-schema_version: 1
-contract_id: phase01-reference
-contract_version: 1.0.0
-expected_crs: EPSG:2180
-rules:
-{rules}
-""".encode()
-
-
-def _validate(package_bytes: bytes, contract_bytes: bytes) -> ValidationResult:
-    return validate_delivery_package(
-        package_bytes,
-        contract_bytes,
-        resource_budget=ResourceBudget.phase01_local_v1(),
-        execution_control=ExecutionControl(max_elapsed_seconds=1.0),
-    )
+def _layer(name: str, *field_names: str) -> Layer:
+    return Layer(name, {field: [f"value-{index}"] for index, field in enumerate(field_names)})
 
 
 def test_required_columns_match_exact_names_and_report_each_missing_field_deterministically(
     tmp_path: Path,
 ) -> None:
-    package_bytes = _geopackage_bytes(
-        tmp_path / "source.gpkg",
-        "lines",
-        "Line_ID",
-        "unlisted_extra",
+    package_bytes = geopackage(
+        tmp_path / "source.gpkg", _layer("lines", "Line_ID", "unlisted_extra")
     )
-    contract_bytes = _contract_bytes(
-        """\
-  - rule_id: line_columns_required
-    type: required_columns
-    severity: error
-    suggested_action: Add the missing line column.
-    config: {layer: lines, columns: [status, Line_ID, line_id]}
-  - rule_id: lines_required
-    type: required_layers
-    severity: error
-    suggested_action: Add the lines layer.
-    config: {layers: [lines]}
-"""
+    contract_bytes = contract(
+        rule(
+            "line_columns_required",
+            "required_columns",
+            "{layer: lines, columns: [status, Line_ID, line_id]}",
+            suggested_action="Add the missing line column.",
+        ),
+        rule(
+            "lines_required",
+            "required_layers",
+            "{layers: [lines]}",
+            suggested_action="Add the lines layer.",
+        ),
     )
 
-    first = _validate(package_bytes, contract_bytes)
-    second = _validate(package_bytes, contract_bytes)
+    first = validate(package_bytes, contract_bytes)
+    second = validate(package_bytes, contract_bytes)
 
     assert first == second
     assert first.verdict is Verdict.FAIL
@@ -110,28 +72,24 @@ def test_required_columns_match_exact_names_and_report_each_missing_field_determ
 def test_non_blocking_required_columns_pass_with_a_finding_and_allow_extra_fields(
     tmp_path: Path,
 ) -> None:
-    package_bytes = _geopackage_bytes(
-        tmp_path / "source.gpkg",
-        "lines",
-        "line_id",
-        " extra ",
-    )
-    contract_bytes = _contract_bytes(
-        """\
-  - rule_id: line_columns_required
-    type: required_columns
-    severity: warning
-    suggested_action: Add the missing line column.
-    config: {layer: lines, columns: [line_id, status]}
-  - rule_id: lines_required
-    type: required_layers
-    severity: error
-    suggested_action: Add the lines layer.
-    config: {layers: [lines]}
-"""
+    package_bytes = geopackage(tmp_path / "source.gpkg", _layer("lines", "line_id", " extra "))
+    contract_bytes = contract(
+        rule(
+            "line_columns_required",
+            "required_columns",
+            "{layer: lines, columns: [line_id, status]}",
+            severity="warning",
+            suggested_action="Add the missing line column.",
+        ),
+        rule(
+            "lines_required",
+            "required_layers",
+            "{layers: [lines]}",
+            suggested_action="Add the lines layer.",
+        ),
     )
 
-    result = _validate(package_bytes, contract_bytes)
+    result = validate(package_bytes, contract_bytes)
 
     assert result.verdict is Verdict.PASS
     assert tuple(finding.target for finding in result.findings) == (
@@ -144,28 +102,25 @@ def test_non_blocking_required_columns_pass_with_a_finding_and_allow_extra_field
 def test_required_columns_complete_without_findings_when_all_exact_fields_exist(
     tmp_path: Path,
 ) -> None:
-    package_bytes = _geopackage_bytes(
-        tmp_path / "source.gpkg",
-        "lines",
-        "line_id",
-        "unlisted_extra",
+    package_bytes = geopackage(
+        tmp_path / "source.gpkg", _layer("lines", "line_id", "unlisted_extra")
     )
-    contract_bytes = _contract_bytes(
-        """\
-  - rule_id: line_columns_required
-    type: required_columns
-    severity: error
-    suggested_action: Add the missing line column.
-    config: {layer: lines, columns: [line_id]}
-  - rule_id: lines_required
-    type: required_layers
-    severity: error
-    suggested_action: Add the lines layer.
-    config: {layers: [lines]}
-"""
+    contract_bytes = contract(
+        rule(
+            "line_columns_required",
+            "required_columns",
+            "{layer: lines, columns: [line_id]}",
+            suggested_action="Add the missing line column.",
+        ),
+        rule(
+            "lines_required",
+            "required_layers",
+            "{layers: [lines]}",
+            suggested_action="Add the lines layer.",
+        ),
     )
 
-    result = _validate(package_bytes, contract_bytes)
+    result = validate(package_bytes, contract_bytes)
 
     assert result.verdict is Verdict.PASS
     assert result.findings == ()
@@ -176,23 +131,20 @@ def test_required_columns_complete_without_findings_when_all_exact_fields_exist(
 def test_required_columns_is_not_evaluated_when_its_provider_layer_is_unavailable(
     tmp_path: Path,
 ) -> None:
-    package_bytes = _geopackage_bytes(tmp_path / "source.gpkg", "points", "point_id")
-    contract_bytes = _contract_bytes(
-        """\
-  - rule_id: line_columns_required
-    type: required_columns
-    severity: error
-    suggested_action: Add line_id.
-    config: {layer: lines, columns: [line_id]}
-  - rule_id: lines_required
-    type: required_layers
-    severity: error
-    suggested_action: Add lines.
-    config: {layers: [lines]}
-"""
+    package_bytes = geopackage(tmp_path / "source.gpkg", _layer("points", "point_id"))
+    contract_bytes = contract(
+        rule(
+            "line_columns_required",
+            "required_columns",
+            "{layer: lines, columns: [line_id]}",
+            suggested_action="Add line_id.",
+        ),
+        rule(
+            "lines_required", "required_layers", "{layers: [lines]}", suggested_action="Add lines."
+        ),
     )
 
-    result = _validate(package_bytes, contract_bytes)
+    result = validate(package_bytes, contract_bytes)
 
     assert tuple(finding.rule_id for finding in result.findings) == ("lines_required",)
     assert result.rule_outcomes[0].status is RuleOutcomeStatus.NOT_EVALUATED
@@ -203,28 +155,26 @@ def test_required_columns_is_not_evaluated_when_its_provider_layer_is_unavailabl
 def test_missing_column_is_the_root_finding_for_a_dependent_field_rule(
     tmp_path: Path,
 ) -> None:
-    package_bytes = _geopackage_bytes(tmp_path / "source.gpkg", "lines", "other")
-    contract_bytes = _contract_bytes(
-        """\
-  - rule_id: line_id_type
-    type: field_types
-    severity: error
-    suggested_action: Store line_id as text.
-    config: {layer: lines, field: line_id, expected_type: string}
-  - rule_id: line_columns_required
-    type: required_columns
-    severity: error
-    suggested_action: Add line_id.
-    config: {layer: lines, columns: [line_id]}
-  - rule_id: lines_required
-    type: required_layers
-    severity: error
-    suggested_action: Add lines.
-    config: {layers: [lines]}
-"""
+    package_bytes = geopackage(tmp_path / "source.gpkg", _layer("lines", "other"))
+    contract_bytes = contract(
+        rule(
+            "line_id_type",
+            "field_types",
+            "{layer: lines, field: line_id, expected_type: string}",
+            suggested_action="Store line_id as text.",
+        ),
+        rule(
+            "line_columns_required",
+            "required_columns",
+            "{layer: lines, columns: [line_id]}",
+            suggested_action="Add line_id.",
+        ),
+        rule(
+            "lines_required", "required_layers", "{layers: [lines]}", suggested_action="Add lines."
+        ),
     )
 
-    result = _validate(package_bytes, contract_bytes)
+    result = validate(package_bytes, contract_bytes)
 
     assert tuple(finding.rule_id for finding in result.findings) == ("line_columns_required",)
     assert result.rule_outcomes[0].status is RuleOutcomeStatus.NOT_EVALUATED
@@ -236,21 +186,21 @@ def test_missing_column_is_the_root_finding_for_a_dependent_field_rule(
 def test_cli_reports_missing_required_columns_as_a_completed_fail(tmp_path: Path) -> None:
     delivery_path = tmp_path / "source.gpkg"
     contract_path = tmp_path / "contract.yml"
-    _geopackage_bytes(delivery_path, "lines", "other")
+    geopackage(delivery_path, _layer("lines", "other"))
     contract_path.write_bytes(
-        _contract_bytes(
-            """\
-  - rule_id: line_columns_required
-    type: required_columns
-    severity: error
-    suggested_action: Add line_id.
-    config: {layer: lines, columns: [line_id]}
-  - rule_id: lines_required
-    type: required_layers
-    severity: error
-    suggested_action: Add lines.
-    config: {layers: [lines]}
-"""
+        contract(
+            rule(
+                "line_columns_required",
+                "required_columns",
+                "{layer: lines, columns: [line_id]}",
+                suggested_action="Add line_id.",
+            ),
+            rule(
+                "lines_required",
+                "required_layers",
+                "{layers: [lines]}",
+                suggested_action="Add lines.",
+            ),
         )
     )
 
@@ -279,21 +229,21 @@ def test_cli_reports_missing_required_columns_as_a_completed_fail(tmp_path: Path
 def test_cli_passes_when_all_required_columns_exist(tmp_path: Path) -> None:
     delivery_path = tmp_path / "source.gpkg"
     contract_path = tmp_path / "contract.yml"
-    _geopackage_bytes(delivery_path, "lines", "line_id", "unlisted_extra")
+    geopackage(delivery_path, _layer("lines", "line_id", "unlisted_extra"))
     contract_path.write_bytes(
-        _contract_bytes(
-            """\
-  - rule_id: line_columns_required
-    type: required_columns
-    severity: error
-    suggested_action: Add line_id.
-    config: {layer: lines, columns: [line_id]}
-  - rule_id: lines_required
-    type: required_layers
-    severity: error
-    suggested_action: Add lines.
-    config: {layers: [lines]}
-"""
+        contract(
+            rule(
+                "line_columns_required",
+                "required_columns",
+                "{layer: lines, columns: [line_id]}",
+                suggested_action="Add line_id.",
+            ),
+            rule(
+                "lines_required",
+                "required_layers",
+                "{layers: [lines]}",
+                suggested_action="Add lines.",
+            ),
         )
     )
 
@@ -314,21 +264,21 @@ def test_cli_marks_required_columns_not_evaluated_for_an_unavailable_layer(
 ) -> None:
     delivery_path = tmp_path / "source.gpkg"
     contract_path = tmp_path / "contract.yml"
-    _geopackage_bytes(delivery_path, "points", "point_id")
+    geopackage(delivery_path, _layer("points", "point_id"))
     contract_path.write_bytes(
-        _contract_bytes(
-            """\
-  - rule_id: line_columns_required
-    type: required_columns
-    severity: error
-    suggested_action: Add line_id.
-    config: {layer: lines, columns: [line_id]}
-  - rule_id: lines_required
-    type: required_layers
-    severity: error
-    suggested_action: Add lines.
-    config: {layers: [lines]}
-"""
+        contract(
+            rule(
+                "line_columns_required",
+                "required_columns",
+                "{layer: lines, columns: [line_id]}",
+                suggested_action="Add line_id.",
+            ),
+            rule(
+                "lines_required",
+                "required_layers",
+                "{layers: [lines]}",
+                suggested_action="Add lines.",
+            ),
         )
     )
 

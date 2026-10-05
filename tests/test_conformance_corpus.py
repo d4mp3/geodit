@@ -11,21 +11,18 @@ from sys import executable
 from typing import Any
 
 import numpy as np
-import pyogrio.raw
+import pyogrio
 import pyproj
 import pytest
 import shapely
 import yaml
 from click.testing import CliRunner
 from pyproj import CRS
-from shapely import to_wkb
 from shapely.geometry import LineString, Point
 
-from conformance_surfaces import validate_through_core_and_cli
 from geolint_cli.main import click_cli
 from geolint_core import (
     ContractValidationError,
-    ExecutionControl,
     Finding,
     ResourceBudget,
     Severity,
@@ -33,10 +30,11 @@ from geolint_core import (
     ValidationResult,
     Verdict,
     serialize_validation_result_json,
-    validate_delivery_package,
     write_findings_geopackage,
 )
 from gpkg_inspector import inspect_findings
+from support.dataset_artifacts import Layer, geopackage
+from support.validation import validate, validate_through_core_and_cli
 
 ROOT = Path(__file__).parent / "conformance" / "v1"
 MANIFEST: dict[str, Any] = json.loads((ROOT / "cases.json").read_text(encoding="utf-8"))
@@ -135,18 +133,16 @@ def test_normative_case_through_public_core_and_real_cli(
     ]
 
     if expected["family"] == "result":
-        result = validate_delivery_package(
+        result = validate(
             package,
             contract,
             resource_budget=budget,
-            execution_control=ExecutionControl(10),
         )
         canonical = serialize_validation_result_json(result)
-        repeated = validate_delivery_package(
+        repeated = validate(
             package,
             contract,
             resource_budget=budget,
-            execution_control=ExecutionControl(10),
         )
         cli = CliRunner().invoke(
             click_cli,
@@ -224,11 +220,10 @@ def test_normative_case_through_public_core_and_real_cli(
             else TechnicalFailure
         )
         with pytest.raises(failure_type) as error:
-            validate_delivery_package(
+            validate(
                 package,
                 contract,
                 resource_budget=budget,
-                execution_control=ExecutionControl(10),
             )
         assert isinstance(error.value, ContractValidationError | TechnicalFailure)
         assert error.value.code == expected["code"]
@@ -261,11 +256,9 @@ def test_real_cli_publishes_both_artifacts_from_corpus_case(
 ) -> None:
     case = next(item for item in MANIFEST["cases"] if item["id"] == case_id)
     expected = case["expected"]
-    result = validate_delivery_package(
+    result = validate(
         (ROOT / case["package"]["path"]).read_bytes(),
         (ROOT / case["contract"]["path"]).read_bytes(),
-        resource_budget=ResourceBudget.phase01_local_v1(),
-        execution_control=ExecutionControl(10),
     )
     script = Path(executable).parent / ("geolint.exe" if sys.platform == "win32" else "geolint")
     canonical = serialize_validation_result_json(result)
@@ -313,11 +306,10 @@ def test_sufficient_budget_changes_and_repeat_runs_preserve_canonical_result() -
     smaller = replace(default, max_source_bytes=len(package), max_findings=4)
     outcomes = [
         serialize_validation_result_json(
-            validate_delivery_package(
+            validate(
                 package,
                 contract,
                 resource_budget=budget,
-                execution_control=ExecutionControl(10),
             )
         )
         for budget in (default, smaller, default)
@@ -330,11 +322,9 @@ def test_baseline_formats_have_equivalent_rule_outcomes_and_findings() -> None:
     for case_id in ("baseline_gpkg", "baseline_zip"):
         case = next(item for item in MANIFEST["cases"] if item["id"] == case_id)
         results.append(
-            validate_delivery_package(
+            validate(
                 (ROOT / case["package"]["path"]).read_bytes(),
                 (ROOT / case["contract"]["path"]).read_bytes(),
-                resource_budget=ResourceBudget.phase01_local_v1(),
-                execution_control=ExecutionControl(10),
             )
         )
     assert results[0].verdict == results[1].verdict
@@ -346,29 +336,15 @@ def test_baseline_formats_have_equivalent_rule_outcomes_and_findings() -> None:
 def test_reference_boundary_rejects_escape_inside_its_bbox_through_both_surfaces(
     tmp_path: Path,
 ) -> None:
-    package_path = tmp_path / "notch.gpkg"
-    for layer, geometries, field, values in (
-        ("lines", [LineString([(0, 5), (10, 5)])], "line_id", ["A"]),
-        ("points", [Point(0, 5), Point(10, 5)], "point_id", ["P1", "P2"]),
-    ):
-        pyogrio.raw.write(
-            package_path,
-            np.asarray([to_wkb(geometry) for geometry in geometries], dtype=object),
-            [np.asarray(values, dtype=object)],
-            [field],
-            layer=layer,
-            driver="GPKG",
-            geometry_type="Unknown",
-            crs="EPSG:2180",
-            append=package_path.exists(),
-            layer_options={"SPATIAL_INDEX": "NO"},
-        )
+    package = geopackage(
+        tmp_path / "notch.gpkg",
+        Layer("lines", {"line_id": ["A"]}, [LineString([(0, 5), (10, 5)])]),
+        Layer("points", {"point_id": ["P1", "P2"]}, [Point(0, 5), Point(10, 5)]),
+        spatial_index=False,
+    )
 
     result = validate_through_core_and_cli(
-        package_path.read_bytes(),
-        (ROOT / "contracts" / "reference.yml").read_bytes(),
-        resource_budget=ResourceBudget.phase01_local_v1(),
-        execution_control=ExecutionControl(10),
+        package, (ROOT / "contracts" / "reference.yml").read_bytes()
     )
 
     assert result.verdict is Verdict.FAIL
@@ -378,11 +354,9 @@ def test_reference_boundary_rejects_escape_inside_its_bbox_through_both_surfaces
 
 def test_public_artifact_projection_supports_package_finding_target(tmp_path: Path) -> None:
     case = next(item for item in MANIFEST["cases"] if item["id"] == "baseline_gpkg")
-    baseline = validate_delivery_package(
+    baseline = validate(
         (ROOT / case["package"]["path"]).read_bytes(),
         (ROOT / case["contract"]["path"]).read_bytes(),
-        resource_budget=ResourceBudget.phase01_local_v1(),
-        execution_control=ExecutionControl(10),
     )
     finding = Finding(
         finding_id="F000001",

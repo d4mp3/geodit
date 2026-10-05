@@ -9,12 +9,8 @@ import pytest
 from click.testing import CliRunner
 
 from geolint_cli.main import click_cli
-from geolint_core import (
-    ExecutionControl,
-    ResourceBudget,
-    TechnicalFailure,
-    validate_delivery_package,
-)
+from geolint_core import TechnicalFailure
+from support.validation import validate
 
 ROOT = Path(__file__).parent / "conformance" / "v1"
 
@@ -38,11 +34,9 @@ def test_native_engine_fault_has_no_result_through_core_and_cli(
     package_path = ROOT / "packages" / "baseline.gpkg"
     contract_path = ROOT / "contracts" / "reference.yml"
     with pytest.raises(TechnicalFailure) as error:
-        validate_delivery_package(
+        validate(
             package_path.read_bytes(),
             contract_path.read_bytes(),
-            resource_budget=ResourceBudget.phase01_local_v1(),
-            execution_control=ExecutionControl(10),
         )
     assert error.value.code == code
     assert error.value.__cause__ is native_error
@@ -87,9 +81,7 @@ def test_core_does_not_mask_process_control_exceptions(
 
     monkeypatch.setattr(pyogrio.raw, "read", failed_read)
     with pytest.raises(exception_type):
-        validate_delivery_package(
+        validate(
             (ROOT / "packages" / "baseline.gpkg").read_bytes(),
             (ROOT / "contracts" / "reference.yml").read_bytes(),
-            resource_budget=ResourceBudget.phase01_local_v1(),
-            execution_control=ExecutionControl(10),
         )

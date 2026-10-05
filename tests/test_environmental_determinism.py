@@ -12,34 +12,27 @@ from typing import Any
 
 import numpy as np
 import pyogrio
-import pyogrio.raw
 import pytest
-from shapely import STRtree, to_wkb
+from shapely import STRtree
 from shapely.geometry import LineString, Point
 
 from geolint_core import (
-    ExecutionControl,
     ResourceBudget,
-    ValidationResult,
     serialize_validation_result_json,
-    validate_delivery_package,
     write_findings_geopackage,
 )
 from gpkg_inspector import inspect_findings
+from support.dataset_artifacts import Layer, geopackage
+from support.validation import validate
 
 _CORPUS = Path(__file__).parent / "conformance" / "v1"
 
 
-def _validate(package: bytes, contract: bytes, pairs: int = 10) -> ValidationResult:
-    return validate_delivery_package(
-        package,
-        contract,
-        resource_budget=replace(
-            ResourceBudget.phase01_local_v1(),
-            max_spatial_candidate_pairs_per_rule=pairs,
-            max_total_spatial_candidate_pairs=pairs,
-        ),
-        execution_control=ExecutionControl(60),
+def _budget(pairs: int = 10) -> ResourceBudget:
+    return replace(
+        ResourceBudget.phase01_local_v1(),
+        max_spatial_candidate_pairs_per_rule=pairs,
+        max_total_spatial_candidate_pairs=pairs,
     )
 
 
@@ -47,26 +40,18 @@ def _validate(package: bytes, contract: bytes, pairs: int = 10) -> ValidationRes
 def test_native_candidate_permutations_preserve_findings_and_smallest_index_ties(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, order: str
 ) -> None:
-    path = tmp_path / "ties.gpkg"
-    for layer, geometries, field in (
-        ("lines", [LineString([(0, 0), (10, 0)]), LineString([(1, 1), (9, 1)])], "line_id"),
-        ("points", [None, Point(0, 6), Point(0, -6)], "point_id"),
-    ):
-        pyogrio.raw.write(
-            path,
-            np.asarray([to_wkb(g) if g is not None else None for g in geometries], dtype=object),
-            [np.asarray([str(index) for index in range(len(geometries))], dtype=object)],
-            [field],
-            layer=layer,
-            driver="GPKG",
-            geometry_type="Unknown",
-            crs="EPSG:2180",
-            append=path.exists(),
-            layer_options={"SPATIAL_INDEX": "NO"},
-        )
-    package = path.read_bytes()
+    package = geopackage(
+        tmp_path / "ties.gpkg",
+        Layer(
+            "lines",
+            {"line_id": ["0", "1"]},
+            [LineString([(0, 0), (10, 0)]), LineString([(1, 1), (9, 1)])],
+        ),
+        Layer("points", {"point_id": ["0", "1", "2"]}, [None, Point(0, 6), Point(0, -6)]),
+        spatial_index=False,
+    )
     contract = (_CORPUS / "contracts" / "reference.yml").read_bytes()
-    reference = _validate(package, contract, pairs=6)
+    reference = validate(package, contract, resource_budget=_budget(6))
     near = [f for f in reference.findings if f.rule_id == "endpoints_near_points"]
     assert len(near) == 4
     assert all(f.details["nearest_target_feature_ref"] == {"index": 1} for f in near)
@@ -86,7 +71,7 @@ def test_native_candidate_permutations_preserve_findings_and_smallest_index_ties
         return reordered, distances[positions]
 
     monkeypatch.setattr(STRtree, "query_nearest", permuted_nearest)
-    perturbed = _validate(package, contract, pairs=6)
+    perturbed = validate(package, contract, resource_budget=_budget(6))
     assert changed, "The diagnostic boundary must actually change native candidate order"
     assert perturbed == reference
     assert serialize_validation_result_json(perturbed) == serialize_validation_result_json(
@@ -104,7 +89,7 @@ def test_temporary_paths_and_native_layer_enumeration_preserve_completed_results
 ) -> None:
     package = (_CORPUS / "packages" / package_name).read_bytes()
     contract = (_CORPUS / "contracts" / "reference.yml").read_bytes()
-    reference = _validate(package, contract)
+    reference = validate(package, contract, resource_budget=_budget())
     original_layers = pyogrio.list_layers
     original_rglob = Path.rglob
 
@@ -123,7 +108,7 @@ def test_temporary_paths_and_native_layer_enumeration_preserve_completed_results
             (root / name).write_text(name)
         # tempfile caches the chosen root, so set it explicitly for same-process evidence.
         monkeypatch.setattr(tempfile, "tempdir", str(root))
-        result = _validate(package, contract)
+        result = validate(package, contract, resource_budget=_budget())
         assert result == reference
         assert serialize_validation_result_json(result) == serialize_validation_result_json(
             reference
@@ -138,7 +123,7 @@ def test_installed_cli_is_identical_across_hash_seeds_locales_and_filesystem_cre
 ) -> None:
     package = (_CORPUS / "packages" / package_name).read_bytes()
     contract = (_CORPUS / "contracts" / "reference.yml").read_bytes()
-    reference = _validate(package, contract)
+    reference = validate(package, contract, resource_budget=_budget())
     canonical = serialize_validation_result_json(reference)
     script = Path(sys.executable).parent / "geolint"
     reference_artifact = tmp_path / "reference.gpkg"

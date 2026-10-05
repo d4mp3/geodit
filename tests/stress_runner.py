@@ -15,16 +15,15 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 from typing import Any
 
-from conformance_surfaces import validate_through_core_and_cli
 from geolint_cli._execution_profile import effective_execution_profile
 from geolint_core import (
     ExecutionControl,
     ResourceBudget,
     TechnicalFailure,
     serialize_validation_result_json,
-    validate_delivery_package,
 )
 from stress_cases import COMPACT_LIMITS, ROOT, generate_workload
+from support.validation import validate, validate_through_core_and_cli
 
 REFERENCE = Path(__file__).with_name("stress_reference.json")
 
@@ -118,7 +117,7 @@ def environment_report() -> dict[str, Any]:
             and asdict(cli_budget) == reference["resource_budget"]
             and cli_control.max_elapsed_seconds == reference["max_elapsed_seconds"]
         )
-        result = validate_delivery_package(
+        result = validate(
             (ROOT / "packages" / "baseline.gpkg").read_bytes(),
             (ROOT / "contracts" / "reference.yml").read_bytes(),
             resource_budget=cli_budget,

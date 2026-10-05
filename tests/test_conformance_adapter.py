@@ -8,13 +8,9 @@ import pytest
 from click.testing import CliRunner
 
 from geolint_cli.main import click_cli
-from geolint_core import (
-    ExecutionControl,
-    ResourceBudget,
-    serialize_validation_result_json,
-    validate_delivery_package,
-)
+from geolint_core import serialize_validation_result_json
 from gpkg_inspector import inspect_findings
+from support.validation import validate
 
 ROOT = Path(__file__).parent / "conformance" / "v1"
 CASES: dict[str, Any] = {
@@ -42,11 +38,9 @@ def test_real_cli_adapter_matrix(scenario: dict[str, Any], tmp_path: Path) -> No
     case = CASES[scenario["case"]]
     package = (ROOT / case["package"]["path"]).read_bytes()
     contract = (ROOT / case["contract"]["path"]).read_bytes()
-    result = validate_delivery_package(
+    result = validate(
         package,
         contract,
-        resource_budget=ResourceBudget.phase01_local_v1(),
-        execution_control=ExecutionControl(10),
     )
     canonical = serialize_validation_result_json(result)
 

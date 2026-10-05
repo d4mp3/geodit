@@ -58,11 +58,14 @@ the committed manifests; it does not hash whole GeoPackage output files.
 safeguard, resource, spatial, signal, and CLI policy obligations. The full
 quality gate runs them with the normative corpus. Those generated or
 host-sensitive inputs stay outside the small committed normative binaries.
-Generated contract, package, spatial, and Resource Budget cases use
-`conformance_surfaces.py` to exercise the same inputs through the public core
-and CLI, comparing canonical results or typed failure families. Engine-fault
-cases inject failures at the native reader boundary while keeping the core and
-CLI real; process-control exceptions remain outside the engine error wrapper.
+Generated package, spatial, and Resource Budget cases use
+`support/validation.py` to exercise the same inputs through the public core
+and CLI, comparing canonical results or typed failure families. Generated
+contract cases run through public contract loading; a smaller parity set proves
+that the core and the CLI report the same Contract Validation Failure.
+Engine-fault cases inject failures at the native reader boundary while keeping
+the core and CLI real; process-control exceptions remain outside the engine
+error wrapper.
 The package target kind is accepted by the Findings GeoPackage schema; no
 Phase 01 built-in Rule currently emits a package-level Finding. The corpus
 therefore exercises layer, field, and feature Findings through core and CLI,

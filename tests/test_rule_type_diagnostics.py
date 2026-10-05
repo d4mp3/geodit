@@ -5,44 +5,27 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from conformance_surfaces import validate_through_core_and_cli
 from geolint_cli.main import click_cli
-from geolint_core import ContractValidationError, ExecutionControl, ResourceBudget
+from geolint_core import ContractValidationError, load_validation_contract
+from support.contracts import contract, rule
 
-_RULE = """\
-  - rule_id: {rule_id}
-    type: {rule_type}
-    severity: error
-    suggested_action: Fix the Dataset.
-    config: {config}
-"""
-_LINES_REQUIRED = _RULE.format(
-    rule_id="lines_required", rule_type="required_layers", config="{layers: [lines]}"
-)
-_LINE_ID_REQUIRED = _RULE.format(
-    rule_id="line_id_required",
-    rule_type="required_columns",
-    config="{layer: lines, columns: [line_id]}",
+_LINES_REQUIRED = rule("lines_required", "required_layers", "{layers: [lines]}")
+_LINE_ID_REQUIRED = rule(
+    "line_id_required", "required_columns", "{layer: lines, columns: [line_id]}"
 )
 _LINES_SPATIALLY_USABLE = (
     _LINES_REQUIRED
-    + _RULE.format(rule_id="lines_crs", rule_type="crs_present", config="{layer: lines}")
-    + _RULE.format(rule_id="lines_crs_matches", rule_type="crs_matches", config="{layer: lines}")
-    + _RULE.format(
-        rule_id="lines_not_empty", rule_type="geometry_not_empty", config="{layer: lines}"
-    )
-    + _RULE.format(rule_id="lines_valid", rule_type="geometry_valid", config="{layer: lines}")
+    + rule("lines_crs", "crs_present", "{layer: lines}")
+    + rule("lines_crs_matches", "crs_matches", "{layer: lines}")
+    + rule("lines_not_empty", "geometry_not_empty", "{layer: lines}")
+    + rule("lines_valid", "geometry_valid", "{layer: lines}")
 )
 _POINTS_SPATIALLY_USABLE = (
-    _RULE.format(
-        rule_id="points_required", rule_type="required_layers", config="{layers: [points]}"
-    )
-    + _RULE.format(rule_id="points_crs", rule_type="crs_present", config="{layer: points}")
-    + _RULE.format(rule_id="points_crs_matches", rule_type="crs_matches", config="{layer: points}")
-    + _RULE.format(
-        rule_id="points_not_empty", rule_type="geometry_not_empty", config="{layer: points}"
-    )
-    + _RULE.format(rule_id="points_valid", rule_type="geometry_valid", config="{layer: points}")
+    rule("points_required", "required_layers", "{layers: [points]}")
+    + rule("points_crs", "crs_present", "{layer: points}")
+    + rule("points_crs_matches", "crs_matches", "{layer: points}")
+    + rule("points_not_empty", "geometry_not_empty", "{layer: points}")
+    + rule("points_valid", "geometry_valid", "{layer: points}")
 )
 _INVALID_ENDPOINT_CRS = (
     "invalid_endpoint_crs",
@@ -54,25 +37,14 @@ _MISSING_BOUNDARY = (
     "$.boundary",
     "Boundary is required by coordinate_range and within_boundary Rules.",
 )
-_BOUNDARY = "boundary: {bbox: [0, 0, 10, 10]}\n"
-
-
-def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -> bytes:
-    return (
-        "schema_version: 1\n"
-        "contract_id: phase01-reference\n"
-        "contract_version: 1.0.0\n"
-        f"expected_crs: {expected_crs}\n"
-        f"{boundary}"
-        f"rules:\n{rules}"
-    ).encode()
+_BOUNDARY = "{bbox: [0, 0, 10, 10]}"
 
 
 @pytest.mark.parametrize(
     ("rules", "expected"),
     [
         pytest.param(
-            _RULE.format(rule_id="a", rule_type="required_layers", config="{unexpected: 1}"),
+            rule("a", "required_layers", "{unexpected: 1}"),
             (
                 (
                     "missing_required_field",
@@ -88,7 +60,7 @@ def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -
             id="required_layers-missing-layers-is-not-also-invalid",
         ),
         pytest.param(
-            _RULE.format(rule_id="a", rule_type="required_layers", config="{layers: lines}"),
+            rule("a", "required_layers", "{layers: lines}"),
             (
                 (
                     "invalid_rule_config",
@@ -99,9 +71,7 @@ def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -
             id="required_layers-layers-not-a-sequence",
         ),
         pytest.param(
-            _RULE.format(
-                rule_id="a", rule_type="required_layers", config="{layers: [lines, 1, lines]}"
-            ),
+            rule("a", "required_layers", "{layers: [lines, 1, lines]}"),
             (
                 (
                     "invalid_layer_name",
@@ -117,7 +87,7 @@ def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -
             id="required_layers-invalid-and-duplicate-names",
         ),
         pytest.param(
-            _RULE.format(rule_id="a", rule_type="required_columns", config="{unexpected: 1}"),
+            rule("a", "required_columns", "{unexpected: 1}"),
             (
                 (
                     "invalid_rule_config",
@@ -149,11 +119,7 @@ def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -
         ),
         pytest.param(
             _LINES_REQUIRED
-            + _RULE.format(
-                rule_id="b",
-                rule_type="required_columns",
-                config="{layer: lines, columns: [line_id, '', line_id]}",
-            ),
+            + rule("b", "required_columns", "{layer: lines, columns: [line_id, '', line_id]}"),
             (
                 (
                     "invalid_column_name",
@@ -169,7 +135,7 @@ def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -
             id="required_columns-invalid-and-duplicate-names",
         ),
         pytest.param(
-            _RULE.format(rule_id="a", rule_type="field_types", config="{}"),
+            rule("a", "field_types", "{}"),
             (
                 (
                     "invalid_expected_type",
@@ -207,10 +173,10 @@ def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -
         pytest.param(
             _LINES_REQUIRED
             + _LINE_ID_REQUIRED
-            + _RULE.format(
-                rule_id="c",
-                rule_type="field_types",
-                config="{layer: lines, field: line_id, expected_type: " + "x" * 4097 + "}",
+            + rule(
+                "c",
+                "field_types",
+                "{layer: lines, field: line_id, expected_type: " + "x" * 4097 + "}",
             ),
             (
                 (
@@ -229,16 +195,8 @@ def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -
         pytest.param(
             _LINES_REQUIRED
             + _LINE_ID_REQUIRED
-            + _RULE.format(
-                rule_id="c",
-                rule_type="field_types",
-                config="{layer: lines, field: line_id, expected_type: string}",
-            )
-            + _RULE.format(
-                rule_id="d",
-                rule_type="field_types",
-                config="{layer: lines, field: line_id, expected_type: integer}",
-            ),
+            + rule("c", "field_types", "{layer: lines, field: line_id, expected_type: string}")
+            + rule("d", "field_types", "{layer: lines, field: line_id, expected_type: integer}"),
             (
                 (
                     "repeated_rule_selector",
@@ -254,10 +212,7 @@ def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -
             id="field_types-repeated-selector",
         ),
         pytest.param(
-            _LINES_REQUIRED
-            + _RULE.format(
-                rule_id="b", rule_type="required_layers", config="{layers: [points, lines]}"
-            ),
+            _LINES_REQUIRED + rule("b", "required_layers", "{layers: [points, lines]}"),
             (
                 (
                     "duplicate_prerequisite_provider",
@@ -273,7 +228,7 @@ def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -
             id="required_layers-duplicate-provider",
         ),
         pytest.param(
-            _RULE.format(rule_id="a", rule_type="crs_present", config="{unexpected: 1}"),
+            rule("a", "crs_present", "{unexpected: 1}"),
             (
                 (
                     "invalid_layer_name",
@@ -294,7 +249,7 @@ def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -
             id="crs_present-missing-layer-is-also-invalid",
         ),
         pytest.param(
-            _RULE.format(rule_id="a", rule_type="crs_matches", config="{layer: '', extra: 1}"),
+            rule("a", "crs_matches", "{layer: '', extra: 1}"),
             (
                 (
                     "unknown_field",
@@ -311,8 +266,8 @@ def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -
         ),
         pytest.param(
             _LINES_REQUIRED
-            + _RULE.format(rule_id="b", rule_type="crs_present", config="{layer: lines}")
-            + _RULE.format(rule_id="c", rule_type="crs_present", config="{layer: lines}"),
+            + rule("b", "crs_present", "{layer: lines}")
+            + rule("c", "crs_present", "{layer: lines}"),
             (
                 (
                     "duplicate_prerequisite_provider",
@@ -338,8 +293,7 @@ def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -
             id="crs_present-repeated-selector-and-duplicate-provider",
         ),
         pytest.param(
-            _LINES_REQUIRED
-            + _RULE.format(rule_id="b", rule_type="crs_matches", config="{layer: lines}"),
+            _LINES_REQUIRED + rule("b", "crs_matches", "{layer: lines}"),
             (
                 (
                     "missing_prerequisite_provider",
@@ -350,7 +304,7 @@ def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -
             id="crs_matches-requires-a-crs_present-provider",
         ),
         pytest.param(
-            _RULE.format(rule_id="a", rule_type="geometry_not_empty", config="{unexpected: 1}"),
+            rule("a", "geometry_not_empty", "{unexpected: 1}"),
             (
                 (
                     "invalid_layer_name",
@@ -371,7 +325,7 @@ def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -
             id="geometry_not_empty-missing-layer-is-also-invalid",
         ),
         pytest.param(
-            _RULE.format(rule_id="a", rule_type="geometry_valid", config="{layer: '', extra: 1}"),
+            rule("a", "geometry_valid", "{layer: '', extra: 1}"),
             (
                 (
                     "unknown_field",
@@ -387,8 +341,7 @@ def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -
             id="geometry_valid-empty-layer-and-unknown-field",
         ),
         pytest.param(
-            _LINES_REQUIRED
-            + _RULE.format(rule_id="b", rule_type="geometry_valid", config="{layer: lines}"),
+            _LINES_REQUIRED + rule("b", "geometry_valid", "{layer: lines}"),
             (
                 (
                     "missing_prerequisite_provider",
@@ -400,8 +353,8 @@ def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -
         ),
         pytest.param(
             _LINES_REQUIRED
-            + _RULE.format(rule_id="b", rule_type="geometry_not_empty", config="{layer: lines}")
-            + _RULE.format(rule_id="c", rule_type="geometry_not_empty", config="{layer: lines}"),
+            + rule("b", "geometry_not_empty", "{layer: lines}")
+            + rule("c", "geometry_not_empty", "{layer: lines}"),
             (
                 (
                     "duplicate_prerequisite_provider",
@@ -427,7 +380,7 @@ def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -
             id="geometry_not_empty-repeated-selector-and-duplicate-provider",
         ),
         pytest.param(
-            _RULE.format(rule_id="a", rule_type="coordinate_range", config="{}"),
+            rule("a", "coordinate_range", "{}"),
             (
                 _MISSING_BOUNDARY,
                 (
@@ -444,7 +397,7 @@ def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -
             id="coordinate_range-missing-layer-and-boundary",
         ),
         pytest.param(
-            _RULE.format(rule_id="a", rule_type="within_boundary", config="lines"),
+            rule("a", "within_boundary", "lines"),
             (
                 _MISSING_BOUNDARY,
                 (
@@ -456,7 +409,7 @@ def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -
             id="within_boundary-needs-boundary-even-with-invalid-config",
         ),
         pytest.param(
-            _RULE.format(rule_id="a", rule_type="unique_values", config="{unexpected: 1}"),
+            rule("a", "unique_values", "{unexpected: 1}"),
             (
                 (
                     "invalid_field_name",
@@ -499,10 +452,8 @@ def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -
         pytest.param(
             _LINES_REQUIRED
             + _LINE_ID_REQUIRED
-            + _RULE.format(
-                rule_id="c",
-                rule_type="unique_values",
-                config="{layer: lines, field: '', null_policy: " + "x" * 4097 + "}",
+            + rule(
+                "c", "unique_values", "{layer: lines, field: '', null_policy: " + "x" * 4097 + "}"
             ),
             (
                 (
@@ -526,16 +477,8 @@ def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -
         pytest.param(
             _LINES_REQUIRED
             + _LINE_ID_REQUIRED
-            + _RULE.format(
-                rule_id="c",
-                rule_type="unique_values",
-                config="{layer: lines, field: line_id, null_policy: reject}",
-            )
-            + _RULE.format(
-                rule_id="d",
-                rule_type="unique_values",
-                config="{layer: lines, field: line_id, null_policy: ignore}",
-            ),
+            + rule("c", "unique_values", "{layer: lines, field: line_id, null_policy: reject}")
+            + rule("d", "unique_values", "{layer: lines, field: line_id, null_policy: ignore}"),
             (
                 (
                     "repeated_rule_selector",
@@ -552,11 +495,7 @@ def _contract(rules: str, boundary: str = "", expected_crs: str = "EPSG:2180") -
         ),
         pytest.param(
             _LINES_REQUIRED
-            + _RULE.format(
-                rule_id="b",
-                rule_type="unique_values",
-                config="{layer: lines, field: line_id, null_policy: reject}",
-            ),
+            + rule("b", "unique_values", "{layer: lines, field: line_id, null_policy: reject}"),
             (
                 (
                     "missing_prerequisite_provider",
@@ -572,7 +511,7 @@ def test_rule_type_diagnostics_keep_their_exact_wording(
     rules: str,
     expected: tuple[tuple[str, str, str], ...],
 ) -> None:
-    assert _diagnostics(_contract(rules)) == expected
+    assert _diagnostics(contract(rules)) == expected
 
 
 @pytest.mark.parametrize(
@@ -580,8 +519,8 @@ def test_rule_type_diagnostics_keep_their_exact_wording(
     [
         pytest.param(
             _LINES_SPATIALLY_USABLE
-            + _RULE.format(rule_id="f", rule_type="within_boundary", config="{layer: lines}")
-            + _RULE.format(rule_id="g", rule_type="within_boundary", config="{layer: lines}"),
+            + rule("f", "within_boundary", "{layer: lines}")
+            + rule("g", "within_boundary", "{layer: lines}"),
             (
                 (
                     "repeated_rule_selector",
@@ -597,8 +536,7 @@ def test_rule_type_diagnostics_keep_their_exact_wording(
             id="within_boundary-repeated-selector",
         ),
         pytest.param(
-            _LINES_REQUIRED
-            + _RULE.format(rule_id="b", rule_type="coordinate_range", config="{layer: lines}"),
+            _LINES_REQUIRED + rule("b", "coordinate_range", "{layer: lines}"),
             (
                 (
                     "missing_prerequisite_provider",
@@ -624,14 +562,14 @@ def test_boundary_rule_type_plan_diagnostics_keep_their_exact_wording(
     rules: str,
     expected: tuple[tuple[str, str, str], ...],
 ) -> None:
-    assert _diagnostics(_contract(rules, _BOUNDARY)) == expected
+    assert _diagnostics(contract(rules, boundary=_BOUNDARY)) == expected
 
 
 @pytest.mark.parametrize(
     ("rules", "expected_crs", "expected"),
     [
         pytest.param(
-            _RULE.format(rule_id="a", rule_type="endpoint_near_feature", config="{unexpected: 1}"),
+            rule("a", "endpoint_near_feature", "{unexpected: 1}"),
             "EPSG:2180",
             (
                 (
@@ -673,10 +611,10 @@ def test_boundary_rule_type_plan_diagnostics_keep_their_exact_wording(
             id="endpoint_near_feature-missing-fields-are-also-invalid",
         ),
         pytest.param(
-            _RULE.format(
-                rule_id="a",
-                rule_type="endpoint_near_feature",
-                config="{line_layer: '', target_layer: " + "x" * 4097 + ", max_distance_m: 0}",
+            rule(
+                "a",
+                "endpoint_near_feature",
+                "{line_layer: '', target_layer: " + "x" * 4097 + ", max_distance_m: 0}",
             ),
             "EPSG:2180",
             (
@@ -699,10 +637,10 @@ def test_boundary_rule_type_plan_diagnostics_keep_their_exact_wording(
             id="endpoint_near_feature-empty-layer-oversized-layer-and-zero-distance",
         ),
         pytest.param(
-            _RULE.format(
-                rule_id="a",
-                rule_type="endpoint_near_feature",
-                config="{line_layer: lines, target_layer: points, max_distance_m: .inf}",
+            rule(
+                "a",
+                "endpoint_near_feature",
+                "{line_layer: lines, target_layer: points, max_distance_m: .inf}",
             ),
             "EPSG:2180",
             (
@@ -715,7 +653,7 @@ def test_boundary_rule_type_plan_diagnostics_keep_their_exact_wording(
             id="endpoint_near_feature-infinite-distance",
         ),
         pytest.param(
-            _RULE.format(rule_id="a", rule_type="endpoint_near_feature", config="lines"),
+            rule("a", "endpoint_near_feature", "lines"),
             "EPSG:4326",
             (
                 _INVALID_ENDPOINT_CRS,
@@ -730,15 +668,15 @@ def test_boundary_rule_type_plan_diagnostics_keep_their_exact_wording(
         pytest.param(
             _LINES_SPATIALLY_USABLE
             + _POINTS_SPATIALLY_USABLE
-            + _RULE.format(
-                rule_id="near",
-                rule_type="endpoint_near_feature",
-                config="{line_layer: lines, target_layer: points, max_distance_m: 5}",
+            + rule(
+                "near",
+                "endpoint_near_feature",
+                "{line_layer: lines, target_layer: points, max_distance_m: 5}",
             )
-            + _RULE.format(
-                rule_id="nearer",
-                rule_type="endpoint_near_feature",
-                config="{line_layer: lines, target_layer: points, max_distance_m: 1}",
+            + rule(
+                "nearer",
+                "endpoint_near_feature",
+                "{line_layer: lines, target_layer: points, max_distance_m: 1}",
             ),
             "EPSG:2180",
             (
@@ -757,10 +695,10 @@ def test_boundary_rule_type_plan_diagnostics_keep_their_exact_wording(
         ),
         pytest.param(
             _LINES_SPATIALLY_USABLE
-            + _RULE.format(
-                rule_id="near",
-                rule_type="endpoint_near_feature",
-                config="{line_layer: lines, target_layer: points, max_distance_m: 5}",
+            + rule(
+                "near",
+                "endpoint_near_feature",
+                "{line_layer: lines, target_layer: points, max_distance_m: 5}",
             ),
             "EPSG:2180",
             (
@@ -794,7 +732,7 @@ def test_endpoint_near_feature_diagnostics_keep_their_exact_wording(
     expected_crs: str,
     expected: tuple[tuple[str, str, str], ...],
 ) -> None:
-    assert _diagnostics(_contract(rules, expected_crs=expected_crs)) == expected
+    assert _diagnostics(contract(rules, expected_crs=expected_crs)) == expected
 
 
 _INVALID_EXPECTED_TYPE = (
@@ -830,65 +768,49 @@ _UNKNOWN_RULE_TYPE = (
     ("rules", "boundary", "expected"),
     [
         pytest.param(
-            _RULE.format(
-                rule_id="a",
-                rule_type="field_types",
-                config="{layer: '', field: line_id, expected_type: [string]}",
-            ),
-            "",
+            rule("a", "field_types", "{layer: '', field: line_id, expected_type: [string]}"),
+            None,
             (_INVALID_EXPECTED_TYPE, _INVALID_LAYER_NAME),
             id="expected_type-sequence",
         ),
         pytest.param(
-            _RULE.format(
-                rule_id="a",
-                rule_type="field_types",
-                config="{layer: '', field: line_id, expected_type: {string: 1}}",
-            ),
-            "",
+            rule("a", "field_types", "{layer: '', field: line_id, expected_type: {string: 1}}"),
+            None,
             (_INVALID_EXPECTED_TYPE, _INVALID_LAYER_NAME),
             id="expected_type-mapping",
         ),
         pytest.param(
-            _RULE.format(
-                rule_id="a",
-                rule_type="unique_values",
-                config="{layer: '', field: line_id, null_policy: [reject]}",
-            ),
-            "",
+            rule("a", "unique_values", "{layer: '', field: line_id, null_policy: [reject]}"),
+            None,
             (_INVALID_LAYER_NAME, _INVALID_NULL_POLICY),
             id="null_policy-sequence",
         ),
         pytest.param(
-            _RULE.format(
-                rule_id="a",
-                rule_type="unique_values",
-                config="{layer: '', field: line_id, null_policy: {reject: 1}}",
-            ),
-            "",
+            rule("a", "unique_values", "{layer: '', field: line_id, null_policy: {reject: 1}}"),
+            None,
             (_INVALID_LAYER_NAME, _INVALID_NULL_POLICY),
             id="null_policy-mapping",
         ),
         pytest.param(
-            _RULE.format(rule_id="A", rule_type="[field_types]", config="{}"),
-            "",
+            rule("A", "[field_types]", "{}"),
+            None,
             (_INVALID_RULE_ID, _UNKNOWN_RULE_TYPE),
             id="rule-type-sequence",
         ),
         pytest.param(
-            _RULE.format(rule_id="A", rule_type="{field_types: 1}", config="{}"),
+            rule("A", "{field_types: 1}", "{}"),
             _BOUNDARY,
             (_INVALID_RULE_ID, _UNKNOWN_RULE_TYPE),
             id="rule-type-mapping-with-boundary",
         ),
         pytest.param(
-            _RULE.format(rule_id="A", rule_type="[within_boundary]", config="{layer: lines}"),
-            "",
+            rule("A", "[within_boundary]", "{layer: lines}"),
+            None,
             (_INVALID_RULE_ID, _UNKNOWN_RULE_TYPE),
             id="rule-type-sequence-does-not-need-a-boundary",
         ),
         pytest.param(
-            _RULE.format(rule_id="A", rule_type="{within_boundary: 1}", config="{layer: lines}"),
+            rule("A", "{within_boundary: 1}", "{layer: lines}"),
             _BOUNDARY,
             (_INVALID_RULE_ID, _UNKNOWN_RULE_TYPE),
             id="rule-type-mapping-with-boundary-need",
@@ -897,20 +819,15 @@ _UNKNOWN_RULE_TYPE = (
 )
 def test_unhashable_choice_and_rule_type_values_are_contract_validation_failures(
     rules: str,
-    boundary: str,
+    boundary: str | None,
     expected: tuple[tuple[str, str, str], ...],
 ) -> None:
-    assert _diagnostics(_contract(rules, boundary)) == expected
+    assert _diagnostics(contract(rules, boundary=boundary)) == expected
 
 
-def _diagnostics(contract: bytes) -> tuple[tuple[object, object, object], ...]:
+def _diagnostics(source: bytes) -> tuple[tuple[object, object, object], ...]:
     with pytest.raises(ContractValidationError) as error:
-        validate_through_core_and_cli(
-            b"not a supported package yet",
-            contract,
-            resource_budget=ResourceBudget.phase01_local_v1(),
-            execution_control=ExecutionControl(max_elapsed_seconds=5.0),
-        )
+        load_validation_contract(source)
 
     diagnostics = error.value.details["diagnostics"]
     assert isinstance(diagnostics, tuple)
@@ -923,18 +840,14 @@ def _diagnostics(contract: bytes) -> tuple[tuple[object, object, object], ...]:
 def test_missing_boundary_contract_failure_is_byte_identical_to_its_golden(
     tmp_path: Path,
 ) -> None:
-    contract = tmp_path / "contract.yml"
-    contract.write_bytes(
-        _contract(
-            _RULE.format(
-                rule_id="lines_in_range", rule_type="coordinate_range", config="{layer: lines}"
-            ),
-        )
+    contract_path = tmp_path / "contract.yml"
+    contract_path.write_bytes(
+        contract(rule("lines_in_range", "coordinate_range", "{layer: lines}"))
     )
 
     cli = CliRunner().invoke(
         click_cli,
-        ["validate", "-", "--contract", str(contract), "--error-format", "json"],
+        ["validate", "-", "--contract", str(contract_path), "--error-format", "json"],
         input=b"not a supported package yet",
     )
 

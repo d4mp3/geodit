@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import pytest
 
+from support.contracts import contract, rule
+
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
@@ -14,17 +16,11 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 @pytest.fixture
 def valid_contract_bytes() -> bytes:
     # Baseline valid contract used as canonical fixture across determinism and negative tests.
-    return b"""
-schema_version: 1
-contract_id: phase01-reference
-contract_version: 1.0.0
-expected_crs: EPSG:2180
-rules:
-  - rule_id: required_layers
-    type: required_layers
-    severity: error
-    suggested_action: Add the missing layer.
-    config:
-      layers:
-        - lines
-"""
+    return contract(
+        rule(
+            "required_layers",
+            "required_layers",
+            "{layers: [lines]}",
+            suggested_action="Add the missing layer.",
+        )
+    )

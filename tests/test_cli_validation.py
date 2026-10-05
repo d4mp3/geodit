@@ -4,47 +4,34 @@ import json
 from hashlib import sha256
 from pathlib import Path
 
-import numpy as np
-import pyogrio.raw
 from click.testing import CliRunner
 
 import geolint_core
 from geolint_cli.main import click_cli as cli
+from support.contracts import contract, rule
+from support.dataset_artifacts import Layer, geopackage
+from support.validation import validate
 
 
-def _write_geopackage(path: Path, *layer_names: str) -> None:
-    for index, layer_name in enumerate(layer_names):
-        pyogrio.raw.write(
-            path,
-            None,
-            [np.asarray([f"value-{index}"], dtype=object)],
-            ["value"],
-            layer=layer_name,
-            driver="GPKG",
-            append=index > 0,
-        )
+def _layer(name: str) -> Layer:
+    return Layer(name, {"value": ["value-0"]})
 
 
 def _contract_bytes() -> bytes:
-    return b"""\
-schema_version: 1
-contract_id: phase01-reference
-contract_version: 1.0.0
-expected_crs: EPSG:2180
-rules:
-  - rule_id: lines_required
-    type: required_layers
-    severity: error
-    suggested_action: Add the missing lines layer.
-    config:
-      layers: [lines]
-"""
+    return contract(
+        rule(
+            "lines_required",
+            "required_layers",
+            "{layers: [lines]}",
+            suggested_action="Add the missing lines layer.",
+        )
+    )
 
 
 def test_validate_emits_canonical_json_for_pass(tmp_path: Path) -> None:
     delivery_path = tmp_path / "delivery.gpkg"
     contract_path = tmp_path / "contract.yml"
-    _write_geopackage(delivery_path, "lines")
+    geopackage(delivery_path, _layer("lines"))
     contract_bytes = _contract_bytes()
     contract_path.write_bytes(contract_bytes)
 
@@ -52,12 +39,7 @@ def test_validate_emits_canonical_json_for_pass(tmp_path: Path) -> None:
         cli,
         ["validate", str(delivery_path), "-c", str(contract_path)],
     )
-    provenance = geolint_core.validate_delivery_package(
-        delivery_path.read_bytes(),
-        contract_bytes,
-        resource_budget=geolint_core.ResourceBudget.phase01_local_v1(),
-        execution_control=geolint_core.ExecutionControl(max_elapsed_seconds=10),
-    ).provenance
+    provenance = validate(delivery_path.read_bytes(), contract_bytes).provenance
 
     expected_document = {
         "findings": [],
@@ -116,7 +98,7 @@ def test_validate_emits_canonical_json_for_pass(tmp_path: Path) -> None:
 def test_v_alias_emits_required_layers_fail(tmp_path: Path) -> None:
     delivery_path = tmp_path / "delivery.gpkg"
     contract_path = tmp_path / "contract.yml"
-    _write_geopackage(delivery_path, "points")
+    geopackage(delivery_path, _layer("points"))
     contract_path.write_bytes(_contract_bytes())
 
     result = CliRunner().invoke(
@@ -164,7 +146,7 @@ def test_v_alias_emits_required_layers_fail(tmp_path: Path) -> None:
 def test_invalid_contract_is_distinct_from_a_completed_fail(tmp_path: Path) -> None:
     delivery_path = tmp_path / "delivery.gpkg"
     contract_path = tmp_path / "contract.yml"
-    _write_geopackage(delivery_path, "lines")
+    geopackage(delivery_path, _layer("lines"))
     contract_path.write_bytes(b"not: a validation contract\n")
 
     result = CliRunner().invoke(
@@ -181,7 +163,7 @@ def test_invalid_contract_is_distinct_from_a_completed_fail(tmp_path: Path) -> N
 
 def test_unreadable_contract_uses_contract_exit_category(tmp_path: Path) -> None:
     delivery_path = tmp_path / "delivery.gpkg"
-    _write_geopackage(delivery_path, "lines")
+    geopackage(delivery_path, _layer("lines"))
 
     result = CliRunner().invoke(
         cli,
@@ -196,7 +178,7 @@ def test_unreadable_contract_uses_contract_exit_category(tmp_path: Path) -> None
 def test_empty_contract_uses_contract_exit_category(tmp_path: Path) -> None:
     delivery_path = tmp_path / "delivery.gpkg"
     contract_path = tmp_path / "contract.yml"
-    _write_geopackage(delivery_path, "lines")
+    geopackage(delivery_path, _layer("lines"))
     contract_path.write_bytes(b"")
 
     result = CliRunner().invoke(

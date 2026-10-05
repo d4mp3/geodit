@@ -14,36 +14,30 @@ from geolint_core import (
     ValidationContract,
     load_validation_contract,
 )
+from support.contracts import contract, rule
 
-_CONTRACT = b"""\
-schema_version: 1
-contract_id: phase01-reference
-contract_version: 1.0.0
-expected_crs: EPSG:2180
-rules:
-  - rule_id: line_id_text
-    type: field_types
-    severity: error
-    suggested_action: Store line_id as text.
-    config: {layer: lines, field: line_id, expected_type: string}
-  - rule_id: line_id_required
-    type: required_columns
-    severity: error
-    suggested_action: Add line_id.
-    config: {layer: lines, columns: [line_id]}
-  - rule_id: lines_required
-    type: required_layers
-    severity: error
-    suggested_action: Add lines.
-    config: {layers: [lines]}
-"""
+_CONTRACT = contract(
+    rule(
+        "line_id_text",
+        "field_types",
+        "{layer: lines, field: line_id, expected_type: string}",
+        suggested_action="Store line_id as text.",
+    ),
+    rule(
+        "line_id_required",
+        "required_columns",
+        "{layer: lines, columns: [line_id]}",
+        suggested_action="Add line_id.",
+    ),
+    rule("lines_required", "required_layers", "{layers: [lines]}", suggested_action="Add lines."),
+)
 
 
 def test_valid_contract_exposes_its_rule_identifiers_and_rule_types_in_declaration_order() -> None:
-    contract = load_validation_contract(_CONTRACT)
+    loaded = load_validation_contract(_CONTRACT)
 
-    assert isinstance(contract, ValidationContract)
-    assert list(contract.rule_types.items()) == [
+    assert isinstance(loaded, ValidationContract)
+    assert list(loaded.rule_types.items()) == [
         ("line_id_text", "field_types"),
         ("line_id_required", "required_columns"),
         ("lines_required", "required_layers"),
@@ -51,13 +45,13 @@ def test_valid_contract_exposes_its_rule_identifiers_and_rule_types_in_declarati
 
 
 def test_validation_contract_is_immutable_through_its_public_interface() -> None:
-    contract = load_validation_contract(_CONTRACT)
+    loaded = load_validation_contract(_CONTRACT)
 
     with pytest.raises(FrozenInstanceError):
-        cast(Any, contract).rule_types = {}
+        cast(Any, loaded).rule_types = {}
     with pytest.raises(TypeError):
-        cast(MutableMapping[str, str], contract.rule_types)["lines_required"] = "unique_values"
-    assert contract.rule_types["lines_required"] == "required_layers"
+        cast(MutableMapping[str, str], loaded.rule_types)["lines_required"] = "unique_values"
+    assert loaded.rule_types["lines_required"] == "required_layers"
 
 
 @pytest.mark.parametrize("contract_bytes", [b"", bytearray(_CONTRACT), _CONTRACT.decode()])

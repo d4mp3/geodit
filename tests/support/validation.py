@@ -1,4 +1,4 @@
-"""Exercise generated acceptance inputs through the public core and CLI."""
+"""Validate through the public core, alone or alongside the CLI."""
 
 from __future__ import annotations
 
@@ -22,18 +22,42 @@ from geolint_core import (
     validate_delivery_package,
 )
 
+# Generous enough for slow hosts; tests about the deadline pass their own ExecutionControl.
+DEADLINE_SECONDS = 60.0
+
+
+def validate(
+    package: bytes,
+    contract: bytes,
+    *,
+    resource_budget: ResourceBudget | None = None,
+    execution_control: ExecutionControl | None = None,
+) -> ValidationResult:
+    """Validate through the public core with the baseline ResourceBudget and a deadline."""
+
+    resource_budget, execution_control = _baseline(resource_budget, execution_control)
+    return validate_delivery_package(
+        package,
+        contract,
+        resource_budget=resource_budget,
+        execution_control=execution_control,
+    )
+
 
 def validate_through_core_and_cli(
     package: bytes,
     contract: bytes,
     *,
-    resource_budget: ResourceBudget,
-    execution_control: ExecutionControl,
+    resource_budget: ResourceBudget | None = None,
+    execution_control: ExecutionControl | None = None,
 ) -> ValidationResult:
+    """Validate like `validate` and prove that contract loading and the CLI agree."""
+
+    resource_budget, execution_control = _baseline(resource_budget, execution_control)
     result: ValidationResult | None = None
     failure: ContractValidationError | TechnicalFailure | None = None
     try:
-        result = validate_delivery_package(
+        result = validate(
             package,
             contract,
             resource_budget=resource_budget,
@@ -115,3 +139,12 @@ def validate_through_core_and_cli(
     assert cli.stderr_bytes == b""
     assert cli.stdout_bytes == serialize_validation_result_json(result)
     return result
+
+
+def _baseline(
+    resource_budget: ResourceBudget | None, execution_control: ExecutionControl | None
+) -> tuple[ResourceBudget, ExecutionControl]:
+    return (
+        ResourceBudget.phase01_local_v1() if resource_budget is None else resource_budget,
+        ExecutionControl(DEADLINE_SECONDS) if execution_control is None else execution_control,
+    )

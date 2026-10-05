@@ -6,43 +6,35 @@ from hashlib import sha256
 from pathlib import Path
 from typing import cast
 
-import numpy as np
 import pyogrio
-import pyogrio.raw
 import pytest
 from click.testing import CliRunner
 from pyproj import CRS
-from shapely import to_wkb
 from shapely.geometry import Point
 
 from geolint_cli.main import click_cli as cli
 from geolint_core import (
     ArtifactGenerationError,
-    ExecutionControl,
-    ResourceBudget,
     ValidationResult,
     Verdict,
     serialize_validation_result_json,
-    validate_delivery_package,
     write_findings_geopackage,
 )
 from gpkg_inspector import inspect_findings
+from support.contracts import contract, rule
+from support.dataset_artifacts import Layer, geopackage
+from support.validation import validate
 
 CORPUS = Path(__file__).parent / "corpus" / "json_v1"
 
 
-def _result(case: str) -> ValidationResult:
-    return validate_delivery_package(
-        (CORPUS / "point.gpkg").read_bytes(),
-        (CORPUS / f"{case}.yml").read_bytes(),
-        resource_budget=ResourceBudget.phase01_local_v1(),
-        execution_control=ExecutionControl(10),
-    )
+def _case(case: str) -> tuple[bytes, bytes]:
+    return (CORPUS / "point.gpkg").read_bytes(), (CORPUS / f"{case}.yml").read_bytes()
 
 
 @pytest.mark.parametrize("case", ["pass", "nonblocking", "fail", "not_evaluated"])
 def test_corpus_findings_projection_is_logically_complete(tmp_path: Path, case: str) -> None:
-    result = _result(case)
+    result = validate(*_case(case))
     destination = tmp_path / "findings.gpkg"
 
     write_findings_geopackage(result, destination)
@@ -150,66 +142,50 @@ def test_corpus_findings_projection_is_logically_complete(tmp_path: Path, case: 
 
 
 def test_point_and_null_geometry_survive_in_canonical_order(tmp_path: Path) -> None:
-    package = tmp_path / "delivery.gpkg"
-    pyogrio.raw.write(
-        package,
-        np.asarray([to_wkb(Point(11, 5))], dtype=object),
-        [np.asarray([1], dtype=np.int64)],
-        ["sequence"],
-        layer="features",
-        driver="GPKG",
-        geometry_type="Point",
-        crs="EPSG:2180",
-        layer_options={"SPATIAL_INDEX": "NO"},
+    package = geopackage(
+        tmp_path / "delivery.gpkg",
+        Layer("features", {"sequence": [1]}, [Point(11, 5)], geometry_type="Point"),
+        spatial_index=False,
     )
-    contract = b"""\
-schema_version: 1
-contract_id: gpkg-projection
-contract_version: 1.0.0
-expected_crs: EPSG:2180
-boundary: {bbox: [0, 0, 10, 10]}
-rules:
-  - rule_id: features_required
-    type: required_layers
-    severity: error
-    suggested_action: Add features.
-    config: {layers: [features]}
-  - rule_id: crs_present
-    type: crs_present
-    severity: error
-    suggested_action: Set CRS.
-    config: {layer: features}
-  - rule_id: crs_matches
-    type: crs_matches
-    severity: error
-    suggested_action: Use expected CRS.
-    config: {layer: features}
-  - rule_id: geometry_not_empty
-    type: geometry_not_empty
-    severity: error
-    suggested_action: Add geometry.
-    config: {layer: features}
-  - rule_id: geometry_valid
-    type: geometry_valid
-    severity: error
-    suggested_action: Repair geometry.
-    config: {layer: features}
-  - rule_id: coordinate_range
-    type: coordinate_range
-    severity: error
-    suggested_action: Fix coordinates.
-    config: {layer: features}
-  - rule_id: missing_layer
-    type: required_layers
-    severity: warning
-    suggested_action: Add the missing layer.
-    config: {layers: [missing]}
-"""
-    result = validate_delivery_package(
-        package.read_bytes(),
-        contract,
-        resource_budget=ResourceBudget.phase01_local_v1(),
-        execution_control=ExecutionControl(10),
+    result = validate(
+        package,
+        contract(
+            rule("features_required", "required_layers", "{layers: [features]}"),
+            rule("crs_present", "crs_present", "{layer: features}", suggested_action="Set CRS."),
+            rule(
+                "crs_matches",
+                "crs_matches",
+                "{layer: features}",
+                suggested_action="Use expected CRS.",
+            ),
+            rule(
+                "geometry_not_empty",
+                "geometry_not_empty",
+                "{layer: features}",
+                suggested_action="Add geometry.",
+            ),
+            rule(
+                "geometry_valid",
+                "geometry_valid",
+                "{layer: features}",
+                suggested_action="Repair geometry.",
+            ),
+            rule(
+                "coordinate_range",
+                "coordinate_range",
+                "{layer: features}",
+                suggested_action="Fix coordinates.",
+            ),
+            rule(
+                "missing_layer",
+                "required_layers",
+                "{layers: [missing]}",
+                severity="warning",
+                suggested_action="Add the missing layer.",
+            ),
+            contract_id="gpkg-projection",
+            boundary="{bbox: [0, 0, 10, 10]}",
+        ),
     )
     assert result.verdict is Verdict.FAIL
     assert len(result.findings) == 2
@@ -229,7 +205,7 @@ rules:
 
 
 def test_writer_failure_preserves_existing_artifact_and_verdict(tmp_path: Path) -> None:
-    result = _result("fail")
+    result = validate(*_case("fail"))
     destination = tmp_path / "findings.gpkg"
     destination.write_bytes(b"original")
 
@@ -249,7 +225,7 @@ def test_writer_failure_preserves_existing_artifact_and_verdict(tmp_path: Path) 
 def test_install_failure_preserves_existing_artifact_and_cleans_stage(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    result = _result("fail")
+    result = validate(*_case("fail"))
     destination = tmp_path / "findings.gpkg"
     destination.write_bytes(b"original")
 
@@ -281,8 +257,8 @@ def test_cli_explicit_findings_artifact(tmp_path: Path, case: str, exit_code: in
         ],
     )
     assert cli_result.exit_code == exit_code
-    assert cli_result.stdout_bytes == serialize_validation_result_json(_result(case))
-    assert len(inspect_findings(destination)["rows"]) == len(_result(case).findings)
+    assert cli_result.stdout_bytes == serialize_validation_result_json(validate(*_case(case)))
+    assert len(inspect_findings(destination)["rows"]) == len(validate(*_case(case)).findings)
 
 
 def test_cli_artifact_failure_preserves_completed_verdict(tmp_path: Path) -> None:
@@ -329,6 +305,6 @@ def test_cli_generation_failure_keeps_completed_json_and_verdict(
         ],
     )
     assert cli_result.exit_code == 5
-    assert cli_result.stdout_bytes == serialize_validation_result_json(_result("fail"))
+    assert cli_result.stdout_bytes == serialize_validation_result_json(validate(*_case("fail")))
     assert b"Completed Verdict: FAIL" in cli_result.stderr_bytes
     assert not destination.exists()

@@ -4,9 +4,10 @@ from collections.abc import Mapping
 
 import pytest
 
-from conformance_surfaces import validate_through_core_and_cli
-from geolint_core import ContractValidationError, ExecutionControl, ResourceBudget, TechnicalFailure
-from stress_cases import contract, required, rule
+from geolint_core import ContractValidationError, load_validation_contract
+from support.contracts import contract, rule
+
+_REQUIRED_LINES = rule("required", "required_layers", "{layers: [lines]}")
 
 SAFEGUARDS = {
     "source_too_large": 1_048_576,
@@ -22,7 +23,7 @@ SAFEGUARDS = {
 
 
 def generated_contract(safeguard: str, quantity: int) -> bytes:
-    base = contract(required("lines"))
+    base = contract(_REQUIRED_LINES)
     if safeguard == "source_too_large":
         return base + b"\n# " + b"a" * (quantity - len(base) - 3)
     if safeguard == "too_many_nodes":
@@ -35,8 +36,9 @@ def generated_contract(safeguard: str, quantity: int) -> bytes:
         return base + b"a" * quantity + b": value\n"
     if safeguard == "too_many_rules":
         return contract(
-            "".join(
-                rule(f"r_{i}", "required_layers", f"layers: [layer_{i}]") for i in range(quantity)
+            *(
+                rule(f"r_{i}", "required_layers", f"{{layers: [layer_{i}]}}")
+                for i in range(quantity)
             )
         )
     if safeguard == "boundary_too_large":
@@ -49,26 +51,25 @@ def generated_contract(safeguard: str, quantity: int) -> bytes:
         assert len(points) == quantity
         return base + ("boundary:\n  wkt: POLYGON ((" + ",".join(points) + "))\n").encode()
     if safeguard == "text_too_large":
-        return base.replace(b"Correct the delivery.", b"a" * quantity)
+        return contract(
+            rule(
+                "required", "required_layers", "{layers: [lines]}", suggested_action="a" * quantity
+            )
+        )
     if safeguard == "identifier_too_large":
-        return base.replace(b"scheduled-stress", b"a" * quantity)
+        return contract(_REQUIRED_LINES, contract_id="a" * quantity)
     raise ValueError(safeguard)
 
 
 @pytest.mark.parametrize("safeguard", SAFEGUARDS)
 @pytest.mark.parametrize("offset", [-1, 0, 1], ids=["below", "at", "above"])
-def test_generated_contract_safeguard_through_public_core_and_cli(
+def test_generated_contract_safeguard_through_public_contract_loading(
     safeguard: str,
     offset: int,
 ) -> None:
     source = generated_contract(safeguard, SAFEGUARDS[safeguard] + offset)
     try:
-        validate_through_core_and_cli(
-            b"unsupported package",
-            source,
-            resource_budget=ResourceBudget.phase01_local_v1(),
-            execution_control=ExecutionControl(600),
-        )
+        load_validation_contract(source)
     except ContractValidationError as error:
         diagnostics = error.details["diagnostics"]
         assert isinstance(diagnostics, tuple)
@@ -81,8 +82,5 @@ def test_generated_contract_safeguard_through_public_core_and_cli(
             "mapping_key_too_large",
         }:
             assert offset == 1, codes
-    except TechnicalFailure as error:
-        assert offset < 1
-        assert error.code == "unsupported_package_format"
     else:
-        raise AssertionError("Unsupported package unexpectedly completed validation")
+        assert offset < 1

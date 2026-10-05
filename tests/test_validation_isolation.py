@@ -17,10 +17,10 @@ from geolint_core import (
     TechnicalFailure,
     ValidationResult,
     serialize_validation_result_json,
-    validate_delivery_package,
     write_findings_geopackage,
 )
 from gpkg_inspector import inspect_findings
+from support.validation import validate
 
 _CORPUS = Path(__file__).parent / "conformance" / "v1"
 _WAIT_SECONDS = 20
@@ -60,21 +60,14 @@ def _cases() -> list[_Case]:
     ]
 
 
-def _validate(case: _Case, cancellation: _Cancellation | None = None) -> ValidationResult:
-    return validate_delivery_package(
-        case.package,
-        case.contract,
-        resource_budget=case.budget,
-        execution_control=ExecutionControl(60, cancellation),
-    )
-
-
 @pytest.mark.parametrize("cancel_one", [False, True])
 def test_overlapping_calls_isolate_results_controls_and_temporary_resources(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel_one: bool
 ) -> None:
     cases = _cases()
-    references = [_validate(case) for case in cases]
+    references = [
+        validate(case.package, case.contract, resource_budget=case.budget) for case in cases
+    ]
     assert [result.verdict for result in references] == ["pass", "fail", "fail"]
     assert references[0].findings == ()
     assert any(f.rule_id == "lines_geometry_valid" for f in references[1].findings)
@@ -109,7 +102,13 @@ def test_overlapping_calls_isolate_results_controls_and_temporary_resources(
 
     def run(index: int, cancellation: _Cancellation) -> ValidationResult:
         worker.index, worker.held, worker.queried = index, False, False
-        return _validate(cases[index], cancellation)
+        case = cases[index]
+        return validate(
+            case.package,
+            case.contract,
+            resource_budget=case.budget,
+            execution_control=ExecutionControl(60, cancellation),
+        )
 
     monkeypatch.setattr(pyogrio.raw, "read", held_native_read)
     monkeypatch.setattr(STRtree, "query_nearest", overlapping_nearest)

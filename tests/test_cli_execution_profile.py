@@ -4,39 +4,30 @@ import json
 from dataclasses import fields
 from pathlib import Path
 
-import numpy as np
-import pyogrio.raw
 from click.testing import CliRunner
 
 from geolint_cli.main import click_cli as cli
 from geolint_core import ResourceBudget
+from support.contracts import contract, rule
+from support.dataset_artifacts import Layer, geopackage
 
 
 def _inputs(tmp_path: Path) -> tuple[Path, Path]:
     package = tmp_path / "delivery.gpkg"
-    contract = tmp_path / "contract.yml"
-    pyogrio.raw.write(
-        package,
-        None,
-        [np.asarray(["a"], dtype=object)],
-        ["value"],
-        layer="lines",
-        driver="GPKG",
+    contract_path = tmp_path / "contract.yml"
+    geopackage(package, Layer("lines", {"value": ["a"]}))
+    contract_path.write_bytes(
+        contract(
+            rule(
+                "lines_required",
+                "required_layers",
+                "{layers: [lines]}",
+                suggested_action="Add lines.",
+            ),
+            contract_id="cli-profile",
+        )
     )
-    contract.write_bytes(b"""\
-schema_version: 1
-contract_id: cli-profile
-contract_version: 1.0.0
-expected_crs: EPSG:2180
-rules:
-  - rule_id: lines_required
-    type: required_layers
-    severity: error
-    suggested_action: Add lines.
-    config:
-      layers: [lines]
-""")
-    return package, contract
+    return package, contract_path
 
 
 def _profile() -> dict[str, object]:

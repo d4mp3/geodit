@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from shutil import copyfile
+from shutil import copyfile, copytree
 from subprocess import run
 from sys import executable
 from typing import NoReturn
@@ -45,8 +45,9 @@ def test_stress_command_blocks_an_immutable_profile_mismatch(
     tmp_path: Path,
     mismatch: str,
 ) -> None:
-    for name in ("stress_runner.py", "stress_cases.py", "conformance_surfaces.py"):
+    for name in ("stress_runner.py", "stress_cases.py"):
         copyfile(Path("tests") / name, tmp_path / name)
+    copytree(Path("tests/support"), tmp_path / "support")
     reference = json.loads(Path("tests/stress_reference.json").read_bytes())
     if mismatch == "budget":
         reference["resource_budget"]["max_layers"] = 33

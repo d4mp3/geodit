@@ -8,6 +8,7 @@ from typing import get_type_hints
 import pytest
 
 from geolint_core._rule_types import REGISTRY
+from support.contracts import contract, rule
 
 _HISTORICAL_RULE_TYPES = {
     "required_layers",
@@ -38,52 +39,49 @@ def test_the_registry_holds_exactly_the_historical_sealed_set() -> None:
     assert set(REGISTRY) == _HISTORICAL_RULE_TYPES
 
 
-_CONTRACT_HEADER = (
-    b"schema_version: 1\n"
-    b"contract_id: phase01-reference\n"
-    b"contract_version: 1.0.0\n"
-    b"expected_crs: EPSG:2180\n"
-)
-
-
 @pytest.mark.parametrize(
-    "contract",
+    "contract_bytes",
     [
         pytest.param(
-            _CONTRACT_HEADER + b"rules:\n"
-            b"  - {rule_id: lines_required, type: required_layers, severity: error,\n"
-            b"     suggested_action: Add lines., config: {layers: [lines]}}\n",
+            contract(
+                rule(
+                    "lines_required",
+                    "required_layers",
+                    "{layers: [lines]}",
+                    suggested_action="Add lines.",
+                )
+            ),
             id="layer-rule",
         ),
         pytest.param(
-            _CONTRACT_HEADER + b"boundary: {bbox: [100000, 100000, 900000, 900000]}\n"
-            b"rules:\n"
-            + b"".join(
-                b"  - {rule_id: lines_%s, type: %s, severity: error,\n"
-                b"     suggested_action: Fix lines., config: {%s}}\n" % (name, name, config)
-                for name, config in (
-                    (b"required_layers", b"layers: [lines]"),
-                    (b"crs_present", b"layer: lines"),
-                    (b"crs_matches", b"layer: lines"),
-                    (b"geometry_not_empty", b"layer: lines"),
-                    (b"geometry_valid", b"layer: lines"),
-                    (b"coordinate_range", b"layer: lines"),
-                    (b"within_boundary", b"layer: lines"),
-                )
+            contract(
+                *(
+                    rule(f"lines_{name}", name, config, suggested_action="Fix lines.")
+                    for name, config in (
+                        ("required_layers", "{layers: [lines]}"),
+                        ("crs_present", "{layer: lines}"),
+                        ("crs_matches", "{layer: lines}"),
+                        ("geometry_not_empty", "{layer: lines}"),
+                        ("geometry_valid", "{layer: lines}"),
+                        ("coordinate_range", "{layer: lines}"),
+                        ("within_boundary", "{layer: lines}"),
+                    )
+                ),
+                boundary="{bbox: [100000, 100000, 900000, 900000]}",
             ),
             id="bbox-boundary",
         ),
     ],
 )
 def test_package_import_and_contract_loading_import_no_native_geometry_or_projection_library(
-    contract: bytes,
+    contract_bytes: bytes,
 ) -> None:
     probe = (
         "import sys\n"
         "def native(): return sorted(n for n in ('shapely', 'pyproj') if n in sys.modules)\n"
         "import geolint_core\n"
         "print('package', native())\n"
-        f"geolint_core.load_validation_contract({contract!r})\n"
+        f"geolint_core.load_validation_contract({contract_bytes!r})\n"
         "print('contract', native())\n"
     )
 

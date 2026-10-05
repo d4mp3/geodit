@@ -9,14 +9,8 @@ import pytest
 from click.testing import CliRunner
 
 from geolint_cli.main import click_cli as cli
-from geolint_core import (
-    ExecutionControl,
-    ResourceBudget,
-    RuleOutcomeStatus,
-    Verdict,
-    serialize_validation_result_json,
-    validate_delivery_package,
-)
+from geolint_core import RuleOutcomeStatus, Verdict, serialize_validation_result_json
+from support.validation import validate
 
 CORPUS = Path(__file__).parent / "corpus" / "json_v1"
 
@@ -50,11 +44,9 @@ def test_canonical_json_goldens_through_public_core_and_real_cli(
     assert f"sha256:{sha256(package).hexdigest()}" == manifest["delivery_package_sha256"]
     assert f"sha256:{sha256(contract).hexdigest()}" == case_metadata["contract_sha256"]
 
-    result = validate_delivery_package(
+    result = validate(
         package,
         contract,
-        resource_budget=ResourceBudget.phase01_local_v1(),
-        execution_control=ExecutionControl(max_elapsed_seconds=10),
     )
     canonical_bytes = serialize_validation_result_json(result)
     cli_result = CliRunner().invoke(

@@ -4,79 +4,40 @@ from collections.abc import Mapping
 from hashlib import sha256
 from pathlib import Path
 
-import numpy as np
-import pyogrio.raw
 import pytest
 
-from geolint_core import (
-    ContractValidationError,
-    ExecutionControl,
-    ResourceBudget,
-    RuleOutcomeStatus,
-    Severity,
-    ValidationResult,
-    Verdict,
-    validate_delivery_package,
-)
+from geolint_core import ContractValidationError, RuleOutcomeStatus, Severity, Verdict
+from support.contracts import contract, rule
+from support.dataset_artifacts import Layer, geopackage
+from support.validation import validate
 
 
-def _geopackage_bytes(path: Path, *layer_names: str) -> bytes:
-    for index, layer_name in enumerate(layer_names):
-        pyogrio.raw.write(
-            path,
-            None,
-            [np.asarray([f"value-{index}"], dtype=object)],
-            ["value"],
-            layer=layer_name,
-            driver="GPKG",
-            append=index > 0,
-        )
-    return path.read_bytes()
-
-
-def _contract_bytes(rules: str) -> bytes:
-    return f"""\
-schema_version: 1
-contract_id: phase01-reference
-contract_version: 1.0.0
-expected_crs: EPSG:2180
-rules:
-{rules}
-""".encode()
-
-
-def _validate(package_bytes: bytes, contract_bytes: bytes) -> ValidationResult:
-    return validate_delivery_package(
-        package_bytes,
-        contract_bytes,
-        resource_budget=ResourceBudget.phase01_local_v1(),
-        execution_control=ExecutionControl(max_elapsed_seconds=1.0),
-    )
+def _layers(*names: str) -> list[Layer]:
+    return [Layer(name, {"value": [f"value-{index}"]}) for index, name in enumerate(names)]
 
 
 def test_missing_required_layers_produce_a_complete_deterministic_result(
     tmp_path: Path,
 ) -> None:
-    package_bytes = _geopackage_bytes(tmp_path / "source.gpkg", "points", "extra")
-    contract_bytes = _contract_bytes(
-        """\
-  - rule_id: lines_required
-    type: required_layers
-    severity: error
-    suggested_action: Add the missing lines layer.
-    config:
-      layers: [lines, points]
-  - rule_id: exact_case_required
-    type: required_layers
-    severity: warning
-    suggested_action: Preserve the declared layer name.
-    config:
-      layers: [Points]
-"""
+    package_bytes = geopackage(tmp_path / "source.gpkg", *_layers("points", "extra"))
+    contract_bytes = contract(
+        rule(
+            "lines_required",
+            "required_layers",
+            "{layers: [lines, points]}",
+            suggested_action="Add the missing lines layer.",
+        ),
+        rule(
+            "exact_case_required",
+            "required_layers",
+            "{layers: [Points]}",
+            severity="warning",
+            suggested_action="Preserve the declared layer name.",
+        ),
     )
 
-    first = _validate(package_bytes, contract_bytes)
-    second = _validate(package_bytes, contract_bytes)
+    first = validate(package_bytes, contract_bytes)
+    second = validate(package_bytes, contract_bytes)
 
     assert first == second
     assert first.verdict is Verdict.FAIL
@@ -131,19 +92,18 @@ def test_missing_required_layers_produce_a_complete_deterministic_result(
 def test_non_blocking_missing_layer_produces_pass_with_a_finding(
     tmp_path: Path,
 ) -> None:
-    package_bytes = _geopackage_bytes(tmp_path / "source.gpkg", "points", "extra")
-    contract_bytes = _contract_bytes(
-        """\
-  - rule_id: optional_lookup
-    type: required_layers
-    severity: warning
-    suggested_action: Add the lookup layer when available.
-    config:
-      layers: [lookup]
-"""
+    package_bytes = geopackage(tmp_path / "source.gpkg", *_layers("points", "extra"))
+    contract_bytes = contract(
+        rule(
+            "optional_lookup",
+            "required_layers",
+            "{layers: [lookup]}",
+            severity="warning",
+            suggested_action="Add the lookup layer when available.",
+        )
     )
 
-    result = _validate(package_bytes, contract_bytes)
+    result = validate(package_bytes, contract_bytes)
 
     assert result.verdict is Verdict.PASS
     assert len(result.findings) == 1
@@ -182,24 +142,17 @@ def test_invalid_required_layers_config_is_a_contract_validation_failure(
     config: str,
     expected_code: str,
 ) -> None:
-    contract_bytes = _contract_bytes(
-        f"""\
-  - rule_id: lines_required
-    type: required_layers
-    severity: error
-    suggested_action: Add the missing lines layer.
-    config:
-{config}
-"""
+    contract_bytes = contract(
+        rule(
+            "lines_required",
+            "required_layers",
+            "\n" + config,
+            suggested_action="Add the missing lines layer.",
+        )
     )
 
     with pytest.raises(ContractValidationError) as error:
-        validate_delivery_package(
-            b"unsupported delivery package",
-            contract_bytes,
-            resource_budget=ResourceBudget.phase01_local_v1(),
-            execution_control=ExecutionControl(max_elapsed_seconds=1.0),
-        )
+        validate(b"unsupported delivery package", contract_bytes)
 
     diagnostics = error.value.details["diagnostics"]
     assert isinstance(diagnostics, tuple)
