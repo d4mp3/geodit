@@ -148,7 +148,7 @@ real CLI and public core use the same inputs and expected results.
 | 28 | Small synchronous immutable-bytes entrypoint | `src/geolint_core/__init__.py`; `test_public_validation_boundary.py`; C |
 | 29 | Immutable public values and typed failures | `test_public_validation_boundary.py` nested immutability; `test_conformance_failures.py` |
 | 30 | Core excludes web/storage/workflow dependencies | E6; `pyproject.toml`; public inputs have no transport or workflow objects |
-| 31 | Strict contract with deterministic diagnostics | `test_validation_contract_loading.py`, `test_generated_contract_safeguards.py` |
+| 31 | Strict contract with deterministic diagnostics | `test_validation_contract_loading.py`, `test_generated_contract_safeguards.py`; display-safe paths and fixed messages in `test_display_safe_contract_diagnostics.py` |
 | 32 | Explicit contract and Rule metadata | `test_validation_contract_loading.py`; C `contracts/reference.yml` |
 | 33 | Reject unknown fields, YAML features and ambiguous dependencies | `test_validation_contract_loading.py`, `test_rule_dependency_planning.py` |
 | 34 | Eleven sealed built-in Rule types | C manifest coverage check; Rule table below; E6 private catalog |
@@ -270,8 +270,10 @@ invalid Validation Contract fails while loading, before any validation starts;
 deadline and cancellation are observed from the start of validation. Input,
 engine and interruption failures expose no Validation Result. Artifact
 generation consumes a completed result; its failure cannot change the Verdict.
-CLI exit codes, safe presentation and filesystem policies belong to the adapter
-and are covered separately by A.
+Contract Validation Failure diagnostics are display-safe as the core states them:
+paths use only schema-declared names and indexes, with `<field>` for any other
+key, and messages are fixed texts. CLI exit codes, presentation bounds and
+filesystem policies belong to the adapter and are covered separately by A.
 
 ### Certified destination
 

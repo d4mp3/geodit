@@ -2,10 +2,22 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from enum import Enum
 from types import MappingProxyType
 from typing import NoReturn
 
 from geolint_core._errors import ContractValidationError
+
+
+class _MappingKey(Enum):
+    """A mapping key itself, or the value of a key that is not a scalar."""
+
+    KEY = "<key>"
+
+
+# Key texts are user-supplied, so a source path is named against the schema before it
+# is shown.
+_SourcePath = tuple[str | int | _MappingKey, ...]
 
 
 @dataclass(frozen=True)

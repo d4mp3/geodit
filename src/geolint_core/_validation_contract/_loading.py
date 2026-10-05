@@ -9,7 +9,7 @@ from geolint_core._untrusted_yaml import _YamlRejection, read_untrusted_yaml
 from geolint_core._validation_contract import ValidationContract
 from geolint_core._validation_contract._needs import _ContractNeed
 from geolint_core._validation_contract._plan import compile_rule_plan
-from geolint_core._validation_contract._schema import read_contract
+from geolint_core._validation_contract._schema import display_path, read_contract
 
 
 def check_validation_contract(source: bytes) -> ValidationContract:
@@ -20,10 +20,16 @@ def check_validation_contract(source: bytes) -> ValidationContract:
     """
 
     document = read_untrusted_yaml(source)
+    structural = [
+        _Diagnostic(
+            diagnostic.code, display_path(diagnostic.path, document.text.at), diagnostic.message
+        )
+        for diagnostic in document.diagnostics
+    ]
     if isinstance(document, _YamlRejection):
-        _raise_contract_error(document.diagnostics)
+        _raise_contract_error(structural)
     contract, diagnostics = read_contract(document.data)
-    diagnostics = [*document.diagnostics, *diagnostics, *_unmet_needs(document.data)]
+    diagnostics = [*structural, *diagnostics, *_unmet_needs(document.data)]
     if diagnostics or contract is None:
         _raise_contract_error(diagnostics)
     return ValidationContract(

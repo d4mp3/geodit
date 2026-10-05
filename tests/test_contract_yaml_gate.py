@@ -54,14 +54,17 @@ _SEQUENCE_TOO_DEEP = (
         "container_depth_exceeded", "$.rules" + "[0]" * _LEVELS_BELOW_RULES, _DEPTH_MESSAGE
     ),
 )
-# The key beside the over-deep value sits at the same depth, so it is reported too.
+# The key beside the over-deep value sits at the same depth, so it is reported too. The
+# nested keys are not declared under `rules`, so each is the placeholder.
 _MAPPING_TOO_DEEP = (
     _diagnostic(
+        "container_depth_exceeded", "$.rules" + ".<field>" * _LEVELS_BELOW_RULES, _DEPTH_MESSAGE
+    ),
+    _diagnostic(
         "container_depth_exceeded",
-        "$.rules" + ".a" * (_LEVELS_BELOW_RULES - 1) + ".<key>",
+        "$.rules" + ".<field>" * (_LEVELS_BELOW_RULES - 1) + ".<key>",
         _DEPTH_MESSAGE,
     ),
-    _diagnostic("container_depth_exceeded", "$.rules" + ".a" * _LEVELS_BELOW_RULES, _DEPTH_MESSAGE),
 )
 
 

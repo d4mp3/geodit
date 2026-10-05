@@ -47,14 +47,14 @@ _BOUNDARY = "{bbox: [0, 0, 10, 10]}"
             rule("a", "required_layers", "{unexpected: 1}"),
             (
                 (
+                    "unknown_field",
+                    "$.rules[0].config.<field>",
+                    "required_layers config contains an unknown field.",
+                ),
+                (
                     "missing_required_field",
                     "$.rules[0].config.layers",
                     "required_layers config is missing layers.",
-                ),
-                (
-                    "unknown_field",
-                    "$.rules[0].config.unexpected",
-                    "required_layers config contains an unknown field.",
                 ),
             ),
             id="required_layers-missing-layers-is-not-also-invalid",
@@ -90,6 +90,11 @@ _BOUNDARY = "{bbox: [0, 0, 10, 10]}"
             rule("a", "required_columns", "{unexpected: 1}"),
             (
                 (
+                    "unknown_field",
+                    "$.rules[0].config.<field>",
+                    "required_columns config contains an unknown field.",
+                ),
+                (
                     "invalid_rule_config",
                     "$.rules[0].config.columns",
                     "required_columns columns must be a non-empty sequence.",
@@ -108,11 +113,6 @@ _BOUNDARY = "{bbox: [0, 0, 10, 10]}"
                     "missing_required_field",
                     "$.rules[0].config.layer",
                     "required_columns config is missing layer.",
-                ),
-                (
-                    "unknown_field",
-                    "$.rules[0].config.unexpected",
-                    "required_columns config contains an unknown field.",
                 ),
             ),
             id="required_columns-missing-fields-are-also-invalid",
@@ -217,12 +217,12 @@ _BOUNDARY = "{bbox: [0, 0, 10, 10]}"
                 (
                     "duplicate_prerequisite_provider",
                     "$.rules[0]",
-                    "More than one Rule provides the layer_present prerequisite for 'lines'.",
+                    "More than one Rule provides the layer_present prerequisite.",
                 ),
                 (
                     "duplicate_prerequisite_provider",
                     "$.rules[1]",
-                    "More than one Rule provides the layer_present prerequisite for 'lines'.",
+                    "More than one Rule provides the layer_present prerequisite.",
                 ),
             ),
             id="required_layers-duplicate-provider",
@@ -230,6 +230,11 @@ _BOUNDARY = "{bbox: [0, 0, 10, 10]}"
         pytest.param(
             rule("a", "crs_present", "{unexpected: 1}"),
             (
+                (
+                    "unknown_field",
+                    "$.rules[0].config.<field>",
+                    "crs_present config contains an unknown field.",
+                ),
                 (
                     "invalid_layer_name",
                     "$.rules[0].config.layer",
@@ -240,11 +245,6 @@ _BOUNDARY = "{bbox: [0, 0, 10, 10]}"
                     "$.rules[0].config.layer",
                     "crs_present config is missing layer.",
                 ),
-                (
-                    "unknown_field",
-                    "$.rules[0].config.unexpected",
-                    "crs_present config contains an unknown field.",
-                ),
             ),
             id="crs_present-missing-layer-is-also-invalid",
         ),
@@ -253,7 +253,7 @@ _BOUNDARY = "{bbox: [0, 0, 10, 10]}"
             (
                 (
                     "unknown_field",
-                    "$.rules[0].config.extra",
+                    "$.rules[0].config.<field>",
                     "crs_matches config contains an unknown field.",
                 ),
                 (
@@ -272,7 +272,7 @@ _BOUNDARY = "{bbox: [0, 0, 10, 10]}"
                 (
                     "duplicate_prerequisite_provider",
                     "$.rules[1]",
-                    "More than one Rule provides the crs_present prerequisite for 'lines'.",
+                    "More than one Rule provides the crs_present prerequisite.",
                 ),
                 (
                     "repeated_rule_selector",
@@ -282,7 +282,7 @@ _BOUNDARY = "{bbox: [0, 0, 10, 10]}"
                 (
                     "duplicate_prerequisite_provider",
                     "$.rules[2]",
-                    "More than one Rule provides the crs_present prerequisite for 'lines'.",
+                    "More than one Rule provides the crs_present prerequisite.",
                 ),
                 (
                     "repeated_rule_selector",
@@ -298,7 +298,7 @@ _BOUNDARY = "{bbox: [0, 0, 10, 10]}"
                 (
                     "missing_prerequisite_provider",
                     "$.rules[1]",
-                    "No Rule provides the crs_present prerequisite for 'lines'.",
+                    "No Rule provides the crs_present prerequisite.",
                 ),
             ),
             id="crs_matches-requires-a-crs_present-provider",
@@ -306,6 +306,11 @@ _BOUNDARY = "{bbox: [0, 0, 10, 10]}"
         pytest.param(
             rule("a", "geometry_not_empty", "{unexpected: 1}"),
             (
+                (
+                    "unknown_field",
+                    "$.rules[0].config.<field>",
+                    "geometry_not_empty config contains an unknown field.",
+                ),
                 (
                     "invalid_layer_name",
                     "$.rules[0].config.layer",
@@ -316,11 +321,6 @@ _BOUNDARY = "{bbox: [0, 0, 10, 10]}"
                     "$.rules[0].config.layer",
                     "geometry_not_empty config is missing layer.",
                 ),
-                (
-                    "unknown_field",
-                    "$.rules[0].config.unexpected",
-                    "geometry_not_empty config contains an unknown field.",
-                ),
             ),
             id="geometry_not_empty-missing-layer-is-also-invalid",
         ),
@@ -329,7 +329,7 @@ _BOUNDARY = "{bbox: [0, 0, 10, 10]}"
             (
                 (
                     "unknown_field",
-                    "$.rules[0].config.extra",
+                    "$.rules[0].config.<field>",
                     "geometry_valid config contains an unknown field.",
                 ),
                 (
@@ -346,7 +346,7 @@ _BOUNDARY = "{bbox: [0, 0, 10, 10]}"
                 (
                     "missing_prerequisite_provider",
                     "$.rules[1]",
-                    "No Rule provides the geometry_usable prerequisite for 'lines'.",
+                    "No Rule provides the geometry_usable prerequisite.",
                 ),
             ),
             id="geometry_valid-requires-a-geometry_not_empty-provider",
@@ -359,7 +359,7 @@ _BOUNDARY = "{bbox: [0, 0, 10, 10]}"
                 (
                     "duplicate_prerequisite_provider",
                     "$.rules[1]",
-                    "More than one Rule provides the geometry_usable prerequisite for 'lines'.",
+                    "More than one Rule provides the geometry_usable prerequisite.",
                 ),
                 (
                     "repeated_rule_selector",
@@ -369,7 +369,7 @@ _BOUNDARY = "{bbox: [0, 0, 10, 10]}"
                 (
                     "duplicate_prerequisite_provider",
                     "$.rules[2]",
-                    "More than one Rule provides the geometry_usable prerequisite for 'lines'.",
+                    "More than one Rule provides the geometry_usable prerequisite.",
                 ),
                 (
                     "repeated_rule_selector",
@@ -412,6 +412,11 @@ _BOUNDARY = "{bbox: [0, 0, 10, 10]}"
             rule("a", "unique_values", "{unexpected: 1}"),
             (
                 (
+                    "unknown_field",
+                    "$.rules[0].config.<field>",
+                    "unique_values config contains an unknown field.",
+                ),
+                (
                     "invalid_field_name",
                     "$.rules[0].config.field",
                     "Rule field must be non-empty text.",
@@ -440,11 +445,6 @@ _BOUNDARY = "{bbox: [0, 0, 10, 10]}"
                     "missing_required_field",
                     "$.rules[0].config.null_policy",
                     "unique_values config is missing null_policy.",
-                ),
-                (
-                    "unknown_field",
-                    "$.rules[0].config.unexpected",
-                    "unique_values config contains an unknown field.",
                 ),
             ),
             id="unique_values-missing-fields-are-also-invalid",
@@ -500,7 +500,7 @@ _BOUNDARY = "{bbox: [0, 0, 10, 10]}"
                 (
                     "missing_prerequisite_provider",
                     "$.rules[1]",
-                    "No Rule provides the field_present prerequisite for 'lines', 'line_id'.",
+                    "No Rule provides the field_present prerequisite.",
                 ),
             ),
             id="unique_values-requires-a-field_present-provider",
@@ -541,17 +541,17 @@ def test_rule_type_diagnostics_keep_their_exact_wording(
                 (
                     "missing_prerequisite_provider",
                     "$.rules[1]",
-                    "No Rule provides the crs_matches prerequisite for 'lines'.",
+                    "No Rule provides the crs_matches prerequisite.",
                 ),
                 (
                     "missing_prerequisite_provider",
                     "$.rules[1]",
-                    "No Rule provides the geometry_usable prerequisite for 'lines'.",
+                    "No Rule provides the geometry_usable prerequisite.",
                 ),
                 (
                     "missing_prerequisite_provider",
                     "$.rules[1]",
-                    "No Rule provides the geometry_valid prerequisite for 'lines'.",
+                    "No Rule provides the geometry_valid prerequisite.",
                 ),
             ),
             id="coordinate_range-requires-spatial-providers",
@@ -572,6 +572,11 @@ def test_boundary_rule_type_plan_diagnostics_keep_their_exact_wording(
             rule("a", "endpoint_near_feature", "{unexpected: 1}"),
             "EPSG:2180",
             (
+                (
+                    "unknown_field",
+                    "$.rules[0].config.<field>",
+                    "endpoint_near_feature config contains an unknown field.",
+                ),
                 (
                     "invalid_layer_name",
                     "$.rules[0].config.line_layer",
@@ -601,11 +606,6 @@ def test_boundary_rule_type_plan_diagnostics_keep_their_exact_wording(
                     "missing_required_field",
                     "$.rules[0].config.target_layer",
                     "endpoint_near_feature config is missing target_layer.",
-                ),
-                (
-                    "unknown_field",
-                    "$.rules[0].config.unexpected",
-                    "endpoint_near_feature config contains an unknown field.",
                 ),
             ),
             id="endpoint_near_feature-missing-fields-are-also-invalid",
@@ -705,22 +705,22 @@ def test_boundary_rule_type_plan_diagnostics_keep_their_exact_wording(
                 (
                     "missing_prerequisite_provider",
                     "$.rules[5]",
-                    "No Rule provides the layer_present prerequisite for 'points'.",
+                    "No Rule provides the layer_present prerequisite.",
                 ),
                 (
                     "missing_prerequisite_provider",
                     "$.rules[5]",
-                    "No Rule provides the crs_matches prerequisite for 'points'.",
+                    "No Rule provides the crs_matches prerequisite.",
                 ),
                 (
                     "missing_prerequisite_provider",
                     "$.rules[5]",
-                    "No Rule provides the geometry_usable prerequisite for 'points'.",
+                    "No Rule provides the geometry_usable prerequisite.",
                 ),
                 (
                     "missing_prerequisite_provider",
                     "$.rules[5]",
-                    "No Rule provides the geometry_valid prerequisite for 'points'.",
+                    "No Rule provides the geometry_valid prerequisite.",
                 ),
             ),
             id="endpoint_near_feature-requires-target-spatial-providers",

@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from math import isfinite
 from re import fullmatch
 from typing import Any, Final, cast
 
-from geolint_core._diagnostics import _Diagnostic
+from geolint_core._diagnostics import _Diagnostic, _MappingKey, _SourcePath
 from geolint_core._rule_types import REGISTRY
 from geolint_core._rule_types._rule_type import _DeclaredRule, _RuleHeader
 from geolint_core._severity import Severity
@@ -212,6 +212,56 @@ IDENTIFIER_LIMIT: Final = _ByteLimit(
 )
 
 
+# Stands for every key the schema does not declare where it appears, so no user-supplied
+# key reaches a diagnostic path.
+UNDECLARED_FIELD: Final = "<field>"
+
+
+def display_path(path: _SourcePath, text_at: Callable[[_SourcePath], str | None]) -> str:
+    """Name a source path with schema-declared names and indexes alone.
+
+    `text_at` reads the source's text scalars, so a Rule's configuration is named after
+    the Rule Type its sibling `type` selects.
+    """
+
+    shown = "$"
+    schema: object = CONTRACT_SCHEMA
+    for position, segment in enumerate(path):
+        if isinstance(segment, int):
+            shown += f"[{segment}]"
+            schema = schema.item if isinstance(schema, _Sequence) else None
+        elif isinstance(segment, _MappingKey):
+            shown += f".{segment.value}"
+            schema = None
+        else:
+            schema = _declared_field(schema, segment, path[:position], text_at)
+            shown += f".{UNDECLARED_FIELD if schema is None else segment}"
+    return shown
+
+
+# Boundary parts are declared names, but nothing below them is, so any key there is
+# shown as the placeholder.
+_UNNAMED_PARTS: Final = object()
+
+
+def _declared_field(
+    schema: object,
+    name: str,
+    mapping_path: _SourcePath,
+    text_at: Callable[[_SourcePath], str | None],
+) -> object | None:
+    match schema:
+        case _Mapping(fields=fields):
+            return dict(fields).get(name)
+        case _RuleConfiguration(selected_by=selected_by):
+            rule_type = text_at((*mapping_path[:-1], selected_by))
+            if rule_type is not None and rule_type in REGISTRY:
+                return dict(REGISTRY[rule_type].specifications).get(name)
+        case _BoundaryDefinition(parts=parts) if name in parts:
+            return _UNNAMED_PARTS
+    return None
+
+
 @dataclass(frozen=True)
 class _ValidationContract:
     schema_version: int
@@ -251,9 +301,9 @@ class _SchemaWalk:
         reported = len(self.diagnostics)
         names = {name for name, _ in schema.fields}
         # Keys past the YAML depth limit are left unconstructed, which the gate reports.
-        for key in sorted(mapping, key=lambda item: str(item)):
+        for key in mapping:
             if isinstance(key, str) and key not in names:
-                self._reject(schema.unknown_field, f"{path}.{key}")
+                self._reject(schema.unknown_field, f"{path}.{UNDECLARED_FIELD}")
         values: dict[str, object] = {}
         for name, specification in schema.fields:
             field_path = f"{path}.{name}"

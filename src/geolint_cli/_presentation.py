@@ -13,42 +13,8 @@ from geolint_core import Finding, ValidationResult, Verdict
 _PREVIEW_LIMIT = 10
 _TEXT_LIMIT = 240
 _CODE = re.compile(r"[a-z][a-z0-9_]{0,79}\Z")
-_KNOWN_PATH_PARTS = frozenset(
-    {
-        "schema_version",
-        "contract_id",
-        "contract_version",
-        "expected_crs",
-        "boundary",
-        "rules",
-        "rule_id",
-        "type",
-        "severity",
-        "suggested_action",
-        "config",
-        "layers",
-        "layer",
-        "columns",
-        "field",
-        "expected_type",
-        "fields",
-        "value",
-        "tolerance",
-        "target_layer",
-        "target_field",
-        "source_layer",
-        "source_field",
-        "depends_on",
-        "geometry",
-        "crs",
-        "wkt",
-        "distance",
-        "min",
-        "max",
-    }
-)
+_DEPTH_LIMIT = 3
 _SAFE_LIMIT_MESSAGE = re.compile(r"Delivery Package exceeds the configured [a-z -]{1,60} limit\.\Z")
-_STRUCTURAL_PATH = re.compile(r"\$(?:\.[A-Za-z_][A-Za-z0-9_]*|\[[0-9]{1,5}\]){0,32}\Z")
 _SENSITIVE_TEXT = re.compile(r"secret|token|password|api[_-]?key|private", re.IGNORECASE)
 _KNOWN_TECHNICAL_MESSAGES = frozenset(
     {
@@ -76,8 +42,6 @@ def safe_core_message(kind: str, code: str, message: str) -> str:
         ):
             return message
         return "Validation could not complete."
-    if kind == "contract_validation_failure":
-        return "Validation Contract is structurally or semantically invalid."
     if kind == "artifact_generation_failure":
         if code == "findings_geopackage_failed":
             return "The Findings GeoPackage could not be created."
@@ -87,15 +51,24 @@ def safe_core_message(kind: str, code: str, message: str) -> str:
     return message
 
 
-def _safe_path(value: str) -> str:
-    if not _STRUCTURAL_PATH.fullmatch(value):
-        return "$.<field>"
-    path = re.sub(
-        r"\.([A-Za-z_][A-Za-z0-9_]*)",
-        lambda match: f".{match[1]}" if match[1] in _KNOWN_PATH_PARTS else ".<field>",
-        value,
-    )
-    return _bounded(path)
+def _bounded_value(value: object, depth: int = 0) -> object:
+    if isinstance(value, str):
+        return _bounded(value)
+    if value is None or isinstance(value, bool | int):
+        return value
+    if isinstance(value, float):
+        return value if isfinite(value) else None
+    if depth >= _DEPTH_LIMIT:
+        return None
+    if isinstance(value, Mapping):
+        return {
+            _bounded(key): _bounded_value(item, depth + 1)
+            for key, item in value.items()
+            if isinstance(key, str)
+        }
+    if isinstance(value, tuple | list):
+        return [_bounded_value(item, depth + 1) for item in value]
+    return None
 
 
 def _safe_detail_text(value: str) -> str:
@@ -113,7 +86,7 @@ def _safe_value(value: object, depth: int = 0) -> object:
         return value
     if isinstance(value, float):
         return value if isfinite(value) else None
-    if depth >= 3:
+    if depth >= _DEPTH_LIMIT:
         return None
     if isinstance(value, Mapping):
         return {
@@ -140,23 +113,6 @@ def _safe_details(details: Mapping[str, object]) -> dict[str, object]:
     }
     if len(details) > 20:
         safe["details_truncated"] = True
-    diagnostics = details.get("diagnostics")
-    if isinstance(diagnostics, tuple | list):
-        safe["diagnostics"] = [
-            {
-                "code": _safe_code(item["code"]),
-                "path": _safe_path(item["path"]),
-                "message": (
-                    "Validation Contract YAML is malformed."
-                    if item["code"] == "malformed_yaml"
-                    else _safe_detail_text(str(item.get("message", "Validation Contract issue.")))
-                ),
-            }
-            for item in diagnostics
-            if isinstance(item, Mapping)
-            and isinstance(item.get("code"), str)
-            and isinstance(item.get("path"), str)
-        ]
     return safe
 
 
@@ -170,7 +126,13 @@ def emit_error(
     suggested_action: str,
     details: Mapping[str, object] | None = None,
 ) -> None:
-    safe_details = _safe_details(details or {})
+    # The core builds Contract Validation Failure diagnostics display-safe, so they are only
+    # bounded, never redacted.
+    safe_details = (
+        {_bounded(key): _bounded_value(value) for key, value in (details or {}).items()}
+        if kind == "contract_validation_failure"
+        else _safe_details(details or {})
+    )
     if error_format == "json":
         click.echo(
             json.dumps(

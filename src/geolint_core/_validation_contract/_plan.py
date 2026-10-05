@@ -2,12 +2,31 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Final
 
 from geolint_core._diagnostics import _Diagnostic, _raise_contract_error
-from geolint_core._facts import _Fact
+from geolint_core._facts import _Fact, _FactKind
 from geolint_core._rule_types._rule_type import _DeclaredRule
 from geolint_core._validation_contract._schema import _ValidationContract
+
+
+@dataclass(frozen=True)
+class _PrerequisiteMessages:
+    duplicate_provider: str
+    missing_provider: str
+    non_blocking_provider: str
+
+
+# Fact kinds are engine vocabulary, so these texts are fixed for every contract and no
+# message repeats a Layer or field name from it.
+_PREREQUISITE_MESSAGES: Final = {
+    kind: _PrerequisiteMessages(
+        f"More than one Rule provides the {kind} prerequisite.",
+        f"No Rule provides the {kind} prerequisite.",
+        f"The Rule providing the {kind} prerequisite must be blocking.",
+    )
+    for kind in _FactKind
+}
 
 
 @dataclass(frozen=True)
@@ -87,7 +106,7 @@ def _validate_plan(
                     _Diagnostic(
                         "duplicate_prerequisite_provider",
                         f"$.rules[{provider.declaration_index}]",
-                        f"More than one Rule provides {_fact_description(fact)}.",
+                        _PREREQUISITE_MESSAGES[fact.kind].duplicate_provider,
                     )
                 )
 
@@ -99,7 +118,7 @@ def _validate_plan(
                     _Diagnostic(
                         "missing_prerequisite_provider",
                         f"$.rules[{rule.declaration_index}]",
-                        f"No Rule provides {_fact_description(fact)}.",
+                        _PREREQUISITE_MESSAGES[fact.kind].missing_provider,
                     )
                 )
             elif len(fact_providers) == 1 and not (
@@ -109,7 +128,7 @@ def _validate_plan(
                     _Diagnostic(
                         "non_blocking_prerequisite_provider",
                         f"$.rules[{fact_providers[0].declaration_index}].severity",
-                        f"The Rule providing {_fact_description(fact)} must be blocking.",
+                        _PREREQUISITE_MESSAGES[fact.kind].non_blocking_provider,
                     )
                 )
 
@@ -136,11 +155,6 @@ def _semantic_selector(declaration: _DeclaredRule[Any]) -> tuple[str, ...] | Non
     if rule_type.repeated_selector is None:
         return None
     return (rule_type.name, *rule_type.repeated_selector(declaration.configuration))
-
-
-def _fact_description(fact: _Fact) -> str:
-    selectors = ", ".join(repr(selector) for selector in fact.selectors)
-    return f"the {fact.kind} prerequisite for {selectors}"
 
 
 def _plan_rule(index: int, declaration: _DeclaredRule[Any]) -> _PlannedRule:

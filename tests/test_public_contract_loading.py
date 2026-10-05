@@ -116,12 +116,12 @@ def test_planning_diagnostics_are_contract_validation_failures() -> None:
         {
             "code": "missing_prerequisite_provider",
             "path": "$.rules[0]",
-            "message": "No Rule provides the layer_present prerequisite for 'lines'.",
+            "message": "No Rule provides the layer_present prerequisite.",
         },
         {
             "code": "missing_prerequisite_provider",
             "path": "$.rules[1]",
-            "message": "No Rule provides the layer_present prerequisite for 'lines'.",
+            "message": "No Rule provides the layer_present prerequisite.",
         },
     )
 
@@ -155,9 +155,7 @@ def _diagnostic(code: str, path: str, message: str) -> dict[str, str]:
     return {"code": code, "path": path, "message": message}
 
 
-_UNCLOSED_FLOW = (
-    "Validation Contract YAML is malformed: expected ',' or ']', but got '<stream end>'."
-)
+_MALFORMED = "Validation Contract YAML is malformed."
 
 
 @pytest.mark.parametrize(
@@ -169,9 +167,9 @@ _UNCLOSED_FLOW = (
             id="invalid-utf8",
         ),
         pytest.param(
-            # The event scan and the composition both report the same parser error.
+            # The event scan and the composition both report the parser error.
             b"rules: [unclosed\n",
-            [_diagnostic("malformed_yaml", "$", _UNCLOSED_FLOW)] * 2,
+            [_diagnostic("malformed_yaml", "$", _MALFORMED)] * 2,
             id="malformed-yaml-while-scanning",
         ),
         pytest.param(
@@ -184,11 +182,7 @@ _UNCLOSED_FLOW = (
                 _diagnostic(
                     "forbidden_yaml_alias", "$", "Validation Contract YAML must not use anchors."
                 ),
-                _diagnostic(
-                    "malformed_yaml",
-                    "$",
-                    "Validation Contract YAML is malformed: found undefined alias 'undefined'.",
-                ),
+                _diagnostic("malformed_yaml", "$", _MALFORMED),
             ],
             id="malformed-yaml-while-composing",
         ),

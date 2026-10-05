@@ -222,7 +222,7 @@ def _invoke_validation(
                 exit_code=3,
                 kind="contract_validation_failure",
                 code=error.code,
-                message=safe_core_message("contract_validation_failure", error.code, error.message),
+                message=error.message,
                 suggested_action="Correct the Validation Contract.",
                 details=error.details,
             )

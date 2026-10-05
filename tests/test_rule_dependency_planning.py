@@ -147,7 +147,7 @@ def test_planning_failure_takes_precedence_over_unsupported_package_content() ->
         {
             "code": "missing_prerequisite_provider",
             "path": "$.rules[0]",
-            "message": "No Rule provides the layer_present prerequisite for 'lines'.",
+            "message": "No Rule provides the layer_present prerequisite.",
         },
     )
 
@@ -210,7 +210,7 @@ rules:
     assert any(
         isinstance(diagnostic, Mapping)
         and diagnostic["code"] == "unknown_field"
-        and diagnostic["path"] == "$.rules[0].depends_on"
+        and diagnostic["path"] == "$.rules[0].<field>"
         for diagnostic in diagnostics
     )
 

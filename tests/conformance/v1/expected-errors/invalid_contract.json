@@ -9,6 +9,11 @@
     "schema_version": 1,
     "diagnostics": [
       {
+        "code": "unknown_field",
+        "path": "$.<field>",
+        "message": "Validation Contract contains an unknown field."
+      },
+      {
         "code": "invalid_contract_id",
         "path": "$.contract_id",
         "message": "Validation Contract contract_id must be a lowercase slug."
@@ -42,11 +47,6 @@
         "code": "missing_rules",
         "path": "$.rules",
         "message": "Validation Contract rules must be a non-empty ordered sequence."
-      },
-      {
-        "code": "unknown_field",
-        "path": "$.<field>",
-        "message": "Validation Contract contains an unknown field."
       }
     ]
   }

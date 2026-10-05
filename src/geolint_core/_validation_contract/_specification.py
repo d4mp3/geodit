@@ -110,6 +110,7 @@ class _BoundaryDefinition:
     wkt_coordinate_limit: int
     # The contract may omit the Boundary; a need reports when a Rule requires it.
     missing: None = None
+    parts: ClassVar[frozenset[str]] = frozenset({"bbox", "wkt"})
 
 
 @dataclass(frozen=True)
