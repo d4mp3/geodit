@@ -5,7 +5,6 @@ from functools import partial
 from typing import TYPE_CHECKING, Annotated
 
 from geolint_core._facts import _SPATIAL_REQUIREMENTS, _FactKind
-from geolint_core._findings import _FeatureTarget
 from geolint_core._rule_types._rule_type import _FactKinds, _RuleType
 from geolint_core._technical_failure import engine_operation_failed
 from geolint_core._validation_contract._needs import EXPECTED_CRS, PROJECTED_METRIC_CRS
@@ -15,6 +14,7 @@ from geolint_core._validation_contract._specification import (
     _PositiveFiniteNumber,
     _Rejection,
 )
+from geolint_core._validation_result import FeatureTarget
 
 if TYPE_CHECKING:
     from shapely import STRtree
@@ -90,7 +90,7 @@ def _evaluate(run: _RuleRun, configuration: _EndpointNearFeatureConfiguration) -
         )
         if not endpoints:
             run.emit(
-                _FeatureTarget(line_layer, feature_index),
+                FeatureTarget(line_layer, feature_index),
                 f"Feature {feature_index} in layer '{line_layer}' has no outer line endpoints.",
                 {
                     "reason": "nonlinear_geometry" if endpoints is None else "closed_line",
@@ -191,7 +191,7 @@ def _evaluate_batch(
             continue
         nearest_index = nearest[1] if nearest is not None else None
         run.emit(
-            _FeatureTarget(line_layer, feature_index, part=endpoint_index),
+            FeatureTarget(line_layer, feature_index),
             (
                 f"Endpoint {endpoint_index} of feature {feature_index} in layer "
                 f"'{line_layer}' is not within {configuration.max_distance_m} metres "

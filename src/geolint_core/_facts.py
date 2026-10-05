@@ -9,13 +9,8 @@ from enum import StrEnum
 from types import MappingProxyType
 from typing import Final, Protocol
 
-from geolint_core._findings import (
-    _FeatureTarget,
-    _FieldTarget,
-    _FindingHandle,
-    _FindingTarget,
-    _LayerTarget,
-)
+from geolint_core._findings import _FindingHandle
+from geolint_core._validation_result import FeatureTarget, FieldTarget, FindingTarget, LayerTarget
 
 
 class _FactKind(StrEnum):
@@ -38,23 +33,23 @@ class _Fact:
         return self.selectors[0]
 
     @property
-    def own_target(self) -> _FindingTarget:
+    def own_target(self) -> FindingTarget:
         """The target whose Findings block this fact."""
 
         return _OWN_TARGETS[self.kind](self)
 
 
-def _layer_target(fact: _Fact) -> _FindingTarget:
-    return _LayerTarget(fact.layer)
+def _layer_target(fact: _Fact) -> FindingTarget:
+    return LayerTarget(fact.layer)
 
 
-def _field_target(fact: _Fact) -> _FindingTarget:
-    return _FieldTarget(fact.layer, fact.selectors[1])
+def _field_target(fact: _Fact) -> FindingTarget:
+    return FieldTarget(fact.layer, fact.selectors[1])
 
 
 # The settlement rule of every fact kind, as `_RuleRun.emit` documents it for Rule Type
 # authors: only the target named here blocks the fact.
-_OWN_TARGETS: Final[Mapping[_FactKind, Callable[[_Fact], _FindingTarget]]] = MappingProxyType(
+_OWN_TARGETS: Final[Mapping[_FactKind, Callable[[_Fact], FindingTarget]]] = MappingProxyType(
     {
         _FactKind.LAYER_PRESENT: _layer_target,
         _FactKind.FIELD_PRESENT: _field_target,
@@ -166,7 +161,7 @@ class _FactSettlement:
     def settle(
         self,
         produces: tuple[_Fact, ...],
-        emitted: tuple[tuple[_FindingTarget, _FindingHandle], ...],
+        emitted: tuple[tuple[FindingTarget, _FindingHandle], ...],
     ) -> None:
         """Settle the facts of a completed Rule from the Findings it emitted."""
 
@@ -177,7 +172,7 @@ class _FactSettlement:
                     dict.fromkeys(
                         target.index
                         for target, _ in emitted
-                        if isinstance(target, _FeatureTarget) and target.layer == fact.layer
+                        if isinstance(target, FeatureTarget) and target.layer == fact.layer
                     )
                 ),
             )

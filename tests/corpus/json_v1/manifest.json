@@ -4,36 +4,36 @@
     "fail": {
       "contract_sha256": "sha256:d8714450fa88a30aeeac95b8a2d4c8e358c2f9e6fee2fb10baf55fcd5c3b4594",
       "findings_total": 1,
-      "result_sha256": "sha256:471756fd5d4bc75713c328c7f08cdda8695cb10db84b2fd6b8fdea9d967596d6",
+      "result_sha256": "sha256:d34bff4b2b55a2fbf6d1114aa29775f9de7716e7b68b9b0f0b5a7f4b69be76ff",
       "rules_not_evaluated": 0,
       "verdict": "fail"
     },
     "nonblocking": {
       "contract_sha256": "sha256:32bac9a347559a3b824a4be45bb8e7e9b5fdafd16dc5a1e23b90af5264f10827",
       "findings_total": 1,
-      "result_sha256": "sha256:847657d1f67f9e65e35351c86e823259a4e4d140ac341120bbf1bd96584d5692",
+      "result_sha256": "sha256:582399585ce5e25bb6de93058ab1b8a51db2cc565a8ba87c6de5a599987ec253",
       "rules_not_evaluated": 0,
       "verdict": "pass"
     },
     "not_evaluated": {
       "contract_sha256": "sha256:d59e5e168325b8d8a6b8df61777e7f4a9c378ec5f9082edc3d78be50b1990630",
       "findings_total": 1,
-      "result_sha256": "sha256:37b58800e044dca51032601511ec1e5efd3aa4a8a5c782bcb6a58e9ad219175a",
+      "result_sha256": "sha256:c442def2af495fcf73642cd3c9999a762130a23cd6f8970932aff32ee6d59c62",
       "rules_not_evaluated": 2,
       "verdict": "fail"
     },
     "pass": {
       "contract_sha256": "sha256:ab9a64b855a29d677d90042c0d9893020adab31dd8810e81f680f770f5701780",
       "findings_total": 0,
-      "result_sha256": "sha256:38fe85bd4295baeb53f3303a5ad0d2a0460bb16b1ddeec78433f9519b48236a6",
+      "result_sha256": "sha256:5f5631a970eae7ad99d5352ba90dbf89f8eed226456174a7798c5912e114dee0",
       "rules_not_evaluated": 0,
       "verdict": "pass"
     }
   },
-  "certified_compatibility_fingerprint": "b990583a8307d823a1bf29d9551120aa819f02d3453f7b5d53e2c82e1c9790f5",
+  "certified_compatibility_fingerprint": "5aa9973e2cebe2457013f922cbbe6cec65f403513613bd193bfb876454c3defa",
   "certified_manifest": {
     "engine": {
-      "build_content_sha256": "sha256:cf310a01db3fc37d7a9ca115c5fe46cfea8185e1421d28985abd09fcfab0c2d0",
+      "build_content_sha256": "sha256:0e765cde2ed98469e87871018bbfbf6a4ec36f752b094100dab3d82e6334bb00",
       "name": "geolint_core",
       "version": "0.1.0"
     },

@@ -4,9 +4,9 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
 
 from geolint_core._facts import _FactKind
-from geolint_core._findings import _LayerTarget
 from geolint_core._rule_types._rule_type import _FactKinds, _RuleType
 from geolint_core._validation_contract._specification import _LayerRole, _Name, _Rejection
+from geolint_core._validation_result import LayerTarget
 
 if TYPE_CHECKING:
     from geolint_core._rule_types._run import _RuleRun
@@ -50,7 +50,7 @@ def _evaluate(run: _RuleRun, configuration: _CrsPresentConfiguration) -> None:
         if reason == "missing"
         else f"Layer '{layer}' has an unusable coordinate reference system."
     )
-    run.emit(_LayerTarget(layer), message, {"layer": layer, "reason": reason})
+    run.emit(LayerTarget(layer), message, {"layer": layer, "reason": reason})
 
 
 RULE_TYPE = _RuleType(

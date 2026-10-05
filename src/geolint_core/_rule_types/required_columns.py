@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
 
 from geolint_core._facts import _FactKind
-from geolint_core._findings import _FieldTarget
 from geolint_core._rule_types._rule_type import _FactKinds, _RuleType
 from geolint_core._validation_contract._specification import (
     _FieldRole,
@@ -13,6 +12,7 @@ from geolint_core._validation_contract._specification import (
     _NameList,
     _Rejection,
 )
+from geolint_core._validation_result import FieldTarget
 
 if TYPE_CHECKING:
     from geolint_core._rule_types._run import _RuleRun
@@ -52,7 +52,7 @@ def _evaluate(run: _RuleRun, configuration: _RequiredColumnsConfiguration) -> No
     for column in configuration.columns:
         if column not in available_fields:
             run.emit(
-                _FieldTarget(layer, column),
+                FieldTarget(layer, column),
                 f"Required column '{column}' is missing from layer '{layer}'.",
                 {"layer": layer, "field": column},
             )

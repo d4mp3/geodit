@@ -21,6 +21,7 @@ from geolint_core._execution_profile import (
 from geolint_core._publication import CommitState, PublicationPlan
 from geolint_core._rule_outcome import RuleOutcomeStatus
 from geolint_core._severity import Severity
+from geolint_core._source_type import SourceType
 from geolint_core._technical_failure import (
     TechnicalFailure,
     TechnicalFailureCategory,
@@ -28,8 +29,15 @@ from geolint_core._technical_failure import (
 )
 from geolint_core._validation_contract import ValidationContract
 from geolint_core._validation_result import (
+    DatasetTarget,
+    FeatureTarget,
+    FieldTarget,
     Finding,
+    FindingTarget,
+    LayerTarget,
+    Point,
     ResultProvenance,
+    ResultSummary,
     RuleOutcome,
     ValidationResult,
 )
@@ -115,9 +123,9 @@ def _validate_request_bytes(value: bytes, *, field_name: str, code: str) -> None
 def serialize_validation_result_json(result: ValidationResult) -> bytes:
     """Serialize a completed Validation Result as canonical UTF-8 JSON bytes."""
 
-    from geolint_core._canonical_json import serialize_validation_result_json as serialize
+    from geolint_core._result_schema import _ResultProjection
 
-    return serialize(result)
+    return _ResultProjection(result).canonical_json
 
 
 def plan_publication(
@@ -155,16 +163,24 @@ __all__ = [
     "CancellationToken",
     "CommitState",
     "ContractValidationError",
+    "DatasetTarget",
     "ExecutionControl",
     "ExecutionProfile",
+    "FeatureTarget",
+    "FieldTarget",
     "Finding",
+    "FindingTarget",
     "InvalidValidationRequestError",
+    "LayerTarget",
+    "Point",
     "PublicationPlan",
     "ResourceBudget",
     "ResultProvenance",
+    "ResultSummary",
     "RuleOutcome",
     "RuleOutcomeStatus",
     "Severity",
+    "SourceType",
     "TechnicalFailure",
     "TechnicalFailureCategory",
     "ValidationContract",

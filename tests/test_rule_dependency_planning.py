@@ -7,6 +7,8 @@ from shapely.geometry import LineString, Polygon
 
 from geolint_core import (
     ContractValidationError,
+    FeatureTarget,
+    FieldTarget,
     RuleOutcomeStatus,
     load_validation_contract,
 )
@@ -63,8 +65,8 @@ def test_missing_layer_propagates_one_root_finding_through_transitive_dependenci
         ("F000001",),
         (),
     )
-    assert result.summary["rules_completed"] == 1
-    assert result.summary["rules_not_evaluated"] == 2
+    assert result.summary.rules_completed == 1
+    assert result.summary.rules_not_evaluated == 2
 
 
 def test_a_finding_on_one_field_withholds_only_the_rules_that_require_that_field() -> None:
@@ -96,7 +98,7 @@ def test_a_finding_on_one_field_withholds_only_the_rules_that_require_that_field
     result = evaluate(build_dataset(lines), contract_bytes)
 
     assert [(finding.rule_id, finding.target) for finding in result.findings] == [
-        ("lines_required_columns", {"kind": "field", "layer": "lines", "field": "line_id"}),
+        ("lines_required_columns", FieldTarget("lines", "line_id")),
     ]
     assert [
         (outcome.rule_id, outcome.status, outcome.root_blocking_finding_ids)
@@ -392,10 +394,10 @@ def test_feature_masks_preserve_eligible_peers_without_blocking_the_consumer() -
 
     result = evaluate(dataset, contract_bytes)
 
-    assert [(finding.rule_id, finding.target["feature_ref"]) for finding in result.findings] == [
-        ("lines_within_boundary", {"index": 2}),
-        ("lines_geometry_valid", {"index": 3}),
-        ("lines_geometry_not_empty", {"index": 1}),
+    assert [(finding.rule_id, finding.target) for finding in result.findings] == [
+        ("lines_within_boundary", FeatureTarget("lines", 2)),
+        ("lines_geometry_valid", FeatureTarget("lines", 3)),
+        ("lines_geometry_not_empty", FeatureTarget("lines", 1)),
     ]
     within_boundary = result.rule_outcomes[0]
     assert within_boundary.status is RuleOutcomeStatus.COMPLETED

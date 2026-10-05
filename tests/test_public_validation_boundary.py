@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Mapping, MutableMapping
+from collections.abc import MutableMapping
 from dataclasses import FrozenInstanceError, replace
+from math import copysign
 from pathlib import Path
 from typing import cast
 
@@ -14,8 +15,11 @@ from geolint_core import (
     ExecutionProfile,
     Finding,
     InvalidValidationRequestError,
+    LayerTarget,
+    Point,
     ResourceBudget,
     ResultProvenance,
+    ResultSummary,
     RuleOutcome,
     RuleOutcomeStatus,
     Severity,
@@ -237,16 +241,34 @@ def test_invalid_execution_control_values_are_rejected_as_invalid_request() -> N
     assert error.value.code == "invalid_execution_control"
 
 
+@pytest.mark.parametrize("coordinate", [float("inf"), float("-inf"), float("nan")])
+def test_diagnostic_points_reject_non_finite_coordinates(coordinate: float) -> None:
+    with pytest.raises(InvalidValidationRequestError) as error:
+        Point(0.0, coordinate)
+
+    assert error.value.code == "invalid_result_value"
+
+
+def test_diagnostic_points_normalise_negative_zero() -> None:
+    point = Point(-0.0, -0.0)
+
+    assert (copysign(1.0, point.x), copysign(1.0, point.y)) == (1.0, 1.0)
+
+
 def test_public_values_are_immutable_through_supported_interfaces() -> None:
     provenance = ResultProvenance(
         delivery_package_sha256="0" * 64,
+        delivery_package_format="geopackage",
         validation_contract_sha256="1" * 64,
+        validation_contract_id="reference",
+        validation_contract_version="1.0.0",
+        validation_contract_schema_version=1,
+        geometry_crs="EPSG:2180",
         engine_name="geolint_core",
         engine_version="0.1.0",
         engine_build_sha256="3" * 64,
         compatibility_manifest={"engine": {"version": "0.1.0"}},
         compatibility_fingerprint="2" * 64,
-        details={"contract_id": "reference"},
     )
     finding = Finding(
         finding_id="F000001",
@@ -254,7 +276,7 @@ def test_public_values_are_immutable_through_supported_interfaces() -> None:
         severity=Severity.ERROR,
         message="Layer 'lines' is missing.",
         suggested_action="Add the missing layer.",
-        target={"kind": "layer", "name": "lines"},
+        target=LayerTarget("lines"),
         details={"layer": "lines", "observed_value": {"display": "example"}},
     )
     outcome = RuleOutcome(
@@ -263,21 +285,32 @@ def test_public_values_are_immutable_through_supported_interfaces() -> None:
         finding_count=1,
     )
     result = ValidationResult(
-        result_schema_version=1,
         verdict=Verdict.FAIL,
         provenance=provenance,
         rule_outcomes=(outcome,),
         findings=(finding,),
-        summary={"error": 1},
+        summary=ResultSummary(
+            rules_declared=1,
+            rules_completed=1,
+            rules_not_evaluated=0,
+            findings_total=1,
+            findings_blocking=1,
+            findings_info=0,
+            findings_warning=0,
+            findings_error=1,
+            findings_critical=0,
+        ),
     )
 
     # Dynamic attribute lookup and type casting verify runtime immutability invariants
     # without triggering strict static type-checker (mypy) errors.
-    verdict_attribute = "verdict"
+    verdict_attribute, count_attribute, layer_attribute = "verdict", "findings_error", "layer"
     with pytest.raises(FrozenInstanceError):
         setattr(result, verdict_attribute, Verdict.PASS)
-    with pytest.raises(TypeError):
-        cast(MutableMapping[str, int], result.summary)["error"] = 2
+    with pytest.raises(FrozenInstanceError):
+        setattr(result.summary, count_attribute, 2)
+    with pytest.raises(FrozenInstanceError):
+        setattr(finding.target, layer_attribute, "points")
     with pytest.raises(TypeError):
         cast(MutableMapping[str, object], finding.details)["layer"] = "points"
     with pytest.raises(TypeError):
@@ -287,7 +320,6 @@ def test_public_values_are_immutable_through_supported_interfaces() -> None:
             "version"
         ] = "changed"
 
-    assert isinstance(result.summary, Mapping)
     assert result.rule_outcomes == (outcome,)
     assert result.findings == (finding,)
 

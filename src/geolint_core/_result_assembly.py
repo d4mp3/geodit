@@ -7,7 +7,12 @@ from geolint_core._findings import _CollectedFindings, _FindingHandle
 from geolint_core._rule_outcome import RuleOutcomeStatus
 from geolint_core._severity import Severity
 from geolint_core._validation_contract._plan import _PlannedRule, _RulePlan
-from geolint_core._validation_result import ResultProvenance, RuleOutcome, ValidationResult
+from geolint_core._validation_result import (
+    ResultProvenance,
+    ResultSummary,
+    RuleOutcome,
+    ValidationResult,
+)
 from geolint_core._verdict import Verdict
 
 
@@ -44,22 +49,21 @@ def assemble_validation_result(
         outcome.status is RuleOutcomeStatus.NOT_EVALUATED for outcome in rule_outcomes
     )
     return ValidationResult(
-        result_schema_version=1,
         verdict=Verdict.PASS if blocking_count == 0 else Verdict.FAIL,
         provenance=provenance,
         rule_outcomes=rule_outcomes,
         findings=findings,
-        summary={
-            "rules_declared": len(rule_outcomes),
-            "rules_completed": len(rule_outcomes) - not_evaluated_count,
-            "rules_not_evaluated": not_evaluated_count,
-            "findings_total": len(findings),
-            "findings_blocking": blocking_count,
-            "findings_info": severity_counts[Severity.INFO],
-            "findings_warning": severity_counts[Severity.WARNING],
-            "findings_error": severity_counts[Severity.ERROR],
-            "findings_critical": severity_counts[Severity.CRITICAL],
-        },
+        summary=ResultSummary(
+            rules_declared=len(rule_outcomes),
+            rules_completed=len(rule_outcomes) - not_evaluated_count,
+            rules_not_evaluated=not_evaluated_count,
+            findings_total=len(findings),
+            findings_blocking=blocking_count,
+            findings_info=severity_counts[Severity.INFO],
+            findings_warning=severity_counts[Severity.WARNING],
+            findings_error=severity_counts[Severity.ERROR],
+            findings_critical=severity_counts[Severity.CRITICAL],
+        ),
     )
 
 

@@ -2,19 +2,15 @@ from __future__ import annotations
 
 import sqlite3
 import struct
-from collections.abc import Mapping
 from contextlib import closing
-from math import isfinite
 from pathlib import Path
-from typing import cast
 
 from pyproj import CRS
 
-from geolint_core._canonical_json import canonical_json_bytes
 from geolint_core._errors import ArtifactGenerationError
-from geolint_core._validation_result import Finding, ValidationResult
+from geolint_core._result_schema import FINDINGS_TABLES, _FindingRow, _FindingsGeoPackageRows
 
-_SCHEMA = """
+_GEOPACKAGE_TABLES = """
 CREATE TABLE gpkg_spatial_ref_sys (
     srs_name TEXT NOT NULL, srs_id INTEGER NOT NULL PRIMARY KEY,
     organization TEXT NOT NULL, organization_coordsys_id INTEGER NOT NULL,
@@ -35,43 +31,15 @@ CREATE TABLE gpkg_geometry_columns (
     FOREIGN KEY (srs_id) REFERENCES gpkg_spatial_ref_sys(srs_id),
     FOREIGN KEY (table_name) REFERENCES gpkg_contents(table_name)
 );
-CREATE TABLE validation_result (
-    id INTEGER PRIMARY KEY CHECK (id = 1),
-    artifact_schema_version INTEGER NOT NULL CHECK (artifact_schema_version = 1),
-    result_schema_version INTEGER NOT NULL,
-    verdict TEXT NOT NULL CHECK (verdict IN ('pass', 'fail')),
-    result_sha256 TEXT NOT NULL,
-    delivery_package_sha256 TEXT NOT NULL,
-    validation_contract_sha256 TEXT NOT NULL,
-    validation_contract_id TEXT NOT NULL,
-    validation_contract_version TEXT NOT NULL,
-    compatibility_fingerprint TEXT NOT NULL,
-    provenance_json TEXT NOT NULL
-);
-CREATE TABLE findings (
-    fid INTEGER PRIMARY KEY,
-    finding_id TEXT NOT NULL UNIQUE,
-    rule_id TEXT NOT NULL,
-    severity TEXT NOT NULL CHECK (severity IN ('info', 'warning', 'error', 'critical')),
-    message TEXT NOT NULL,
-    suggested_action TEXT NOT NULL,
-    target_kind TEXT NOT NULL CHECK (target_kind IN ('package', 'layer', 'field', 'feature')),
-    layer_name TEXT,
-    field_name TEXT,
-    feature_index INTEGER,
-    target_json TEXT NOT NULL,
-    details_json TEXT NOT NULL,
-    geom POINT
-);
 """
 
 
-def write_findings_geopackage(result: ValidationResult, result_sha256: str, path: Path) -> None:
-    """Project a Validation Result into the empty staged file at `path`."""
+def write_findings_geopackage(rows: _FindingsGeoPackageRows, path: Path) -> None:
+    """Write projected Findings GeoPackage rows into the empty staged file at `path`."""
 
     try:
-        crs_text = result.provenance.details["geometry_crs"]
-        if not isinstance(crs_text, str) or not crs_text.startswith("EPSG:"):
+        crs_text = rows.geometry_crs
+        if not crs_text.startswith("EPSG:"):
             raise ValueError("invalid CRS")
         srs_id = int(crs_text.removeprefix("EPSG:"))
         if srs_id <= 0 or crs_text != f"EPSG:{srs_id}":
@@ -88,10 +56,14 @@ def write_findings_geopackage(result: ValidationResult, result_sha256: str, path
         database.execute("PRAGMA application_id = 1196437808")
         database.execute("PRAGMA user_version = 10300")
         database.execute("PRAGMA foreign_keys = ON")
-        database.executescript(_SCHEMA)
-        _insert_metadata(database, result, crs, srs_id, result_sha256)
-        for position, finding in enumerate(result.findings, 1):
-            _insert_finding(database, position, finding, srs_id)
+        database.executescript(_GEOPACKAGE_TABLES + FINDINGS_TABLES)
+        _register_tables(database, crs, srs_id)
+        database.execute(
+            f"INSERT INTO validation_result VALUES ({_placeholders(len(rows.result_row))})",
+            rows.result_row,
+        )
+        for position, row in enumerate(rows.finding_rows, 1):
+            _insert_finding(database, position, row, srs_id)
 
 
 def verify_findings_geopackage(path: Path, finding_count: int) -> None:
@@ -104,13 +76,7 @@ def verify_findings_geopackage(path: Path, finding_count: int) -> None:
             raise ValueError("GeoPackage Finding count mismatch")
 
 
-def _insert_metadata(
-    database: sqlite3.Connection,
-    result: ValidationResult,
-    crs: CRS,
-    srs_id: int,
-    result_hash: str,
-) -> None:
+def _register_tables(database: sqlite3.Connection, crs: CRS, srs_id: int) -> None:
     database.executemany(
         "INSERT INTO gpkg_spatial_ref_sys VALUES (?, ?, ?, ?, ?, ?)",
         [
@@ -132,68 +98,20 @@ def _insert_metadata(
         "INSERT INTO gpkg_geometry_columns VALUES ('findings', 'geom', 'POINT', ?, 0, 0)",
         (srs_id,),
     )
-    provenance = result.provenance
-    details = provenance.details
-    database.execute(
-        "INSERT INTO validation_result VALUES (1, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (
-            result.result_schema_version,
-            result.verdict.value,
-            result_hash,
-            provenance.delivery_package_sha256,
-            provenance.validation_contract_sha256,
-            details["validation_contract_id"],
-            details["validation_contract_version"],
-            provenance.compatibility_fingerprint,
-            canonical_json_bytes(
-                {
-                    "delivery_package_sha256": provenance.delivery_package_sha256,
-                    "validation_contract_sha256": provenance.validation_contract_sha256,
-                    "engine_name": provenance.engine_name,
-                    "engine_version": provenance.engine_version,
-                    "engine_build_sha256": provenance.engine_build_sha256,
-                    "compatibility_manifest": provenance.compatibility_manifest,
-                    "compatibility_fingerprint": provenance.compatibility_fingerprint,
-                    "details": provenance.details,
-                }
-            ).decode("utf-8"),
-        ),
-    )
 
 
 def _insert_finding(
-    database: sqlite3.Connection, position: int, finding: Finding, srs_id: int
+    database: sqlite3.Connection, position: int, row: _FindingRow, srs_id: int
 ) -> None:
-    target = finding.target
-    feature_ref = target.get("feature_ref")
-    feature_index = cast(int, feature_ref["index"]) if isinstance(feature_ref, Mapping) else None
-    geometry = finding.diagnostic_geometry
+    point = row.point
     blob = None
-    if geometry is not None:
-        if geometry.get("type") != "Point":
-            raise ValueError("unsupported diagnostic geometry")
-        coordinates = geometry.get("coordinates")
-        if not isinstance(coordinates, tuple) or len(coordinates) != 2:
-            raise ValueError("invalid diagnostic coordinates")
-        x, y = coordinates
-        if not all(isinstance(value, int | float) and isfinite(value) for value in (x, y)):
-            raise ValueError("invalid diagnostic coordinates")
-        blob = b"GP\x00\x01" + struct.pack("<i", srs_id) + struct.pack("<BIdd", 1, 1, x, y)
-    database.execute(
-        "INSERT INTO findings VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (
-            position,
-            finding.finding_id,
-            finding.rule_id,
-            finding.severity.value,
-            finding.message,
-            finding.suggested_action,
-            target["kind"],
-            target.get("layer"),
-            target.get("field"),
-            feature_index,
-            canonical_json_bytes(target).decode("utf-8"),
-            canonical_json_bytes(finding.details).decode("utf-8"),
-            blob,
-        ),
-    )
+    if point is not None:
+        blob = (
+            b"GP\x00\x01" + struct.pack("<i", srs_id) + struct.pack("<BIdd", 1, 1, point.x, point.y)
+        )
+    values = (position, *row.columns, blob)
+    database.execute(f"INSERT INTO findings VALUES ({_placeholders(len(values))})", values)
+
+
+def _placeholders(count: int) -> str:
+    return ", ".join("?" * count)

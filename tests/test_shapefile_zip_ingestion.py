@@ -56,7 +56,7 @@ def test_public_validation_accepts_a_complete_shapefile_zip_without_crs(
     result = validate_through_core_and_cli(zip_archive(shapefile_members), valid_contract_bytes)
 
     assert result.verdict is Verdict.PASS
-    assert result.provenance.details["delivery_package_format"] == "shapefile_zip"
+    assert result.provenance.delivery_package_format == "shapefile_zip"
 
 
 @pytest.mark.parametrize(

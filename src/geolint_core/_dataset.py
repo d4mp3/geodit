@@ -7,6 +7,8 @@ from math import isnan
 from types import MappingProxyType
 from typing import TYPE_CHECKING, cast
 
+from geolint_core._source_type import SourceType
+
 # Rule Type modules import the logical types from here, and loading the Rule Type
 # registry stays free of NumPy and Shapely.
 if TYPE_CHECKING:
@@ -32,17 +34,6 @@ class _LogicalType(StrEnum):
     TIME = "time"
     DATETIME = "datetime"
     BINARY = "binary"
-
-
-@dataclass(frozen=True)
-class _SourceType:
-    """A field type named in its format's own vocabulary, such as an OGR type and subtype."""
-
-    name: str
-    subtype: str
-
-    def __str__(self) -> str:
-        return f"{self.name}/{self.subtype}"
 
 
 # Date, time and datetime values are ISO 8601 text, so every adapter renders them alike.
@@ -86,7 +77,7 @@ class _Field:
 
     name: str
     logical_type: _LogicalType | None
-    source_type: _SourceType
+    source_type: SourceType
     nulls: NDArray[np.bool_]
     values: NDArray[np.generic] | None
 
@@ -255,7 +246,7 @@ def build_field(
     logical_type: _LogicalType | None,
     values: Sequence[_FieldValue | _UnreadableValue | None],
     *,
-    source_type: _SourceType | None = None,
+    source_type: SourceType | None = None,
 ) -> _Field:
     """A field whose None values are its nulls."""
 
@@ -276,7 +267,7 @@ def build_field(
         name=name,
         logical_type=logical_type,
         source_type=(
-            _SourceType("in_memory", str(logical_type or "untyped"))
+            SourceType("in_memory", str(logical_type or "untyped"))
             if source_type is None
             else source_type
         ),

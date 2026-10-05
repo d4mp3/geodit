@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
-from shapely.geometry import LineString
+from shapely.geometry import LineString, Point
 
 import geolint_core
 from geolint_cli.main import click_cli
@@ -223,6 +223,38 @@ def test_status_previews_at_most_ten_blocking_findings(tmp_path: Path) -> None:
     assert b"F000010" in result.stderr_bytes
     assert b"F000011" not in result.stderr_bytes
     assert b"Preview truncated: 2 more Findings." in result.stderr_bytes
+
+
+def test_status_preview_renders_layer_field_and_feature_targets(tmp_path: Path) -> None:
+    package = tmp_path / "points.gpkg"
+    contract_path = tmp_path / "contract.yml"
+    geopackage(
+        package,
+        Layer("points", {"code": ["a", "a"]}, [Point(1, 1), Point(2, 2)], geometry_type="Point"),
+    )
+    contract_path.write_bytes(
+        contract(
+            rule("layers", "required_layers", "{layers: [points, roads]}"),
+            rule("columns", "required_columns", "{layer: points, columns: [code, name]}"),
+            rule("unique", "unique_values", "{layer: points, field: code, null_policy: reject}"),
+        )
+    )
+    result = CliRunner().invoke(
+        click_cli,
+        ["validate", str(package), "-c", str(contract_path), "--status", "always", "--json", "-"],
+    )
+
+    assert result.exit_code == 1
+    assert result.stderr.splitlines()[5:9] == [
+        "F000001 [error] layers (kind=layer, layer=roads): Required layer 'roads' is missing. "
+        "Action: Correct the Dataset.",
+        "F000002 [error] columns (kind=field, layer=points, field=name): Required column 'name' "
+        "is missing from layer 'points'. Action: Correct the Dataset.",
+        "F000003 [error] unique (kind=feature, layer=points, feature_ref={'index': 0}): Field "
+        "'code' in layer 'points' contains a duplicate value. Action: Correct the Dataset.",
+        "F000004 [error] unique (kind=feature, layer=points, feature_ref={'index': 1}): Field "
+        "'code' in layer 'points' contains a duplicate value. Action: Correct the Dataset.",
+    ]
 
 
 def test_structured_cancellation_has_no_result() -> None:

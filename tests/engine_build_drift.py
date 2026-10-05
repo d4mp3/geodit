@@ -258,7 +258,9 @@ class _Prover:
             "exit_code": cli.exit_code,
             "verdict": result.verdict.value,
             "finding_rule_ids": [finding.rule_id for finding in result.findings],
-            "target_kinds": [finding.target["kind"] for finding in result.findings],
+            "target_kinds": [
+                finding["target"]["kind"] for finding in json.loads(observed)["findings"]
+            ],
             "severities": [finding.severity.value for finding in result.findings],
             "not_evaluated": _not_evaluated(result),
         }

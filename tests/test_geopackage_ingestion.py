@@ -10,7 +10,14 @@ from pyproj import CRS
 from shapely import from_wkt, to_wkb
 from shapely.geometry import LineString, Point, Polygon
 
-from geolint_core import ResourceBudget, TechnicalFailure, Verdict
+from geolint_core import (
+    FeatureTarget,
+    LayerTarget,
+    ResourceBudget,
+    SourceType,
+    TechnicalFailure,
+    Verdict,
+)
 from geolint_core._dataset import _CrsStatus, _LogicalType
 from geolint_core._dataset_artifact import read_dataset_artifact
 from support.contracts import contract, rule
@@ -75,7 +82,7 @@ def test_public_validation_reports_geopackage_content_as_its_format(
 
     result = validate_through_core_and_cli(package_bytes, valid_contract_bytes)
 
-    assert result.provenance.details["delivery_package_format"] == "geopackage"
+    assert result.provenance.delivery_package_format == "geopackage"
 
 
 def test_public_validation_accepts_geopackage_content_without_a_filename(
@@ -91,7 +98,7 @@ def test_public_validation_accepts_geopackage_content_without_a_filename(
 
     assert result.verdict is Verdict.FAIL
     assert len(result.findings) == 1
-    assert result.findings[0].target == {"kind": "layer", "layer": "lines"}
+    assert result.findings[0].target == LayerTarget("lines")
 
 
 @pytest.mark.parametrize("application_id", [b"GP10", b"GP11"])
@@ -110,7 +117,7 @@ def test_public_validation_accepts_legacy_geopackage_application_ids(
 
     assert result.verdict is Verdict.FAIL
     assert len(result.findings) == 1
-    assert result.findings[0].target == {"kind": "layer", "layer": "lines"}
+    assert result.findings[0].target == LayerTarget("lines")
 
 
 def test_public_validation_finds_layers_and_fields_by_their_exact_names(
@@ -162,10 +169,7 @@ def test_public_validation_reads_values_and_nulls_in_source_feature_order(
     result = validate_through_core_and_cli(package_bytes, contract_bytes)
 
     assert [(finding.rule_id, finding.target) for finding in result.findings] == [
-        (
-            "names_unique",
-            {"kind": "feature", "layer": "Points Exact", "feature_ref": {"index": 1}},
-        ),
+        ("names_unique", FeatureTarget("Points Exact", 1)),
     ]
 
 
@@ -185,13 +189,10 @@ def test_public_validation_reports_declared_ogr_field_types(tmp_path: Path) -> N
 
     result = validate_through_core_and_cli(package_bytes, contract_bytes)
 
-    assert [
-        (finding.details["actual_ogr_type"], finding.details["actual_ogr_subtype"])
-        for finding in result.findings
-    ] == [
-        ("OFTString", "OFSTNone"),
-        ("OFTInteger64", "OFSTNone"),
-        ("OFTInteger", "OFSTBoolean"),
+    assert [finding.details["actual_source_type"] for finding in result.findings] == [
+        SourceType("OFTString", "OFSTNone"),
+        SourceType("OFTInteger64", "OFSTNone"),
+        SourceType("OFTInteger", "OFSTBoolean"),
     ]
 
 
@@ -301,9 +302,9 @@ def test_public_validation_reads_crs_and_null_and_empty_geometries(tmp_path: Pat
 
     result = validate_through_core_and_cli(package_bytes, contract_bytes)
 
-    assert [(finding.rule_id, finding.target["feature_ref"]) for finding in result.findings] == [
-        ("geometry_not_empty", {"index": 1}),
-        ("geometry_not_empty", {"index": 2}),
+    assert [(finding.rule_id, finding.target) for finding in result.findings] == [
+        ("geometry_not_empty", FeatureTarget("Points Exact", 1)),
+        ("geometry_not_empty", FeatureTarget("Points Exact", 2)),
     ]
 
 
@@ -344,10 +345,10 @@ def test_public_validation_reads_invalid_z_m_and_mixed_geometries(tmp_path: Path
 
     result = validate_through_core_and_cli(package_bytes, contract_bytes)
 
-    assert [(finding.rule_id, finding.target["feature_ref"]) for finding in result.findings] == [
-        ("geometry_valid", {"index": 2}),
-        ("geometry_not_empty", {"index": 0}),
-        ("geometry_not_empty", {"index": 1}),
+    assert [(finding.rule_id, finding.target) for finding in result.findings] == [
+        ("geometry_valid", FeatureTarget("Geometry States", 2)),
+        ("geometry_not_empty", FeatureTarget("Geometry States", 0)),
+        ("geometry_not_empty", FeatureTarget("Geometry States", 1)),
     ]
 
 

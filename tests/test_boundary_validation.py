@@ -8,10 +8,12 @@ from shapely.geometry.base import BaseGeometry
 
 from geolint_core import (
     ContractValidationError,
+    FeatureTarget,
     RuleOutcomeStatus,
     Verdict,
     load_validation_contract,
 )
+from geolint_core import Point as DiagnosticPoint
 from geolint_core._dataset import _Dataset, build_dataset, build_geometry_column, build_layer
 from support.contracts import contract, rule
 from support.validation import evaluate
@@ -74,15 +76,12 @@ def test_coordinate_range_checks_every_vertex_once_per_feature_and_preserves_pee
     result = evaluate(dataset, _contract("{bbox: [0, 0, 10, 10]}"))
 
     assert result.verdict is Verdict.FAIL
-    assert [(finding.rule_id, finding.target["feature_ref"]) for finding in result.findings] == [
-        ("coordinate_range", {"index": 0})
+    assert [(finding.rule_id, finding.target) for finding in result.findings] == [
+        ("coordinate_range", FeatureTarget("features", 0))
     ]
     assert result.rule_outcomes[0].status is RuleOutcomeStatus.COMPLETED
     assert result.rule_outcomes[1].finding_count == 1
-    assert result.findings[0].diagnostic_geometry == {
-        "type": "Point",
-        "coordinates": (11.0, 5.0),
-    }
+    assert result.findings[0].diagnostic_geometry == DiagnosticPoint(11.0, 5.0)
 
 
 def test_wkt_hole_and_escape_fail_coverage_while_boundary_contact_passes() -> None:
@@ -96,10 +95,10 @@ def test_wkt_hole_and_escape_fail_coverage_while_boundary_contact_passes() -> No
 
     result = evaluate(dataset, _contract(f"{{wkt: {boundary}}}"))
 
-    assert [(finding.rule_id, finding.target["feature_ref"]) for finding in result.findings] == [
-        ("within_boundary", {"index": 0}),
-        ("within_boundary", {"index": 1}),
-        ("coordinate_range", {"index": 3}),
+    assert [(finding.rule_id, finding.target) for finding in result.findings] == [
+        ("within_boundary", FeatureTarget("features", 0)),
+        ("within_boundary", FeatureTarget("features", 1)),
+        ("coordinate_range", FeatureTarget("features", 3)),
     ]
     assert all(finding.diagnostic_geometry is not None for finding in result.findings)
 
@@ -121,10 +120,10 @@ def test_non_blocking_range_finding_does_not_mask_boundary_containment() -> None
 
     result = evaluate(dataset, _contract("{bbox: [0, 0, 10, 10]}", range_severity="warning"))
 
-    assert [(finding.rule_id, finding.target["feature_ref"]) for finding in result.findings] == [
-        ("within_boundary", {"index": 1}),
-        ("coordinate_range", {"index": 1}),
-        ("geometry_not_empty", {"index": 0}),
+    assert [(finding.rule_id, finding.target) for finding in result.findings] == [
+        ("within_boundary", FeatureTarget("features", 1)),
+        ("coordinate_range", FeatureTarget("features", 1)),
+        ("geometry_not_empty", FeatureTarget("features", 0)),
     ]
     assert result.rule_outcomes[0].status is RuleOutcomeStatus.COMPLETED
     assert result.rule_outcomes[1].status is RuleOutcomeStatus.COMPLETED
@@ -160,10 +159,10 @@ def test_spatial_rules_skip_invalid_geometry_but_evaluate_valid_peer() -> None:
         ),
     )
 
-    assert [(finding.rule_id, finding.target["feature_ref"]) for finding in result.findings] == [
-        ("within_boundary", {"index": 1}),
-        ("coordinate_range", {"index": 2}),
-        ("geometry_valid", {"index": 0}),
+    assert [(finding.rule_id, finding.target) for finding in result.findings] == [
+        ("within_boundary", FeatureTarget("features", 1)),
+        ("coordinate_range", FeatureTarget("features", 2)),
+        ("geometry_valid", FeatureTarget("features", 0)),
     ]
 
 

@@ -4,9 +4,9 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
 
 from geolint_core._facts import _FactKind
-from geolint_core._findings import _FeatureTarget, _LayerTarget
 from geolint_core._rule_types._rule_type import _FactKinds, _RuleType
 from geolint_core._validation_contract._specification import _LayerRole, _Name, _Rejection
+from geolint_core._validation_result import FeatureTarget, LayerTarget
 
 if TYPE_CHECKING:
     from geolint_core._rule_types._run import _RuleRun
@@ -32,7 +32,7 @@ def _evaluate(run: _RuleRun, configuration: _GeometryNotEmptyConfiguration) -> N
     geometry_column = dataset_layer.geometry
     if geometry_column is None:
         run.emit(
-            _LayerTarget(layer),
+            LayerTarget(layer),
             f"Layer '{layer}' has no geometry column.",
             {"layer": layer, "reason": "missing_geometry_column"},
         )
@@ -47,7 +47,7 @@ def _evaluate(run: _RuleRun, configuration: _GeometryNotEmptyConfiguration) -> N
         else:
             continue
         run.emit(
-            _FeatureTarget(layer, feature_index),
+            FeatureTarget(layer, feature_index),
             f"Feature {feature_index} in layer '{layer}' has {reason} geometry.",
             {"layer": layer, "reason": reason},
         )

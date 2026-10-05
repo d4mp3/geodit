@@ -5,11 +5,20 @@ import re
 from collections.abc import Mapping
 from math import isfinite
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, assert_never
 
 import click
 
-from geolint_core import Finding, PublicationPlan, ValidationResult, Verdict
+from geolint_core import (
+    DatasetTarget,
+    FeatureTarget,
+    FieldTarget,
+    FindingTarget,
+    LayerTarget,
+    PublicationPlan,
+    ValidationResult,
+    Verdict,
+)
 
 if TYPE_CHECKING:
     from geolint_cli._outcomes import Diagnostic
@@ -92,28 +101,38 @@ def show_start(status: str) -> None:
         click.echo("Validating Delivery Package…", err=True)
 
 
-def _target(finding: Finding) -> str:
-    return ", ".join(f"{key}={_bounded(value)}" for key, value in finding.target.items())
+def _target(target: FindingTarget) -> str:
+    match target:
+        case DatasetTarget():
+            return "kind=package"
+        case LayerTarget(layer=layer):
+            return f"kind=layer, layer={_bounded(layer)}"
+        case FieldTarget(layer=layer, field=field):
+            return f"kind=field, layer={_bounded(layer)}, field={_bounded(field)}"
+        case FeatureTarget(layer=layer, index=index):
+            return f"kind=feature, layer={_bounded(layer)}, feature_ref={{'index': {index}}}"
+        case _:
+            assert_never(target)
 
 
 def show_result(status: str, result: ValidationResult, publication: PublicationPlan) -> None:
     if status == "never" or (status == "auto" and not click.get_text_stream("stderr").isatty()):
         return
     summary = result.summary
-    identity = result.provenance.details
+    provenance = result.provenance
     click.echo(f"Verdict: {result.verdict.value.upper()}", err=True)
     click.echo(
         "Findings: "
-        f"{summary['findings_total']} total, {summary['findings_blocking']} blocking, "
-        f"{summary['findings_total'] - summary['findings_blocking']} non-blocking "
-        f"(critical {summary['findings_critical']}, error {summary['findings_error']}, "
-        f"warning {summary['findings_warning']}, info {summary['findings_info']})",
+        f"{summary.findings_total} total, {summary.findings_blocking} blocking, "
+        f"{summary.findings_total - summary.findings_blocking} non-blocking "
+        f"(critical {summary.findings_critical}, error {summary.findings_error}, "
+        f"warning {summary.findings_warning}, info {summary.findings_info})",
         err=True,
     )
     click.echo(
         "Validation Contract: "
-        f"{_bounded(identity['validation_contract_id'])}@"
-        f"{_bounded(identity['validation_contract_version'])}",
+        f"{_bounded(provenance.validation_contract_id)}@"
+        f"{_bounded(provenance.validation_contract_version)}",
         err=True,
     )
     destination = publication.json_destination
@@ -132,7 +151,7 @@ def show_result(status: str, result: ValidationResult, publication: PublicationP
     for finding in preview[:_PREVIEW_LIMIT]:
         click.echo(
             f"{_bounded(finding.finding_id)} [{finding.severity.value}] "
-            f"{_bounded(finding.rule_id)} ({_target(finding)}): {_bounded(finding.message)} "
+            f"{_bounded(finding.rule_id)} ({_target(finding.target)}): {_bounded(finding.message)} "
             f"Action: {_bounded(finding.suggested_action)}",
             err=True,
         )

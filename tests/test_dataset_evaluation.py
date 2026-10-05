@@ -12,13 +12,12 @@ import pytest
 from shapely import LineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
 
-from geolint_core import RuleOutcomeStatus, TechnicalFailure, Verdict
+from geolint_core import RuleOutcomeStatus, SourceType, TechnicalFailure, Verdict
 from geolint_core._dataset import (
     _Dataset,
     _FieldValue,
     _Layer,
     _LogicalType,
-    _SourceType,
     _UnreadableValue,
     build_dataset,
     build_field,
@@ -64,7 +63,7 @@ class _LayerCase:
                 column.name,
                 column.logical_type,
                 column.values,
-                source_type=_SourceType(*column.source_type),
+                source_type=SourceType(*column.source_type),
             )
             for column in self.columns
         ]
@@ -74,7 +73,7 @@ class _LayerCase:
                     "binary_value",
                     _LogicalType.BINARY,
                     self.binary,
-                    source_type=_SourceType("OFTBinary", "OFSTNone"),
+                    source_type=SourceType("OFTBinary", "OFSTNone"),
                 )
             )
         return build_layer(
@@ -380,13 +379,13 @@ def test_an_unreadable_in_memory_value_fails_evaluation_as_its_geopackage_fails(
                     "code",
                     _LogicalType.STRING,
                     ["a", "b"],
-                    source_type=_SourceType("OFTString", "OFSTNone"),
+                    source_type=SourceType("OFTString", "OFSTNone"),
                 ),
                 build_field(
                     "payload",
                     _LogicalType.BINARY,
                     [_UnreadableValue(), None],
-                    source_type=_SourceType("OFTBinary", "OFSTNone"),
+                    source_type=SourceType("OFTBinary", "OFSTNone"),
                 ),
             ],
         ),

@@ -6,8 +6,10 @@ import pytest
 
 from geolint_core import (
     ContractValidationError,
+    FieldTarget,
     RuleOutcomeStatus,
     Severity,
+    SourceType,
     Verdict,
     load_validation_contract,
 )
@@ -15,7 +17,6 @@ from geolint_core._dataset import (
     _Dataset,
     _FieldValue,
     _LogicalType,
-    _SourceType,
     build_dataset,
     build_field,
     build_layer,
@@ -38,7 +39,7 @@ def _records(
                     field,
                     logical_type,
                     values,
-                    source_type=None if source_type is None else _SourceType(*source_type),
+                    source_type=None if source_type is None else SourceType(*source_type),
                 )
             ],
         )
@@ -112,17 +113,12 @@ def test_field_type_mismatch_produces_one_field_finding_despite_null_values() ->
     assert len(first.findings) == 1
     assert first.findings[0].finding_id == "F000001"
     assert first.findings[0].severity is Severity.ERROR
-    assert first.findings[0].target == {
-        "kind": "field",
-        "layer": "records",
-        "field": "boolean_value",
-    }
+    assert first.findings[0].target == FieldTarget("records", "boolean_value")
     assert first.findings[0].details == {
         "layer": "records",
         "field": "boolean_value",
         "expected_type": "integer",
-        "actual_ogr_type": "OFTInteger",
-        "actual_ogr_subtype": "OFSTBoolean",
+        "actual_source_type": SourceType("OFTInteger", "OFSTBoolean"),
     }
     assert first.findings[0].message == (
         "Field 'boolean_value' in layer 'records' has source type "
@@ -161,7 +157,7 @@ def test_field_types_do_not_coerce_numeric_text_to_integer() -> None:
 
     assert result.verdict is Verdict.FAIL
     assert len(result.findings) == 1
-    assert result.findings[0].details["actual_ogr_type"] == "OFTString"
+    assert result.findings[0].details["actual_source_type"] == SourceType("OFTString", "OFSTNone")
     assert result.findings[0].details["expected_type"] == "integer"
 
 
@@ -182,8 +178,7 @@ def test_json_text_is_not_the_string_logical_type() -> None:
         "layer": "records",
         "field": "json_value",
         "expected_type": "string",
-        "actual_ogr_type": "OFTString",
-        "actual_ogr_subtype": "OFSTJSON",
+        "actual_source_type": SourceType("OFTString", "OFSTJSON"),
     }
     assert result.findings[0].message == (
         "Field 'json_value' in layer 'records' has source type "

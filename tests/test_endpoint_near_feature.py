@@ -15,6 +15,7 @@ from geolint_core import (
     TechnicalFailure,
     serialize_validation_result_json,
 )
+from geolint_core import Point as DiagnosticPoint
 from geolint_core._dataset import _Dataset, build_dataset, build_geometry_column, build_layer
 from support.contracts import contract, rule
 from support.validation import evaluate, validate
@@ -104,7 +105,8 @@ def test_merged_multiline_uses_sorted_distinct_outer_endpoints() -> None:
         (10.0, 0.0),
     ]
     assert all(
-        finding.diagnostic_geometry == {"type": "Point", "coordinates": finding.details["endpoint"]}
+        finding.diagnostic_geometry
+        == DiagnosticPoint(*cast(tuple[float, float], finding.details["endpoint"]))
         for finding in result.findings
     )
 
@@ -117,9 +119,10 @@ def test_negative_zero_is_normalized_in_completed_result() -> None:
     first = next(finding for finding in result.findings if finding.details["endpoint"] == (0, 0))
     assert first.details["endpoint"] == (0.0, 0.0)
     assert first.diagnostic_geometry is not None
-    assert first.diagnostic_geometry["coordinates"] == (0.0, 0.0)
+    assert first.diagnostic_geometry == DiagnosticPoint(0.0, 0.0)
     assert all(copysign(1.0, value) == 1.0 for value in first.details["endpoint"])
-    assert all(copysign(1.0, value) == 1.0 for value in first.diagnostic_geometry["coordinates"])
+    assert copysign(1.0, first.diagnostic_geometry.x) == 1.0
+    assert copysign(1.0, first.diagnostic_geometry.y) == 1.0
 
 
 def test_same_feature_findings_use_canonical_details_tie_breaker() -> None:

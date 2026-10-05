@@ -4,7 +4,7 @@ from shapely import from_wkt
 from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
 
-from geolint_core import RuleOutcomeStatus, Verdict
+from geolint_core import FeatureTarget, LayerTarget, RuleOutcomeStatus, Verdict
 from geolint_core._dataset import (
     _Dataset,
     _LogicalType,
@@ -58,13 +58,11 @@ def test_geometry_rules_report_null_empty_and_invalid_without_excluding_valid_pe
 
     assert first == second
     assert first.verdict is Verdict.FAIL
-    observed_findings = tuple(
-        (finding.rule_id, finding.target["feature_ref"]) for finding in first.findings
-    )
+    observed_findings = tuple((finding.rule_id, finding.target) for finding in first.findings)
     assert observed_findings == (
-        ("geometry_valid", {"index": 2}),
-        ("geometry_not_empty", {"index": 0}),
-        ("geometry_not_empty", {"index": 1}),
+        ("geometry_valid", FeatureTarget("features", 2)),
+        ("geometry_not_empty", FeatureTarget("features", 0)),
+        ("geometry_not_empty", FeatureTarget("features", 1)),
     )
     assert tuple(finding.details["reason"] for finding in first.findings) == (
         "invalid",
@@ -95,7 +93,7 @@ def test_missing_geometry_column_reports_layer_finding_and_withholds_validity() 
     assert result.verdict is Verdict.FAIL
     assert len(result.findings) == 1
     assert result.findings[0].rule_id == "geometry_not_empty"
-    assert result.findings[0].target == {"kind": "layer", "layer": "features"}
+    assert result.findings[0].target == LayerTarget("features")
     assert result.findings[0].details == {"layer": "features", "reason": "missing_geometry_column"}
     assert result.findings[0].diagnostic_geometry is None
     assert result.rule_outcomes[0].status is RuleOutcomeStatus.NOT_EVALUATED
@@ -120,8 +118,6 @@ def test_validity_emits_one_finding_for_each_invalid_eligible_feature() -> None:
     )
 
     assert tuple(
-        finding.target["feature_ref"]
-        for finding in result.findings
-        if finding.rule_id == "geometry_valid"
-    ) == ({"index": 2}, {"index": 5})
+        finding.target for finding in result.findings if finding.rule_id == "geometry_valid"
+    ) == (FeatureTarget("features", 2), FeatureTarget("features", 5))
     assert result.rule_outcomes[0].finding_count == 2

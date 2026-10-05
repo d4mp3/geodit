@@ -9,9 +9,10 @@ from geolint_core._validation_contract._needs import BOUNDARY, EXPECTED_CRS, _Co
 
 if TYPE_CHECKING:
     from geolint_core._dataset import _GeometryColumn, _Layer
-    from geolint_core._findings import _FindingHandle, _FindingTarget, _RuleFindings
+    from geolint_core._findings import _FindingHandle, _RuleFindings
     from geolint_core._metering import _RuleMeter
     from geolint_core._validation_contract._boundary import _Boundary
+    from geolint_core._validation_result import FindingTarget
 
 
 class _RunState:
@@ -44,7 +45,7 @@ class _RuleRun:
         self._layers = layers
         self._expected_crs = expected_crs
         self._boundary = boundary
-        self._emitted: list[tuple[_FindingTarget, _FindingHandle]] = []
+        self._emitted: list[tuple[FindingTarget, _FindingHandle]] = []
 
     @property
     def layers(self) -> Mapping[str, _Layer]:
@@ -100,7 +101,7 @@ class _RuleRun:
         self._meter.charge_feature_work()
 
     @property
-    def emitted(self) -> tuple[tuple[_FindingTarget, _FindingHandle], ...]:
+    def emitted(self) -> tuple[tuple[FindingTarget, _FindingHandle], ...]:
         return tuple(self._emitted)
 
     def eligible_features(self, layer: str) -> Iterator[int]:
@@ -113,7 +114,7 @@ class _RuleRun:
 
     def emit(
         self,
-        target: _FindingTarget,
+        target: FindingTarget,
         message: str,
         details: dict[str, object],
         diagnostic_point: tuple[float, float] | None = None,

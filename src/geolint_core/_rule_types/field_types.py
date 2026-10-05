@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
 
 from geolint_core._dataset import _LogicalType
-from geolint_core._findings import _FieldTarget
 from geolint_core._rule_types._rule_type import _RuleType
 from geolint_core._validation_contract._specification import (
     _Choice,
@@ -13,6 +12,7 @@ from geolint_core._validation_contract._specification import (
     _Name,
     _Rejection,
 )
+from geolint_core._validation_result import FieldTarget
 
 if TYPE_CHECKING:
     from geolint_core._rule_types._run import _RuleRun
@@ -64,7 +64,7 @@ def _evaluate(run: _RuleRun, configuration: _FieldTypesConfiguration) -> None:
     if field.logical_type == expected_type:
         return
     run.emit(
-        _FieldTarget(layer, field_name),
+        FieldTarget(layer, field_name),
         (
             f"Field '{field_name}' in layer '{layer}' has source type "
             f"'{field.source_type}', not expected logical type '{expected_type}'."

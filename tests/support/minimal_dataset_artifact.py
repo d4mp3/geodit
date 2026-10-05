@@ -18,7 +18,7 @@ from numpy.typing import NDArray
 from shapely import to_wkb
 from shapely.geometry.base import BaseGeometry
 
-from geolint_core._dataset import _DatasetArtifactReadingError, _LogicalType, _SourceType
+from geolint_core._dataset import _DatasetArtifactReadingError, _LogicalType
 from geolint_core._dataset_artifact._adapter import (
     _CrsDeclaration,
     _CrsEvidence,
@@ -29,6 +29,7 @@ from geolint_core._dataset_artifact._adapter import (
     _RawGeometry,
 )
 from geolint_core._metering import _Meter
+from geolint_core._source_type import SourceType
 from support.dataset_artifacts import FieldValues, Layer
 
 _MAGIC = b"GEOLINT-MINIMAL\n"
@@ -163,7 +164,7 @@ def _raw_column(column: Mapping[str, Any]) -> _RawColumn:
     misread_values = _MISREADS.get(name)
     return _RawColumn(
         name=name,
-        source_type=_SourceType(column["type"], "none"),
+        source_type=SourceType(column["type"], "none"),
         logical_type=_LOGICAL_TYPES[column["type"]],
         values=_object_array(column["values"]) if misread_values is None else misread_values.copy(),
     )

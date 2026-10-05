@@ -15,8 +15,9 @@ import pyogrio.raw
 from numpy.typing import NDArray
 from pyogrio.errors import DataLayerError, DataSourceError
 
-from geolint_core._dataset import _DatasetArtifactReadingError, _LogicalType, _SourceType
+from geolint_core._dataset import _DatasetArtifactReadingError, _LogicalType
 from geolint_core._dataset_artifact._adapter import _DeclaredCounts, _RawColumn, _RawColumns
+from geolint_core._source_type import SourceType
 
 # A text value its declared encoding cannot decode fails the whole native read, so pyogrio
 # raises a plain UnicodeDecodeError for unreadable content.
@@ -100,7 +101,7 @@ def read_ogr_layer(path: Path, layer_name: str) -> OgrLayerRead:
     metadata = cast(Mapping[str, object], metadata_value)
     fids = cast(NDArray[np.generic], fids_value)
     columns = tuple(
-        _raw_column(str(name), _SourceType(str(field_type), str(subtype)), values)
+        _raw_column(str(name), SourceType(str(field_type), str(subtype)), values)
         for name, field_type, subtype, values in zip(
             cast(Sequence[object], metadata["fields"]),
             cast(Sequence[object], metadata["ogr_types"]),
@@ -118,7 +119,7 @@ def read_ogr_layer(path: Path, layer_name: str) -> OgrLayerRead:
     )
 
 
-def _raw_column(name: str, source_type: _SourceType, values: NDArray[np.generic]) -> _RawColumn:
+def _raw_column(name: str, source_type: SourceType, values: NDArray[np.generic]) -> _RawColumn:
     return _RawColumn(
         name=name,
         source_type=source_type,

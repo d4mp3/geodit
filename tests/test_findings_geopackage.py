@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Mapping
 from hashlib import sha256
 from pathlib import Path
 from typing import cast
@@ -17,10 +16,16 @@ from geolint_cli.main import click_cli as cli
 from geolint_core import (
     ArtifactGenerationError,
     CommitState,
+    DatasetTarget,
+    FeatureTarget,
+    FieldTarget,
+    FindingTarget,
+    LayerTarget,
     ValidationResult,
     Verdict,
     serialize_validation_result_json,
 )
+from geolint_core import Point as DiagnosticPoint
 from gpkg_inspector import inspect_findings
 from support.artifacts import publish_findings_geopackage
 from support.contracts import contract, rule
@@ -93,13 +98,13 @@ def test_corpus_findings_projection_is_logically_complete(tmp_path: Path, case: 
     assert result_row[0][:-1] == (
         1,
         1,
-        result.result_schema_version,
+        json.loads(serialize_validation_result_json(result))["result_schema_version"],
         result.verdict.value,
         f"sha256:{sha256(serialize_validation_result_json(result)).hexdigest()}",
         provenance.delivery_package_sha256,
         provenance.validation_contract_sha256,
-        provenance.details["validation_contract_id"],
-        provenance.details["validation_contract_version"],
+        provenance.validation_contract_id,
+        provenance.validation_contract_version,
         provenance.compatibility_fingerprint,
     )
     assert (
@@ -110,13 +115,10 @@ def test_corpus_findings_projection_is_logically_complete(tmp_path: Path, case: 
 
     assert len(actual["rows"]) == len(result.findings)
     assert len(actual["rows"]) == len(case_manifest["findings"])
-    for position, (row, finding) in enumerate(zip(actual["rows"], result.findings, strict=True), 1):
-        target = finding.target
-        expected_point = None
-        if finding.diagnostic_geometry is not None:
-            x, y = cast(tuple[float, float], finding.diagnostic_geometry["coordinates"])
-            expected_point = (2180, x, y)
-        feature_ref = target.get("feature_ref")
+    documents = json.loads(serialize_validation_result_json(result))["findings"]
+    for position, (row, finding, document) in enumerate(
+        zip(actual["rows"], result.findings, documents, strict=True), 1
+    ):
         assert row[:10] == (
             position,
             finding.finding_id,
@@ -124,14 +126,11 @@ def test_corpus_findings_projection_is_logically_complete(tmp_path: Path, case: 
             finding.severity.value,
             finding.message,
             finding.suggested_action,
-            target["kind"],
-            target.get("layer"),
-            target.get("field"),
-            feature_ref["index"] if isinstance(feature_ref, Mapping) else None,
+            *_target_columns(finding.target),
         )
-        assert row[-1] == expected_point
-        assert json.loads(row[10]) == dict(target)
-        assert json.loads(row[11]) == dict(finding.details)
+        assert row[-1] == _expected_point(finding.diagnostic_geometry)
+        assert json.loads(row[10]) == document["target"]
+        assert json.loads(row[11]) == document["details"]
         assert {
             "finding_id": row[1],
             "rule_id": row[2],
@@ -141,6 +140,24 @@ def test_corpus_findings_projection_is_logically_complete(tmp_path: Path, case: 
             "point": list(row[-1][1:]) if row[-1] is not None else None,
         } == case_manifest["findings"][position - 1]
     assert (len(actual["rows"]) == 0) is (case == "pass")
+
+
+def _target_columns(target: FindingTarget) -> tuple[str, str | None, str | None, int | None]:
+    match target:
+        case DatasetTarget():
+            return ("package", None, None, None)
+        case LayerTarget(layer=layer):
+            return ("layer", layer, None, None)
+        case FieldTarget(layer=layer, field=field):
+            return ("field", layer, field, None)
+        case FeatureTarget(layer=layer, index=index):
+            return ("feature", layer, None, index)
+        case _:
+            raise AssertionError(target)
+
+
+def _expected_point(point: DiagnosticPoint | None) -> tuple[int, float, float] | None:
+    return None if point is None else (2180, point.x, point.y)
 
 
 def test_point_and_null_geometry_survive_in_canonical_order(tmp_path: Path) -> None:
@@ -196,14 +213,9 @@ def test_point_and_null_geometry_survive_in_canonical_order(tmp_path: Path) -> N
     publish_findings_geopackage(result, destination)
     rows = inspect_findings(destination)["rows"]
     assert [row[1] for row in rows] == [finding.finding_id for finding in result.findings]
-    expected_points: list[tuple[int, float, float] | None] = []
-    for finding in result.findings:
-        if finding.diagnostic_geometry is None:
-            expected_points.append(None)
-        else:
-            x, y = cast(tuple[float, float], finding.diagnostic_geometry["coordinates"])
-            expected_points.append((2180, x, y))
-    assert [row[-1] for row in rows] == expected_points
+    assert [row[-1] for row in rows] == [
+        _expected_point(finding.diagnostic_geometry) for finding in result.findings
+    ]
 
 
 def test_writer_failure_preserves_existing_artifact_and_verdict(tmp_path: Path) -> None:

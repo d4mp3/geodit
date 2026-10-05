@@ -99,6 +99,14 @@ The complete `result_schema_version` 1 document uses RFC 8785 number and string
 encoding, controlled ASCII object keys in canonical order, and no BOM, whitespace,
 or trailing newline. Diagnostic geometry is Point-or-null in the current Rule catalog.
 
+The Python `ValidationResult` is typed rather than shaped like the document: a
+Finding's `target` is a `DatasetTarget`, `LayerTarget`, `FieldTarget` or
+`FeatureTarget` (with its feature index), `diagnostic_geometry` is a `Point` or
+`None`, `summary` is a `ResultSummary` of counts, and `ResultProvenance` names its
+contract identity and Dataset Artifact format as attributes. A field's source type
+in Finding details stays a `SourceType` until projection. One result-schema module
+projects the typed result into canonical JSON and the Findings GeoPackage.
+
 The result schema version is independent of the Validation Contract schema, the
 engine release and compatibility fingerprint, the conformance corpus version, and
 the Execution Profile. The result schema governs the JSON representation; there

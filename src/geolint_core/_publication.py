@@ -6,12 +6,11 @@ import tempfile
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field, replace
-from hashlib import sha256
 from pathlib import Path
 from typing import BinaryIO
 
-from geolint_core._canonical_json import serialize_validation_result_json
 from geolint_core._errors import ArtifactGenerationError, ArtifactKind
+from geolint_core._result_schema import _ResultProjection
 from geolint_core._validation_result import ValidationResult
 from geolint_core._verdict import Verdict
 
@@ -128,7 +127,8 @@ def publish_validation_result(plan: PublicationPlan, result: ValidationResult) -
     commit_state = CommitState(result.verdict, json_committed=False, findings_committed=False)
     with _committing(_JSON, commit_state):
         # The GeoPackage result hash must identify exactly these published bytes.
-        canonical_json = serialize_validation_result_json(result)
+        projection = _ResultProjection(result)
+        canonical_json = projection.canonical_json
         destination = plan.json_destination
         if isinstance(destination, Path):
             _publish_file(
@@ -154,14 +154,14 @@ def publish_validation_result(plan: PublicationPlan, result: ValidationResult) -
             write_findings_geopackage,
         )
 
-        result_sha256 = f"sha256:{sha256(canonical_json).hexdigest()}"
+        rows = projection.findings_geopackage_rows()
         _publish_file(
             plan,
             _FINDINGS,
             findings_destination,
             suffix=".gpkg",
-            stage=lambda staged: write_findings_geopackage(result, result_sha256, staged),
-            verify=lambda staged: verify_findings_geopackage(staged, len(result.findings)),
+            stage=lambda staged: write_findings_geopackage(rows, staged),
+            verify=lambda staged: verify_findings_geopackage(staged, len(rows.finding_rows)),
         )
     return replace(commit_state, findings_committed=True)
 

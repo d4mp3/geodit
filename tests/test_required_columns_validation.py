@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from geolint_core import RuleOutcomeStatus, Severity, Verdict
+from geolint_core import FieldTarget, RuleOutcomeStatus, Severity, Verdict
 from geolint_core._dataset import _Dataset, _LogicalType, build_dataset, build_field, build_layer
 from support.contracts import contract, rule
 from support.validation import evaluate
@@ -57,8 +57,8 @@ def test_required_columns_match_exact_names_and_report_each_missing_field_determ
         Severity.ERROR,
     )
     assert tuple(finding.target for finding in first.findings) == (
-        {"kind": "field", "layer": "lines", "field": "line_id"},
-        {"kind": "field", "layer": "lines", "field": "status"},
+        FieldTarget("lines", "line_id"),
+        FieldTarget("lines", "status"),
     )
     assert tuple(finding.details for finding in first.findings) == (
         {"layer": "lines", "field": "line_id"},
@@ -88,9 +88,7 @@ def test_non_blocking_required_columns_pass_with_a_finding_and_allow_extra_field
     result = evaluate(_dataset_with_layer("lines", "line_id", " extra "), contract_bytes)
 
     assert result.verdict is Verdict.PASS
-    assert tuple(finding.target for finding in result.findings) == (
-        {"kind": "field", "layer": "lines", "field": "status"},
-    )
+    assert tuple(finding.target for finding in result.findings) == (FieldTarget("lines", "status"),)
     assert result.findings[0].severity is Severity.WARNING
     assert tuple(outcome.finding_count for outcome in result.rule_outcomes) == (1, 0)
 

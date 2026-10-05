@@ -22,6 +22,7 @@ from shapely.geometry import LineString, Point
 from geolint_cli.main import click_cli
 from geolint_core import (
     ContractValidationError,
+    DatasetTarget,
     Finding,
     ResourceBudget,
     Severity,
@@ -159,7 +160,9 @@ def test_normative_case_through_public_core_and_real_cli(
         } <= set(case["coverage"])
         if "verdict:pass" in case["coverage"] and not result.findings:
             assert all(outcome.status == "completed" for outcome in result.rule_outcomes)
-        assert [finding.target["kind"] for finding in result.findings] == expected["target_kinds"]
+        assert [
+            finding["target"]["kind"] for finding in json.loads(canonical)["findings"]
+        ] == expected["target_kinds"]
         assert [finding.severity.value for finding in result.findings] == expected["severities"]
         assert (
             sum(outcome.status == "not_evaluated" for outcome in result.rule_outcomes)
@@ -363,16 +366,14 @@ def test_public_artifact_projection_supports_package_finding_target(tmp_path: Pa
         severity=Severity.ERROR,
         message="Package-level observation.",
         suggested_action="Review the Delivery Package.",
-        target={"kind": "package"},
+        target=DatasetTarget(),
         details={},
     )
-    summary = dict(baseline.summary)
-    summary.update(findings_total=1, findings_blocking=1, findings_error=1)
     result = replace(
         baseline,
         verdict=Verdict.FAIL,
         findings=(finding,),
-        summary=summary,
+        summary=replace(baseline.summary, findings_total=1, findings_blocking=1, findings_error=1),
         rule_outcomes=tuple(
             replace(outcome, finding_count=1) if outcome.rule_id == "required_layers" else outcome
             for outcome in baseline.rule_outcomes

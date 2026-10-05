@@ -4,7 +4,13 @@ import re
 
 from shapely.geometry import Point
 
-from geolint_core import RuleOutcomeStatus, Severity, Verdict, serialize_validation_result_json
+from geolint_core import (
+    LayerTarget,
+    RuleOutcomeStatus,
+    Severity,
+    Verdict,
+    serialize_validation_result_json,
+)
 from geolint_core._dataset import (
     _CrsStatus,
     _Dataset,
@@ -57,7 +63,7 @@ def test_missing_crs_produces_one_root_finding_and_withholds_the_usable_crs_fact
     assert result.rule_outcomes[0].root_blocking_finding_ids == ("F000001",)
     assert result.findings[0].rule_id == "roads_crs_present"
     assert result.findings[0].message == "Layer 'roads' has no coordinate reference system."
-    assert result.findings[0].target == {"kind": "layer", "layer": "roads"}
+    assert result.findings[0].target == LayerTarget("roads")
     assert result.findings[0].details == {"layer": "roads", "reason": "missing"}
 
 
@@ -89,7 +95,7 @@ def test_genuine_crs_mismatch_produces_the_configured_finding_without_reprojecti
     assert result.findings[0].message == (
         "Layer 'roads' uses coordinate reference system 'EPSG:4326', not expected 'EPSG:2180'."
     )
-    assert result.findings[0].target == {"kind": "layer", "layer": "roads"}
+    assert result.findings[0].target == LayerTarget("roads")
     assert result.findings[0].details == {
         "layer": "roads",
         "actual_crs": "EPSG:4326",

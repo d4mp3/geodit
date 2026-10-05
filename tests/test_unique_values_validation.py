@@ -8,7 +8,15 @@ import pytest
 from shapely.geometry import Point, Polygon
 from shapely.geometry.base import BaseGeometry
 
-from geolint_core import RuleOutcomeStatus, Severity, TechnicalFailure, ValidationResult, Verdict
+from geolint_core import (
+    FeatureTarget,
+    RuleOutcomeStatus,
+    Severity,
+    TechnicalFailure,
+    ValidationResult,
+    Verdict,
+)
+from geolint_core import Point as DiagnosticPoint
 from geolint_core._dataset import (
     _Dataset,
     _FieldValue,
@@ -70,11 +78,11 @@ def _observed_string(value: str) -> dict[str, object]:
 
 
 def _observed_summaries(result: ValidationResult) -> list[tuple[object, object, object]]:
-    summaries = []
+    summaries: list[tuple[object, object, object]] = []
     for finding in result.findings:
         observed = finding.details["observed_value"]
         assert isinstance(observed, Mapping)
-        summaries.append((finding.target["feature_ref"], observed["type"], observed["display"]))
+        summaries.append((finding.target, observed["type"], observed["display"]))
     return summaries
 
 
@@ -92,9 +100,9 @@ def test_duplicate_group_reports_every_member_in_source_feature_order() -> None:
         "F000003",
     )
     assert tuple(finding.target for finding in first.findings) == (
-        {"kind": "feature", "layer": "records", "feature_ref": {"index": 0}},
-        {"kind": "feature", "layer": "records", "feature_ref": {"index": 2}},
-        {"kind": "feature", "layer": "records", "feature_ref": {"index": 3}},
+        FeatureTarget("records", 0),
+        FeatureTarget("records", 2),
+        FeatureTarget("records", 3),
     )
     assert all(finding.severity is Severity.ERROR for finding in first.findings)
     assert all(
@@ -169,9 +177,9 @@ def test_reject_reports_each_null_while_ignore_excludes_nulls() -> None:
     rejected = evaluate(dataset, _contract_bytes(null_policy="reject"))
     ignored = evaluate(dataset, _contract_bytes(null_policy="ignore"))
 
-    assert tuple(finding.target["feature_ref"] for finding in rejected.findings) == (
-        {"index": 0},
-        {"index": 2},
+    assert tuple(finding.target for finding in rejected.findings) == (
+        FeatureTarget("records", 0),
+        FeatureTarget("records", 2),
     )
     assert all(
         finding.message == "Field 'record_id' in layer 'records' contains a rejected null value."
@@ -216,9 +224,9 @@ def test_nulls_beside_typed_duplicates_are_rejected_as_nulls(
     )
 
     assert _observed_summaries(result) == [
-        ({"index": 0}, value_type, display),
-        ({"index": 1}, "null", "null"),
-        ({"index": 2}, value_type, display),
+        (FeatureTarget("records", 0), value_type, display),
+        (FeatureTarget("records", 1), "null", "null"),
+        (FeatureTarget("records", 2), value_type, display),
     ]
 
 
@@ -230,11 +238,11 @@ def test_integers_beyond_the_int64_range_are_compared_and_displayed_exactly() ->
     )
 
     assert _observed_summaries(result) == [
-        ({"index": 0}, "integer", "9223372036854775808"),
-        ({"index": 1}, "null", "null"),
-        ({"index": 2}, "integer", "9223372036854775808"),
-        ({"index": 3}, "integer", "-9223372036854775808"),
-        ({"index": 4}, "integer", "-9223372036854775808"),
+        (FeatureTarget("records", 0), "integer", "9223372036854775808"),
+        (FeatureTarget("records", 1), "null", "null"),
+        (FeatureTarget("records", 2), "integer", "9223372036854775808"),
+        (FeatureTarget("records", 3), "integer", "-9223372036854775808"),
+        (FeatureTarget("records", 4), "integer", "-9223372036854775808"),
     ]
 
 
@@ -248,13 +256,13 @@ def test_real_values_name_infinities_and_zero() -> None:
     )
 
     assert _observed_summaries(result) == [
-        ({"index": 0}, "null", "null"),
-        ({"index": 1}, "real", "Infinity"),
-        ({"index": 2}, "real", "Infinity"),
-        ({"index": 3}, "real", "0.0"),
-        ({"index": 4}, "real", "0.0"),
-        ({"index": 5}, "real", "-Infinity"),
-        ({"index": 6}, "real", "-Infinity"),
+        (FeatureTarget("records", 0), "null", "null"),
+        (FeatureTarget("records", 1), "real", "Infinity"),
+        (FeatureTarget("records", 2), "real", "Infinity"),
+        (FeatureTarget("records", 3), "real", "0.0"),
+        (FeatureTarget("records", 4), "real", "0.0"),
+        (FeatureTarget("records", 5), "real", "-Infinity"),
+        (FeatureTarget("records", 6), "real", "-Infinity"),
     ]
 
 
@@ -265,8 +273,8 @@ def test_reals_are_compared_and_displayed_at_their_binary64_value() -> None:
     result = evaluate(_records([stored, stored, 0.1], _LogicalType.REAL), _contract_bytes())
 
     assert _observed_summaries(result) == [
-        ({"index": 0}, "real", "0.10000000149011612"),
-        ({"index": 1}, "real", "0.10000000149011612"),
+        (FeatureTarget("records", 0), "real", "0.10000000149011612"),
+        (FeatureTarget("records", 1), "real", "0.10000000149011612"),
     ]
 
 
@@ -276,9 +284,9 @@ def test_binary_duplicates_are_displayed_as_hex() -> None:
     )
 
     canonical = b"binary:\x00\xff"
-    assert [finding.target["feature_ref"] for finding in result.findings] == [
-        {"index": 0},
-        {"index": 2},
+    assert [finding.target for finding in result.findings] == [
+        FeatureTarget("records", 0),
+        FeatureTarget("records", 2),
     ]
     assert result.findings[0].details["observed_value"] == {
         "type": "binary",
@@ -294,9 +302,9 @@ def test_json_text_duplicates_are_compared_as_exact_strings() -> None:
         _records(['{"a": 1}', '{"a":1}', '{"a": 1}'], _LogicalType.JSON), _contract_bytes()
     )
 
-    assert [finding.target["feature_ref"] for finding in result.findings] == [
-        {"index": 0},
-        {"index": 2},
+    assert [finding.target for finding in result.findings] == [
+        FeatureTarget("records", 0),
+        FeatureTarget("records", 2),
     ]
     assert result.findings[0].details["observed_value"] == _observed_string('{"a": 1}')
 
@@ -331,8 +339,8 @@ def test_duplicate_feature_finding_uses_a_safe_representative_point() -> None:
     )
 
     assert tuple(finding.diagnostic_geometry for finding in result.findings) == (
-        {"type": "Point", "coordinates": (500_001.0, 300_002.0)},
-        {"type": "Point", "coordinates": (500_003.0, 300_004.0)},
+        DiagnosticPoint(500_001.0, 300_002.0),
+        DiagnosticPoint(500_003.0, 300_004.0),
     )
 
 

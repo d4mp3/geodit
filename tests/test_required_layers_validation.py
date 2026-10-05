@@ -7,6 +7,8 @@ import pytest
 
 from geolint_core import (
     ContractValidationError,
+    LayerTarget,
+    ResultSummary,
     RuleOutcomeStatus,
     Severity,
     Verdict,
@@ -70,31 +72,28 @@ def test_missing_required_layers_produce_a_complete_deterministic_result() -> No
         Severity.WARNING,
     )
     assert tuple(finding.target for finding in first.findings) == (
-        {"kind": "layer", "layer": "lines"},
-        {"kind": "layer", "layer": "Points"},
+        LayerTarget("lines"),
+        LayerTarget("Points"),
     )
-    assert first.summary == {
-        "rules_declared": 2,
-        "rules_completed": 2,
-        "rules_not_evaluated": 0,
-        "findings_total": 2,
-        "findings_blocking": 1,
-        "findings_info": 0,
-        "findings_warning": 1,
-        "findings_error": 1,
-        "findings_critical": 0,
-    }
-    assert first.provenance.delivery_package_sha256 == dataset.content_sha256
-    assert first.provenance.validation_contract_sha256 == (
-        f"sha256:{sha256(contract_bytes).hexdigest()}"
+    assert first.summary == ResultSummary(
+        rules_declared=2,
+        rules_completed=2,
+        rules_not_evaluated=0,
+        findings_total=2,
+        findings_blocking=1,
+        findings_info=0,
+        findings_warning=1,
+        findings_error=1,
+        findings_critical=0,
     )
-    assert first.provenance.details == {
-        "delivery_package_format": dataset.format,
-        "validation_contract_schema_version": 1,
-        "validation_contract_id": "phase01-reference",
-        "validation_contract_version": "1.0.0",
-        "geometry_crs": "EPSG:2180",
-    }
+    provenance = first.provenance
+    assert provenance.delivery_package_sha256 == dataset.content_sha256
+    assert provenance.delivery_package_format == dataset.format
+    assert provenance.validation_contract_sha256 == f"sha256:{sha256(contract_bytes).hexdigest()}"
+    assert provenance.validation_contract_schema_version == 1
+    assert provenance.validation_contract_id == "phase01-reference"
+    assert provenance.validation_contract_version == "1.0.0"
+    assert provenance.geometry_crs == "EPSG:2180"
 
 
 def test_non_blocking_missing_layer_produces_pass_with_a_finding() -> None:
@@ -114,17 +113,17 @@ def test_non_blocking_missing_layer_produces_pass_with_a_finding() -> None:
     assert len(result.findings) == 1
     assert result.findings[0].severity is Severity.WARNING
     assert result.rule_outcomes[0].finding_count == 1
-    assert result.summary == {
-        "rules_declared": 1,
-        "rules_completed": 1,
-        "rules_not_evaluated": 0,
-        "findings_total": 1,
-        "findings_blocking": 0,
-        "findings_info": 0,
-        "findings_warning": 1,
-        "findings_error": 0,
-        "findings_critical": 0,
-    }
+    assert result.summary == ResultSummary(
+        rules_declared=1,
+        rules_completed=1,
+        rules_not_evaluated=0,
+        findings_total=1,
+        findings_blocking=0,
+        findings_info=0,
+        findings_warning=1,
+        findings_error=0,
+        findings_critical=0,
+    )
 
 
 @pytest.mark.parametrize(

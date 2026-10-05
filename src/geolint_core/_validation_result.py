@@ -16,43 +16,85 @@ class ResultProvenance:
     """Deterministic evidence identifying the inputs and compatible engine."""
 
     delivery_package_sha256: str
+    delivery_package_format: str
     validation_contract_sha256: str
+    validation_contract_id: str
+    validation_contract_version: str
+    validation_contract_schema_version: int
+    geometry_crs: str
     engine_name: str
     engine_version: str
     engine_build_sha256: str
     compatibility_manifest: Mapping[str, object]
     compatibility_fingerprint: str
-    details: Mapping[str, object]
 
     def __post_init__(self) -> None:
         object.__setattr__(
             self, "compatibility_manifest", _freeze_mapping(self.compatibility_manifest)
         )
-        object.__setattr__(self, "details", _freeze_mapping(self.details))
+
+
+@dataclass(frozen=True)
+class DatasetTarget:
+    """A Finding about the Dataset as a whole."""
+
+
+@dataclass(frozen=True)
+class LayerTarget:
+    """A Finding about one Layer."""
+
+    layer: str
+
+
+@dataclass(frozen=True)
+class FieldTarget:
+    """A Finding about one field of a Layer."""
+
+    layer: str
+    field: str
+
+
+@dataclass(frozen=True)
+class FeatureTarget:
+    """A Finding about one feature, identified by its index within its Layer."""
+
+    layer: str
+    index: int
+
+
+type FindingTarget = DatasetTarget | LayerTarget | FieldTarget | FeatureTarget
+
+
+@dataclass(frozen=True)
+class Point:
+    """A diagnostic point in the expected CRS of the Validation Contract."""
+
+    x: float
+    y: float
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "x", _finite(self.x))
+        object.__setattr__(self, "y", _finite(self.y))
 
 
 @dataclass(frozen=True)
 class Finding:
-    """One atomic validation observation."""
+    """One atomic validation observation.
+
+    Details hold JSON-compatible values, except that a field's source type stays a SourceType.
+    """
 
     finding_id: str
     rule_id: str
     severity: Severity
     message: str
     suggested_action: str
-    target: Mapping[str, object]
+    target: FindingTarget
     details: Mapping[str, object]
-    diagnostic_geometry: Mapping[str, object] | None = None
+    diagnostic_geometry: Point | None = None
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "target", _freeze_mapping(self.target))
         object.__setattr__(self, "details", _freeze_mapping(self.details))
-        if self.diagnostic_geometry is not None:
-            object.__setattr__(
-                self,
-                "diagnostic_geometry",
-                _freeze_mapping(self.diagnostic_geometry),
-            )
 
 
 @dataclass(frozen=True)
@@ -83,20 +125,33 @@ class RuleOutcome:
 
 
 @dataclass(frozen=True)
+class ResultSummary:
+    """Counts of the declared Rules and of the Findings in a Validation Result."""
+
+    rules_declared: int
+    rules_completed: int
+    rules_not_evaluated: int
+    findings_total: int
+    findings_blocking: int
+    findings_info: int
+    findings_warning: int
+    findings_error: int
+    findings_critical: int
+
+
+@dataclass(frozen=True)
 class ValidationResult:
     """Immutable outcome of a completed validation."""
 
-    result_schema_version: int
     verdict: Verdict
     provenance: ResultProvenance
     rule_outcomes: tuple[RuleOutcome, ...]
     findings: tuple[Finding, ...]
-    summary: Mapping[str, int]
+    summary: ResultSummary
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "rule_outcomes", tuple(self.rule_outcomes))
         object.__setattr__(self, "findings", tuple(self.findings))
-        object.__setattr__(self, "summary", MappingProxyType(dict(self.summary)))
 
 
 def _freeze_mapping(value: Mapping[str, object]) -> Mapping[str, object]:
@@ -109,9 +164,13 @@ def _freeze_value(value: object) -> object:
     if isinstance(value, tuple | list):
         return tuple(_freeze_value(item) for item in value)
     if isinstance(value, float):
-        if not isfinite(value):
-            raise InvalidValidationRequestError(
-                "invalid_result_value", "Validation Result values must be finite."
-            )
-        return 0.0 if value == 0.0 else value
+        return _finite(value)
     return value
+
+
+def _finite(value: float) -> float:
+    if not isfinite(value):
+        raise InvalidValidationRequestError(
+            "invalid_result_value", "Validation Result values must be finite."
+        )
+    return 0.0 if value == 0.0 else value

@@ -22,8 +22,9 @@ from typing import Protocol
 import numpy as np
 from numpy.typing import NDArray
 
-from geolint_core._dataset import _LogicalType, _SourceType
+from geolint_core._dataset import _LogicalType
 from geolint_core._metering import _Meter
+from geolint_core._source_type import SourceType
 
 
 @dataclass(frozen=True)
@@ -48,7 +49,7 @@ class _RawColumn:
     """
 
     name: str
-    source_type: _SourceType
+    source_type: SourceType
     logical_type: _LogicalType | None
     values: NDArray[np.generic]
 

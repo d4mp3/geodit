@@ -60,7 +60,7 @@ def test_canonical_json_goldens_through_public_core_and_real_cli(
         sum(outcome.status is RuleOutcomeStatus.NOT_EVALUATED for outcome in result.rule_outcomes)
         == not_evaluated
     )
-    assert result.result_schema_version == manifest["result_schema_version"]
+    assert json.loads(canonical_bytes)["result_schema_version"] == manifest["result_schema_version"]
     assert cli_result.exit_code == exit_code
     assert cli_result.stdout_bytes == canonical_bytes
     assert cli_result.stderr_bytes == b""

@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import platform
 import sys
-from dataclasses import replace
+from dataclasses import fields, replace
 from hashlib import sha256
 from pathlib import Path
 
@@ -16,6 +16,7 @@ from click.testing import CliRunner
 from geolint_cli.main import click_cli as cli
 from geolint_core import (
     ExecutionControl,
+    LayerTarget,
     ResourceBudget,
     serialize_validation_result_json,
 )
@@ -49,8 +50,8 @@ def test_public_result_has_closed_engine_compatibility_evidence(tmp_path: Path) 
     manifest = provenance.compatibility_manifest
     assert provenance.delivery_package_sha256 == f"sha256:{sha256(package).hexdigest()}"
     assert provenance.validation_contract_sha256 == f"sha256:{sha256(contract_bytes).hexdigest()}"
-    assert provenance.details["validation_contract_id"] == "deterministic-result"
-    assert provenance.details["validation_contract_version"] == "1.0.0"
+    assert provenance.validation_contract_id == "deterministic-result"
+    assert provenance.validation_contract_version == "1.0.0"
     assert provenance.engine_name == "geolint_core"
     expected_manifest = {
         "engine": {
@@ -84,9 +85,9 @@ def test_public_result_has_closed_engine_compatibility_evidence(tmp_path: Path) 
         expected_manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":")
     ).encode()
     assert provenance.compatibility_fingerprint == sha256(manifest_bytes).hexdigest()
-    assert not {"path", "host", "deadline", "resource_budget", "timestamp"} & set(
-        provenance.details
-    )
+    assert not {"path", "host", "deadline", "resource_budget", "timestamp"} & {
+        field.name for field in fields(provenance)
+    }
 
 
 def test_public_result_is_equal_with_sufficient_budget_and_deadline_changes(
@@ -111,11 +112,11 @@ def test_public_result_is_equal_with_sufficient_budget_and_deadline_changes(
 
     assert first == second
     assert serialize_validation_result_json(first) == serialize_validation_result_json(second)
-    assert [(finding.finding_id, finding.target["layer"]) for finding in first.findings] == [
-        ("F000001", "a"),
-        ("F000002", "é"),
-        ("F000003", "z"),
-        ("F000004", "é"),
+    assert [(finding.finding_id, finding.target) for finding in first.findings] == [
+        ("F000001", LayerTarget("a")),
+        ("F000002", LayerTarget("é")),
+        ("F000003", LayerTarget("z")),
+        ("F000004", LayerTarget("é")),
     ]
 
 
@@ -128,10 +129,7 @@ def test_contract_byte_change_changes_provenance_even_with_same_identity(tmp_pat
     second = validate(package, annotated_contract)
 
     assert first.findings == second.findings
-    assert (
-        first.provenance.details["validation_contract_id"]
-        == second.provenance.details["validation_contract_id"]
-    )
+    assert first.provenance.validation_contract_id == second.provenance.validation_contract_id
     assert (
         first.provenance.validation_contract_sha256 != second.provenance.validation_contract_sha256
     )

@@ -5,10 +5,10 @@ from math import isfinite
 from typing import TYPE_CHECKING, Annotated
 
 from geolint_core._facts import _SPATIAL_REQUIREMENTS, _FactKind
-from geolint_core._findings import _FeatureTarget
 from geolint_core._rule_types._rule_type import _FactKinds, _RuleType
 from geolint_core._validation_contract._needs import BOUNDARY
 from geolint_core._validation_contract._specification import _LayerRole, _Name, _Rejection
+from geolint_core._validation_result import FeatureTarget
 
 if TYPE_CHECKING:
     from geolint_core._rule_types._run import _RuleRun
@@ -46,7 +46,7 @@ def _evaluate(run: _RuleRun, configuration: _CoordinateRangeConfiguration) -> No
         if out_of_range is None:
             continue
         run.emit(
-            _FeatureTarget(layer, feature_index),
+            FeatureTarget(layer, feature_index),
             (
                 f"Feature {feature_index} in layer '{layer}' has coordinates "
                 "outside the Boundary BBOX."

@@ -6,8 +6,11 @@ import pytest
 
 from geolint_core import (
     ArtifactGenerationError,
+    FeatureTarget,
     Finding,
+    Point,
     ResultProvenance,
+    ResultSummary,
     RuleOutcome,
     RuleOutcomeStatus,
     Severity,
@@ -19,17 +22,20 @@ from geolint_core import (
 
 def test_public_serializer_emits_complete_canonical_result_bytes() -> None:
     result = ValidationResult(
-        result_schema_version=1,
         verdict=Verdict.PASS,
         provenance=ResultProvenance(
             delivery_package_sha256="sha256:package",
+            delivery_package_format="geopackage",
             validation_contract_sha256="sha256:contract",
+            validation_contract_id="é",
+            validation_contract_version="1.0.0",
+            validation_contract_schema_version=1,
+            geometry_crs="EPSG:2180",
             engine_name="geolint_core",
             engine_version="0.1.0",
             engine_build_sha256="sha256:build",
             compatibility_manifest={"z": 1, "a": "é"},
             compatibility_fingerprint="fingerprint",
-            details={"validation_contract_id": "é"},
         ),
         rule_outcomes=(
             RuleOutcome(
@@ -45,7 +51,7 @@ def test_public_serializer_emits_complete_canonical_result_bytes() -> None:
                 severity=Severity.WARNING,
                 message="é and é\n",
                 suggested_action='Inspect "value".',
-                target={"kind": "feature", "layer": "é", "feature_ref": {"index": 0}},
+                target=FeatureTarget("é", 0),
                 details={
                     "tiny": 1e-7,
                     "fixed": 1e-6,
@@ -54,10 +60,20 @@ def test_public_serializer_emits_complete_canonical_result_bytes() -> None:
                     "negative_zero": -0.0,
                     "integral_float": 1.0,
                 },
-                diagnostic_geometry={"type": "Point", "coordinates": (-0.0, 1e-7)},
+                diagnostic_geometry=Point(-0.0, 1e-7),
             ),
         ),
-        summary={"findings_total": 1, "findings_blocking": 0},
+        summary=ResultSummary(
+            rules_declared=1,
+            rules_completed=1,
+            rules_not_evaluated=0,
+            findings_total=1,
+            findings_blocking=0,
+            findings_info=0,
+            findings_warning=1,
+            findings_error=0,
+            findings_critical=0,
+        ),
     )
 
     expected = (
@@ -70,12 +86,16 @@ def test_public_serializer_emits_complete_canonical_result_bytes() -> None:
         '{"index":0},"kind":"feature","layer":"é"}}],"provenance":'
         '{"compatibility_fingerprint":"fingerprint","compatibility_manifest":'
         '{"a":"é","z":1},"delivery_package_sha256":"sha256:package",'
-        '"details":{"validation_contract_id":"é"},"engine_build_sha256":'
+        '"details":{"delivery_package_format":"geopackage","geometry_crs":"EPSG:2180",'
+        '"validation_contract_id":"é","validation_contract_schema_version":1,'
+        '"validation_contract_version":"1.0.0"},"engine_build_sha256":'
         '"sha256:build","engine_name":"geolint_core","engine_version":"0.1.0",'
         '"validation_contract_sha256":"sha256:contract"},"result_schema_version":1,'
         '"rule_outcomes":[{"finding_count":1,"root_blocking_finding_ids":[],'
         '"rule_id":"one","status":"completed"}],"summary":{"findings_blocking":0,'
-        '"findings_total":1},"verdict":"pass"}'
+        '"findings_critical":0,"findings_error":0,"findings_info":0,"findings_total":1,'
+        '"findings_warning":1,"rules_completed":1,"rules_declared":1,'
+        '"rules_not_evaluated":0},"verdict":"pass"}'
     ).encode()
 
     assert serialize_validation_result_json(result) == expected

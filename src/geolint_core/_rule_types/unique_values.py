@@ -6,7 +6,6 @@ from math import isfinite
 from typing import TYPE_CHECKING, Annotated, cast
 
 from geolint_core._dataset import _DatasetArtifactReadingError, _LogicalType
-from geolint_core._findings import _FeatureTarget
 from geolint_core._rule_types._rule_type import _RuleType
 from geolint_core._validation_contract._needs import EXPECTED_CRS
 from geolint_core._validation_contract._specification import (
@@ -16,6 +15,7 @@ from geolint_core._validation_contract._specification import (
     _Name,
     _Rejection,
 )
+from geolint_core._validation_result import FeatureTarget
 
 if TYPE_CHECKING:
     from pyproj import Transformer
@@ -112,7 +112,7 @@ def _evaluate(run: _RuleRun, configuration: _UniqueValuesConfiguration) -> None:
             else f"Field '{field_name}' in layer '{layer}' contains a duplicate value."
         )
         run.emit(
-            _FeatureTarget(layer, feature_index),
+            FeatureTarget(layer, feature_index),
             message,
             {
                 "layer": layer,

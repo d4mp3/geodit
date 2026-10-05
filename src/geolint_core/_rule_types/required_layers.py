@@ -4,9 +4,9 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
 
 from geolint_core._facts import _FactKind
-from geolint_core._findings import _LayerTarget
 from geolint_core._rule_types._rule_type import _FactKinds, _RuleType
 from geolint_core._validation_contract._specification import _LayerRole, _NameList, _Rejection
+from geolint_core._validation_result import LayerTarget
 
 if TYPE_CHECKING:
     from geolint_core._rule_types._run import _RuleRun
@@ -38,7 +38,7 @@ class _RequiredLayersConfiguration:
 def _evaluate(run: _RuleRun, configuration: _RequiredLayersConfiguration) -> None:
     for layer in configuration.layers:
         if layer not in run.layers:
-            run.emit(_LayerTarget(layer), f"Required layer '{layer}' is missing.", {"layer": layer})
+            run.emit(LayerTarget(layer), f"Required layer '{layer}' is missing.", {"layer": layer})
 
 
 RULE_TYPE = _RuleType(

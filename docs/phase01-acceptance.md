@@ -248,7 +248,7 @@ Every testing bullet in #18 is mapped below, in specification order.
 
 ### Complete package-root API
 
-The supported imports are exactly the twenty-five names in
+The supported imports are exactly the thirty-three names in
 `geolint_core.__all__`. No Rule implementation, snapshot, planner, execution
 context or CLI service is part of this consumer boundary.
 
@@ -260,7 +260,8 @@ context or CLI service is part of this consumer boundary.
 | `serialize_validation_result_json` | `(result: ValidationResult) -> bytes`; complete canonical result, J and C |
 | `plan_publication`, `PublicationPlan` | `(json_destination: str \| Path \| BinaryIO, *, findings_destination: str \| Path \| None = None, replace: bool = False, inputs: Iterable[str \| Path] = ()) -> PublicationPlan`; checks every destination before any input is read; `test_artifact_publication.py` |
 | `publish_validation_result`, `CommitState` | `(plan: PublicationPlan, result: ValidationResult) -> CommitState`; one serialisation, canonical JSON then the Findings GeoPackage, each staged, synced, verified, re-checked and committed by hard link or atomic replacement; a failure raises `ArtifactGenerationError` carrying the `CommitState`; G, `test_artifact_publication.py` and CLI publication tests |
-| `ValidationResult`, `Finding`, `RuleOutcome`, `ResultProvenance` | Frozen result values with recursively frozen Finding/provenance mappings, tuple collections and read-only summaries; public immutability tests |
+| `ValidationResult`, `Finding`, `RuleOutcome`, `ResultProvenance`, `ResultSummary` | Frozen typed result values: a typed provenance and summary of counts, tuple collections and recursively frozen Finding details and compatibility manifest; one result-schema module projects them into canonical JSON and the Findings GeoPackage; public immutability tests, J and G |
+| `FindingTarget`, `DatasetTarget`, `LayerTarget`, `FieldTarget`, `FeatureTarget`, `Point`, `SourceType` | A Finding targets the Dataset, a Layer, a field or a feature with its index; diagnostic geometry is a `Point` or `None`; a field's source type in Finding details stays a `SourceType` until projection; Rule Type tests, J and G |
 | `Verdict`, `Severity`, `RuleOutcomeStatus` | PASS/FAIL, four severities with `is_blocking`, completed/not-evaluated; public severity tests, C and J |
 | `ResourceBudget`, `ExecutionControl`, `CancellationToken`, `ExecutionProfile` | Fourteen positive finite integer limits with each per-item limit no larger than its total, named `phase01_local_v1()` factory, positive finite cooperative deadline and optional `is_cancelled()` signal; `ExecutionProfile.default()` pairs the named budget with the 600-second deadline; request, budget, control and stress tests |
 | `InvalidValidationRequestError`, `ContractValidationError`, `TechnicalFailure`, `TechnicalFailureCategory`, `ArtifactGenerationError` | Distinct typed failure families with code, fixed display-safe message and structured details; a Technical Failure also states one category per code, and a limit failure names the exceeded limit and its configured value; `test_technical_failures.py`, public request tests, C failures, budget, native-fault/control/publication tests; artifact error also identifies artifact kind |
