@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING
 # The package root re-exports this type eagerly; importing contract parsing at runtime
 # would load YAML and every Rule Type module on `import geolint_core`.
 if TYPE_CHECKING:
-    from geolint_core._contracts import _ValidationContract
-    from geolint_core._rule_plan import _RulePlan
+    from geolint_core._validation_contract._plan import _RulePlan
+    from geolint_core._validation_contract._schema import _ValidationContract
 
 
 @dataclass(frozen=True, eq=False)

@@ -3,7 +3,6 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-from geolint_core._contracts import _ValidationContract
 from geolint_core._dataset import _Dataset
 from geolint_core._execution import _ExecutionGuard
 from geolint_core._execution_profile import ResourceBudget
@@ -23,10 +22,11 @@ from geolint_core._result_assembly import (
     assemble_validation_result,
 )
 from geolint_core._rule_outcome import RuleOutcomeStatus
-from geolint_core._rule_plan import _RulePlan
 from geolint_core._rule_types._run import _RuleRun, _RunState
 from geolint_core._technical_failure import TechnicalFailure, unexpected_failure
 from geolint_core._validation_contract import ValidationContract
+from geolint_core._validation_contract._plan import _RulePlan
+from geolint_core._validation_contract._schema import _ValidationContract
 from geolint_core._validation_result import ValidationResult
 
 

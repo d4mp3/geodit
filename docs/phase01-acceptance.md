@@ -176,13 +176,13 @@ Every bold decision heading in #18 has a row, in specification order.
 | Domain boundary | `CONTEXT.md`; package-root API; `pyproject.toml` | Inspected; Local Validation has no Formal Validation authority |
 | Public core seam | `validate_delivery_package(bytes, bytes, *, resource_budget, execution_control)`; C | Public behavior covered |
 | Public types and failures | Package-root `__all__`; frozen values, enums, tuples, recursive result mapping freezing; public boundary tests | Covered for supported public interfaces |
-| Validation Contract schema v1 | `_contracts.py`; contract-loading and Boundary tests | Covered |
+| Validation Contract schema v1 | Declared contract schema in `_validation_contract/_schema.py`; contract-loading, contract schema and Boundary tests | Covered |
 | Rule declaration envelope | Strict type-specific declarations; contract-loading/dependency tests | Covered |
 | Restricted YAML and contract safeguards | `_untrusted_yaml.py` gate; nine below/at/above safeguards in `test_generated_contract_safeguards.py`; deep flow and block nesting in `test_contract_yaml_gate.py` | Covered through core and CLI |
 | Atomic ingestion | `_ingestion.py`; both ingestion suites and unreadable-layer public probe | Public atomic rejection covered; columnar representation inspected |
 | Archive and naming safety | Shapefile archive tests; C unsafe/incomplete cases | Covered |
 | No source repair | Exact text/type tests, source order/state diagnostics, CRS tests; E6 | Covered representative cases; no repair path found |
-| Sealed Rule engine | `_rule_plan.py`, per-call `_ExecutionContext`; package-root API | Inspected; no public registry or plugin hook |
+| Sealed Rule engine | `_validation_contract/_plan.py`, per-call `_ExecutionContext`; package-root API | Inspected; no public registry or plugin hook |
 | Dependencies and execution order | `test_rule_dependency_planning.py`; reversed declaration/reference contract; root and mask probes | Covered |
 | Built-in catalog | Eleven types in C; Rule table below | PASS and Finding evidence for every type |
 | Spatial semantics | CRS, Boundary and endpoint test files; XY, contact, holes, full target distance, unit conversion, threshold and ties | Covered |

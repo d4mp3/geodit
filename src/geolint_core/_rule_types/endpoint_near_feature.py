@@ -6,9 +6,14 @@ from typing import TYPE_CHECKING, Annotated
 
 from geolint_core._facts import _coordinate_range_fact, _spatial_requirements
 from geolint_core._findings import _FeatureTarget
-from geolint_core._rule_types._configuration import _LayerName, _PositiveFiniteNumber, _Rejection
-from geolint_core._rule_types._rule_type import _ContractNeed, _RuleFacts, _RuleType
+from geolint_core._rule_types._rule_type import _RuleFacts, _RuleType
 from geolint_core._technical_failure import TechnicalFailure
+from geolint_core._validation_contract._needs import PROJECTED_METRIC_CRS
+from geolint_core._validation_contract._specification import (
+    _LayerName,
+    _PositiveFiniteNumber,
+    _Rejection,
+)
 
 if TYPE_CHECKING:
     from shapely import STRtree
@@ -238,5 +243,5 @@ RULE_TYPE = _RuleType(
     facts=_facts,
     evaluate=_evaluate,
     repeated_selector=_repeated_selector,
-    needs=frozenset({_ContractNeed.PROJECTED_METRIC_CRS}),
+    needs=frozenset({PROJECTED_METRIC_CRS}),
 )

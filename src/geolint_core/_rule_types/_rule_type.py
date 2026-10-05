@@ -2,26 +2,21 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from geolint_core._facts import _Fact
-from geolint_core._rule_types._configuration import (
+from geolint_core._severity import Severity
+from geolint_core._validation_contract._needs import _ContractNeed
+from geolint_core._validation_contract._specification import (
+    _ConfigurationSpecification,
     _Rejection,
-    _Specification,
     configuration_specifications,
 )
-from geolint_core._severity import Severity
 
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
 
     from geolint_core._rule_types._run import _RuleRun
-
-
-class _ContractNeed(StrEnum):
-    BOUNDARY = "boundary"
-    PROJECTED_METRIC_CRS = "projected_metric_crs"
 
 
 @dataclass(frozen=True)
@@ -48,7 +43,7 @@ class _RuleType[C: DataclassInstance]:
     # The planner prefixes the Rule Type name, so equal keys collide only within one type.
     repeated_selector: Callable[[C], tuple[str, ...]] | None = None
     needs: frozenset[_ContractNeed] = frozenset()
-    specifications: tuple[tuple[str, _Specification], ...] = field(
+    specifications: tuple[tuple[str, _ConfigurationSpecification], ...] = field(
         init=False, repr=False, compare=False
     )
 

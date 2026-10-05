@@ -6,9 +6,9 @@ from typing import TYPE_CHECKING, Annotated
 
 from geolint_core._facts import _Fact, _FactKind, _layer_fact
 from geolint_core._findings import _LayerTarget
-from geolint_core._rule_types._configuration import _LayerName, _Rejection
 from geolint_core._rule_types._rule_type import _RuleFacts, _RuleType
 from geolint_core._technical_failure import TechnicalFailure
+from geolint_core._validation_contract._specification import _LayerName, _Rejection
 
 if TYPE_CHECKING:
     from pyproj import CRS

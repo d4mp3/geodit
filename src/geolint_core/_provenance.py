@@ -10,9 +10,9 @@ import numpy as np
 import pyproj
 import shapely
 
-from geolint_core._contracts import _ValidationContract
 from geolint_core._dataset import _Dataset
 from geolint_core._technical_failure import TechnicalFailure
+from geolint_core._validation_contract._schema import _ValidationContract
 from geolint_core._validation_result import ResultProvenance
 from geolint_core._version import __version__
 

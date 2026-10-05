@@ -14,7 +14,7 @@ from geolint_core._validation_result import Finding
 # Rule Type modules import Finding targets from here, and planning imports the Rule
 # Type registry, so importing the plan at runtime would be circular.
 if TYPE_CHECKING:
-    from geolint_core._rule_plan import _PlannedRule
+    from geolint_core._validation_contract._plan import _PlannedRule
 
 
 @dataclass(frozen=True)

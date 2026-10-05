@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from hashlib import sha256
 from pathlib import Path
 
 from geolint_core._errors import (
@@ -39,26 +37,13 @@ def load_validation_contract(validation_contract_bytes: bytes) -> ValidationCont
         code="invalid_validation_contract_bytes",
     )
     try:
-        return _check_contract(validation_contract_bytes, before_planning=lambda: None)
+        from geolint_core._validation_contract._loading import check_validation_contract
+
+        return check_validation_contract(validation_contract_bytes, before_planning=lambda: None)
     except ContractValidationError:
         raise
     except Exception as error:
         raise unexpected_failure(error) from error
-
-
-def _check_contract(
-    validation_contract_bytes: bytes, *, before_planning: Callable[[], None]
-) -> ValidationContract:
-    from geolint_core._contracts import load_validation_contract as load
-    from geolint_core._rule_plan import compile_rule_plan
-
-    contract = load(validation_contract_bytes)
-    before_planning()
-    return ValidationContract(
-        contract,
-        compile_rule_plan(contract),
-        f"sha256:{sha256(validation_contract_bytes).hexdigest()}",
-    )
 
 
 def validate_delivery_package(
@@ -98,11 +83,12 @@ def validate_delivery_package(
         from geolint_core._dataset_artifact import read_dataset_artifact
         from geolint_core._execution import _ExecutionGuard
         from geolint_core._validation import evaluate_dataset
+        from geolint_core._validation_contract._loading import check_validation_contract
 
         guard = _ExecutionGuard(execution_control)
         guard.check()
         # A deadline or cancellation observed after parsing still wins over planning diagnostics.
-        validation_contract = _check_contract(
+        validation_contract = check_validation_contract(
             validation_contract_bytes, before_planning=guard.check
         )
         guard.check()

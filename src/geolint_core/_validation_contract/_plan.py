@@ -4,10 +4,10 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any
 
-from geolint_core._contracts import _ValidationContract
 from geolint_core._diagnostics import _Diagnostic, _raise_contract_error
 from geolint_core._facts import _Fact
 from geolint_core._rule_types._rule_type import _DeclaredRule
+from geolint_core._validation_contract._schema import _ValidationContract
 
 
 @dataclass(frozen=True)

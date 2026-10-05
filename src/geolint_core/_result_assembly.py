@@ -5,8 +5,8 @@ from dataclasses import dataclass
 
 from geolint_core._findings import _CollectedFindings, _FindingHandle
 from geolint_core._rule_outcome import RuleOutcomeStatus
-from geolint_core._rule_plan import _PlannedRule, _RulePlan
 from geolint_core._severity import Severity
+from geolint_core._validation_contract._plan import _PlannedRule, _RulePlan
 from geolint_core._validation_result import ResultProvenance, RuleOutcome, ValidationResult
 from geolint_core._verdict import Verdict
 

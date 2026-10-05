@@ -4,14 +4,15 @@ from collections.abc import Callable, Hashable, Iterator, Mapping
 from typing import TYPE_CHECKING, Any, cast
 
 from geolint_core._execution_profile import ResourceBudget
-from geolint_core._rule_types._rule_type import _ContractNeed, _RuleType
+from geolint_core._rule_types._rule_type import _RuleType
 from geolint_core._technical_failure import TechnicalFailure
+from geolint_core._validation_contract._needs import BOUNDARY
 
 if TYPE_CHECKING:
-    from geolint_core._contracts import _Boundary
     from geolint_core._dataset import _Layer
     from geolint_core._execution import _ExecutionGuard
     from geolint_core._findings import _FindingHandle, _FindingTarget, _RuleFindings
+    from geolint_core._validation_contract._boundary import _Boundary
 
 
 class _RunState:
@@ -87,7 +88,7 @@ class _RuleRun:
 
     @property
     def boundary(self) -> _Boundary:
-        if _ContractNeed.BOUNDARY not in self._rule_type.needs or self._boundary is None:
+        if BOUNDARY not in self._rule_type.needs or self._boundary is None:
             raise AssertionError(f"{self._rule_type.name} does not declare the Boundary need")
         return self._boundary
 
