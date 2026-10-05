@@ -6,11 +6,12 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from pyproj import CRS
 from shapely import from_wkt, to_wkb
 from shapely.geometry import LineString, Point, Polygon
 
 from geolint_core import ResourceBudget, TechnicalFailure, Verdict
-from geolint_core._dataset import _LogicalType
+from geolint_core._dataset import _CrsStatus, _LogicalType
 from geolint_core._dataset_artifact import read_dataset_artifact
 from support.contracts import contract, rule
 from support.dataset_artifacts import Layer, declare_json_column, geopackage
@@ -304,6 +305,33 @@ def test_public_validation_reads_crs_and_null_and_empty_geometries(tmp_path: Pat
         ("geometry_not_empty", {"index": 1}),
         ("geometry_not_empty", {"index": 2}),
     ]
+
+
+def test_layer_crs_reads_as_a_usable_crs_equal_to_the_one_written(tmp_path: Path) -> None:
+    written = {
+        "geographic": "EPSG:4326",
+        "axis_swapped": "OGC:CRS84",
+        "authorityless": (
+            "+proj=aeqd +lat_0=10.123 +lon_0=20.456 +datum=WGS84 +units=m +no_defs +type=crs"
+        ),
+    }
+    package_bytes = geopackage(
+        tmp_path / "source.gpkg",
+        *(
+            Layer(name, {"sequence": [1]}, [Point(1, 2)], geometry_type="Point", crs=crs)
+            for name, crs in written.items()
+        ),
+    )
+
+    dataset = read_dataset_artifact(package_bytes, ResourceBudget.phase01_local_v1())
+
+    for layer in dataset.layers:
+        assert layer.geometry is not None
+        assert layer.geometry.crs_status is _CrsStatus.USABLE
+        assert layer.geometry.crs is not None
+        read, expected = CRS.from_user_input(layer.geometry.crs), CRS(written[layer.name])
+        assert read.equals(expected)
+        assert read.to_authority() == expected.to_authority()
 
 
 def test_public_validation_reads_invalid_z_m_and_mixed_geometries(tmp_path: Path) -> None:

@@ -889,12 +889,13 @@
     "crs_equivalence_and_unusable_crs": [
       "tests/test_crs_validation.py::test_axis_order_only_difference_is_semantically_equivalent_under_xy_policy",
       "tests/test_crs_validation.py::test_unusable_crs_is_a_rule_finding_instead_of_a_technical_failure",
-      "tests/test_crs_validation.py::test_cli_covers_missing_unusable_mismatched_and_equivalent_crs"
+      "tests/test_shapefile_zip_ingestion.py::test_the_prj_sidecar_decides_the_crs_status",
+      "tests/test_geopackage_ingestion.py::test_layer_crs_reads_as_a_usable_crs_equal_to_the_one_written"
     ],
     "geometry_z_m_null_empty_invalid": [
       "tests/test_geometry_validation.py::test_geometry_rules_report_null_empty_and_invalid_without_excluding_valid_peers",
       "tests/test_geometry_validation.py::test_valid_z_and_m_geometries_pass_both_rules",
-      "tests/test_geometry_validation.py::test_cli_reports_geometry_findings_without_unsafe_locations"
+      "tests/test_geopackage_ingestion.py::test_public_validation_reads_invalid_z_m_and_mixed_geometries"
     ],
     "boundary_contact_and_polygon_holes": [
       "tests/test_conformance_corpus.py::test_reference_boundary_rejects_escape_inside_its_bbox_through_both_surfaces",
@@ -904,7 +905,7 @@
       "tests/test_endpoint_near_feature.py::test_endpoint_threshold_equality_passes_and_nearest_target_uses_full_geometry",
       "tests/test_endpoint_near_feature.py::test_exact_nearest_tie_uses_smallest_target_feature_index",
       "tests/test_endpoint_near_feature.py::test_endpoint_batches_preserve_sorted_findings_and_exact_pair_count",
-      "tests/test_endpoint_near_feature.py::test_cli_reports_endpoint_findings_from_real_package"
+      "tests/test_endpoint_near_feature.py::test_same_feature_findings_use_canonical_details_tie_breaker"
     ],
     "archive_ambiguity_and_unreadable_layers": [
       "tests/test_shapefile_zip_ingestion.py::test_public_validation_rejects_ambiguous_layer_names",

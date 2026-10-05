@@ -58,11 +58,14 @@ the committed manifests; it does not hash whole GeoPackage output files.
 safeguard, resource, spatial, signal, and CLI policy obligations. The full
 quality gate runs them with the normative corpus. Those generated or
 host-sensitive inputs stay outside the small committed normative binaries.
-Generated package, spatial, and Resource Budget cases use
-`support/validation.py` to exercise the same inputs through the public core
-and CLI, comparing canonical results or typed failure families. Generated
-contract cases run through public contract loading; a smaller parity set proves
-that the core and the CLI report the same Contract Validation Failure.
+Rule Type cases evaluate in-memory Datasets, without Dataset Artifacts or the
+CLI; how an adapter reads a format is proven at Dataset Artifact reading, by
+`test_adapter_conformance.py` and the per-adapter ingestion tests.
+Generated package and Resource Budget cases use `support/validation.py` to
+exercise the same inputs through the public core and CLI, comparing canonical
+results or typed failure families. Generated contract cases run through public
+contract loading; a smaller parity set proves that the core and the CLI report
+the same Contract Validation Failure.
 Engine-fault cases inject failures at the native reader boundary while keeping
 the core and CLI real; process-control exceptions remain outside the engine
 error wrapper.

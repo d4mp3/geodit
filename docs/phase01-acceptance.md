@@ -156,7 +156,7 @@ real CLI and public core use the same inputs and expected results.
 | 36 | Transitive root references for unavailable prerequisites | C CRS cases; J `not_evaluated`; `test_rule_dependency_planning.py` |
 | 37 | Feature-local eligibility preserves peers | C `null_line`, `invalid_line`; `test_rule_dependency_planning.py`, spatial tests |
 | 38 | Atomic rejection of unreadable or unsafe packages | C failure cases; `test_geopackage_ingestion.py`, `test_shapefile_zip_ingestion.py`, resource tests |
-| 39 | Representable violations reach Rules | C field, CRS, null and invalid geometry cases |
+| 39 | Representable violations reach Rules | C field, CRS, null and invalid geometry cases; `test_shapefile_zip_ingestion.py` `.prj` CRS status; `test_geopackage_ingestion.py` CRS and geometry reading |
 | 40 | Per-call caches and temporary resources | E7 `test_validation_isolation.py`: overlapping spatial calls, distinct exact candidate ceilings, independent cancellation and observed temporary-directory isolation/cleanup |
 | 41 | Canonical order, numbers, text and spatial ties | E7 `test_environmental_determinism.py`; existing Unicode/binary64/order/batching tests; bounded coverage, not exhaustive proof |
 | 42 | Artifact generation cannot change Verdict | G; `test_cli_artifact_publication.py::test_findings_failure_preserves_published_json_and_verdict` |

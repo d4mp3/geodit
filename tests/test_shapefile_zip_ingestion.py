@@ -11,6 +11,8 @@ from shapely.geometry import Point
 
 from geolint_cli.main import click_cli as cli
 from geolint_core import ResourceBudget, TechnicalFailure, Verdict
+from geolint_core._dataset import _CrsStatus
+from geolint_core._dataset_artifact import read_dataset_artifact
 from support import dataset_artifacts
 from support.dataset_artifacts import Layer, geopackage, zip_archive
 from support.validation import validate_through_core_and_cli
@@ -55,6 +57,31 @@ def test_public_validation_accepts_a_complete_shapefile_zip_without_crs(
 
     assert result.verdict is Verdict.PASS
     assert result.provenance.details["delivery_package_format"] == "shapefile_zip"
+
+
+@pytest.mark.parametrize(
+    ("prj", "crs_status"),
+    [
+        pytest.param(None, _CrsStatus.MISSING, id="absent"),
+        pytest.param(b"not a coordinate reference system", _CrsStatus.UNUSABLE, id="unusable"),
+        pytest.param(b"", _CrsStatus.UNUSABLE, id="empty"),
+    ],
+)
+def test_the_prj_sidecar_decides_the_crs_status(
+    shapefile_members: dict[str, bytes], prj: bytes | None, crs_status: _CrsStatus
+) -> None:
+    if prj is None:
+        del shapefile_members["lines.prj"]
+    else:
+        shapefile_members["lines.prj"] = prj
+
+    dataset = read_dataset_artifact(
+        zip_archive(shapefile_members), ResourceBudget.phase01_local_v1()
+    )
+
+    (layer,) = dataset.layers
+    assert layer.geometry is not None
+    assert (layer.geometry.crs, layer.geometry.crs_status) == (None, crs_status)
 
 
 def test_public_validation_accepts_uppercase_shapefile_extensions(
