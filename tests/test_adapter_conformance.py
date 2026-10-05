@@ -264,7 +264,7 @@ def test_a_truncated_dataset_artifact_is_unreadable(
     with pytest.raises(TechnicalFailure) as failure:
         _read(truncated(source))
 
-    assert failure.value.code == "delivery_package_unreadable"
+    assert failure.value.code == "dataset_artifact_unreadable"
 
 
 # Every adapter reads "a" before "b", so an adapter that charged each Layer's counts only
@@ -346,7 +346,7 @@ def test_an_unreadable_value_fails_only_a_rule_that_reads_it(
         evaluate(dataset, _records_contract(reading=field_name))
 
     assert (failure.value.code, failure.value.details) == (
-        "delivery_package_unreadable",
+        "dataset_artifact_unreadable",
         {"format": adapter.format, "reason": "invalid_value_representation"},
     )
 
@@ -361,7 +361,7 @@ def test_text_its_declared_encoding_cannot_decode_is_unreadable(
     with pytest.raises(TechnicalFailure) as failure:
         _read(source)
 
-    assert failure.value.code == "delivery_package_unreadable"
+    assert failure.value.code == "dataset_artifact_unreadable"
 
 
 @pytest.mark.parametrize("understated", ["fields", "features"])
@@ -375,6 +375,6 @@ def test_a_layer_holding_more_than_it_declared_is_unreadable(
         _read(source)
 
     assert (failure.value.code, failure.value.details) == (
-        "delivery_package_unreadable",
+        "dataset_artifact_unreadable",
         {"format": "minimal"},
     )

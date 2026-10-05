@@ -34,7 +34,7 @@ def generated_package_bytes(request: pytest.FixtureRequest, tmp_path: Path) -> b
     return shapefile_zip(tmp_path / "resource-limit-shapefiles", *WORKLOAD_LAYERS)
 
 
-def test_generated_delivery_package_workloads_are_accepted_at_every_exact_limit(
+def test_generated_dataset_artifact_workloads_are_accepted_at_every_exact_limit(
     generated_package_bytes: bytes,
 ) -> None:
     budget = replace(ResourceBudget.phase01_local_v1(), **WORKLOAD_AT_LIMITS)
@@ -47,7 +47,7 @@ def test_generated_delivery_package_workloads_are_accepted_at_every_exact_limit(
 
 
 @pytest.mark.parametrize("limited_field", tuple(WORKLOAD_AT_LIMITS))
-def test_generated_delivery_package_workloads_fail_immediately_above_each_limit(
+def test_generated_dataset_artifact_workloads_fail_immediately_above_each_limit(
     generated_package_bytes: bytes,
     limited_field: str,
 ) -> None:

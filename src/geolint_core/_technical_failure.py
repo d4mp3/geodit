@@ -20,13 +20,13 @@ class TechnicalFailureCategory(StrEnum):
 # Messages are fixed per code and never interpolate data, so every adapter can display
 # them as stated; whatever varies between failures of one code travels in details.
 _FAILURES: Mapping[str, tuple[TechnicalFailureCategory, str]] = {
-    "delivery_package_unreadable": (
+    "dataset_artifact_unreadable": (
         TechnicalFailureCategory.UNREADABLE_INPUT,
-        "Delivery Package could not be read completely.",
+        "Dataset Artifact could not be read completely.",
     ),
-    "unsupported_package_format": (
+    "unsupported_dataset_artifact_format": (
         TechnicalFailureCategory.UNSUPPORTED_FORMAT,
-        "Delivery Package content is not a supported format.",
+        "Dataset Artifact content is not a supported format.",
     ),
     "validation_work_limit_exceeded": (
         TechnicalFailureCategory.LIMIT_EXCEEDED,
@@ -82,7 +82,7 @@ def unreadable_dataset_artifact(
     details: dict[str, object] = {"format": artifact_format}
     if error.reason is not None:
         details["reason"] = error.reason
-    return TechnicalFailure("delivery_package_unreadable", details=details)
+    return TechnicalFailure("dataset_artifact_unreadable", details=details)
 
 
 def unexpected_failure(error: Exception) -> TechnicalFailure:

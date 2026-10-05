@@ -854,7 +854,7 @@ def test_missing_boundary_contract_failure_is_byte_identical_to_its_golden(
     assert cli.exit_code == 3
     assert cli.stdout_bytes == b""
     assert cli.stderr_bytes == (
-        b'{"cli_error_schema_version":1,"exit_code":3,'
+        b'{"cli_error_schema_version":2,"exit_code":3,'
         b'"kind":"contract_validation_failure","code":"contract_validation_failed",'
         b'"message":"Validation Contract is structurally or semantically invalid.",'
         b'"suggested_action":"Correct the Validation Contract.",'

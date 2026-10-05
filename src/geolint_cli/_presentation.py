@@ -70,17 +70,22 @@ def emit_error(error_format: str, diagnostic: Diagnostic) -> None:
         _bounded(key): _bounded_value(value) for key, value in diagnostic.details.items()
     }
     if error_format == "json":
+        document: dict[str, object] = {
+            "cli_error_schema_version": 2,
+            "exit_code": int(diagnostic.exit_code),
+            "kind": diagnostic.kind,
+        }
+        if diagnostic.category is not None:
+            document["category"] = diagnostic.category.value
+        document |= {
+            "code": _safe_code(diagnostic.code),
+            "message": message,
+            "suggested_action": diagnostic.suggested_action,
+            "details": safe_details,
+        }
         click.echo(
             json.dumps(
-                {
-                    "cli_error_schema_version": 1,
-                    "exit_code": int(diagnostic.exit_code),
-                    "kind": diagnostic.kind,
-                    "code": _safe_code(diagnostic.code),
-                    "message": message,
-                    "suggested_action": diagnostic.suggested_action,
-                    "details": safe_details,
-                },
+                document,
                 ensure_ascii=True,
                 separators=(",", ":"),
             ),
@@ -90,7 +95,7 @@ def emit_error(error_format: str, diagnostic: Diagnostic) -> None:
         suffix = ""
         if "verdict" in safe_details:
             suffix = f" Completed Verdict: {str(safe_details['verdict']).upper()}."
-        elif diagnostic.kind in ("technical_failure", "interrupted") and safe_details:
+        elif diagnostic.category is not None and safe_details:
             facts = ", ".join(f"{key}={_text_fact(value)}" for key, value in safe_details.items())
             suffix = f" [{facts}]"
         click.echo(message + suffix, err=True)
@@ -98,7 +103,7 @@ def emit_error(error_format: str, diagnostic: Diagnostic) -> None:
 
 def show_start(status: str) -> None:
     if status == "always" or (status == "auto" and click.get_text_stream("stderr").isatty()):
-        click.echo("Validating Delivery Package…", err=True)
+        click.echo("Validating Dataset Artifact…", err=True)
 
 
 def _target(target: FindingTarget) -> str:

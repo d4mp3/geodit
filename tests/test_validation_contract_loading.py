@@ -26,11 +26,11 @@ def _contract_error(source: bytes, *, expected_codes: set[str]) -> ContractValid
     return error.value
 
 
-def test_valid_schema_v1_contract_loads_before_delivery_package_ingestion() -> None:
+def test_valid_schema_v1_contract_loads_before_dataset_artifact_ingestion() -> None:
     with pytest.raises(TechnicalFailure) as error:
         validate(_UNSUPPORTED_PACKAGE, contract(_REQUIRED_LINES))
 
-    assert error.value.code == "unsupported_package_format"
+    assert error.value.code == "unsupported_dataset_artifact_format"
 
 
 def test_contract_failure_takes_precedence_over_invalid_delivery_content() -> None:

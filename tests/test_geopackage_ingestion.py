@@ -376,7 +376,7 @@ def test_public_validation_rejects_an_unreadable_discovered_layer_atomically(
             valid_contract_bytes,
         )
 
-    assert error.value.code == "delivery_package_unreadable"
+    assert error.value.code == "dataset_artifact_unreadable"
 
 
 def test_public_validation_rejects_a_conflicting_geometry_srs_id(
@@ -401,7 +401,7 @@ def test_public_validation_rejects_a_conflicting_geometry_srs_id(
             valid_contract_bytes,
         )
 
-    assert error.value.code == "delivery_package_unreadable"
+    assert error.value.code == "dataset_artifact_unreadable"
 
 
 def test_public_validation_rejects_reserved_geometry_header_flags(
@@ -428,4 +428,4 @@ def test_public_validation_rejects_reserved_geometry_header_flags(
             valid_contract_bytes,
         )
 
-    assert error.value.code == "delivery_package_unreadable"
+    assert error.value.code == "dataset_artifact_unreadable"

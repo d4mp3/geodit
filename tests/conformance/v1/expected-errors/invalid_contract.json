@@ -1,5 +1,5 @@
 {
-  "cli_error_schema_version": 1,
+  "cli_error_schema_version": 2,
   "exit_code": 3,
   "kind": "contract_validation_failure",
   "code": "contract_validation_failed",

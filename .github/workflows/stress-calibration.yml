@@ -57,7 +57,7 @@ jobs:
         ceiling:
           - max_source_bytes
           - max_archive_entries
-          - max_expanded_archive_bytes
+          - max_archive_uncompressed_bytes
           - max_layers
           - max_fields_per_layer
           - max_features_per_layer

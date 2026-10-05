@@ -90,7 +90,7 @@ def _assert_only_the_reading_rule_fails(package_bytes: bytes) -> None:
 
     assert unread.verdict is Verdict.PASS
     assert (error.value.code, error.value.details) == (
-        "delivery_package_unreadable",
+        "dataset_artifact_unreadable",
         {"format": "geopackage", "reason": "invalid_value_representation"},
     )
 
@@ -110,7 +110,7 @@ def test_a_variable_width_value_that_is_neither_text_nor_bytes_fails_the_read(
         validate(package_bytes, _contract_bytes(unique_values=False))
 
     assert (error.value.code, error.value.details) == (
-        "delivery_package_unreadable",
+        "dataset_artifact_unreadable",
         {"format": "geopackage"},
     )
 

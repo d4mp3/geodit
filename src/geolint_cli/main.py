@@ -30,7 +30,9 @@ def click_cli() -> None:
 
 
 @click.command(name="validate", cls=UsageErrorCommand)
-@click.argument("delivery_package", type=click.Path(path_type=Path))
+@click.argument(
+    "dataset_artifact_path", metavar="DATASET_ARTIFACT", type=click.Path(path_type=Path)
+)
 @click.option(
     "--contract",
     "-c",
@@ -64,7 +66,7 @@ def click_cli() -> None:
 @click.option("--status", type=click.Choice(["auto", "always", "never"]), default="auto")
 @click.option("--error-format", type=click.Choice(["text", "json"]), default="text")
 def click_validate(
-    delivery_package: Path,
+    dataset_artifact_path: Path,
     contract_path: Path,
     json_path: Path,
     findings_path: Path | None,
@@ -75,9 +77,9 @@ def click_validate(
     status: str,
     error_format: str,
 ) -> None:
-    """Validate a local Delivery Package.
+    """Validate a local Dataset Artifact.
 
-    DELIVERY_PACKAGE is the path to the local Delivery Package to validate.
+    DATASET_ARTIFACT is the path to the local Dataset Artifact to validate.
     """
     with cancellation_on_interrupt() as cancellation_token, reported_failures(error_format):
         profile = effective_execution_profile(execution_profile, list(limit), max_elapsed_seconds)
@@ -85,14 +87,16 @@ def click_validate(
             click.get_binary_stream("stdout") if json_path == _STDOUT else json_path,
             findings_destination=findings_path,
             replace=replace,
-            inputs=local_input_files(delivery_package, contract_path, execution_profile),
+            inputs=local_input_files(dataset_artifact_path, contract_path, execution_profile),
         )
         if error_format == "text":
             show_start(status)
         validation_contract = capture_contract(contract_path)
-        dataset_artifact = capture_dataset_artifact(delivery_package, profile.resource_budget)
-        result = geolint_core.validate_delivery_package(
-            dataset_artifact,
+        dataset_artifact_bytes = capture_dataset_artifact(
+            dataset_artifact_path, profile.resource_budget
+        )
+        result = geolint_core.validate_dataset_artifact(
+            dataset_artifact_bytes,
             validation_contract,
             resource_budget=profile.resource_budget,
             execution_control=dataclasses.replace(

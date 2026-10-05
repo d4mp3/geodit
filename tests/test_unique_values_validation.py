@@ -407,6 +407,6 @@ def test_a_field_without_a_logical_type_cannot_be_compared_for_unique_values() -
         evaluate(dataset, _contract_bytes())
 
     assert (failure.value.code, failure.value.details) == (
-        "delivery_package_unreadable",
+        "dataset_artifact_unreadable",
         {"format": "in_memory", "reason": "field_type_not_comparable"},
     )

@@ -151,7 +151,7 @@ def _validate_shapefile_archive(
         raise _DatasetArtifactReadingError("empty_archive")
     meter.charge_archive(
         entries=len(members),
-        expanded_bytes=sum(member.file_size for member in members),
+        uncompressed_bytes=sum(member.file_size for member in members),
     )
 
     seen_paths: set[str] = set()

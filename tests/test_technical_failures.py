@@ -8,8 +8,8 @@ import geolint_core
 from geolint_core import InvalidValidationRequestError, TechnicalFailure
 
 _CATEGORIES = {
-    "delivery_package_unreadable": "unreadable_input",
-    "unsupported_package_format": "unsupported_format",
+    "dataset_artifact_unreadable": "unreadable_input",
+    "unsupported_dataset_artifact_format": "unsupported_format",
     "validation_work_limit_exceeded": "limit_exceeded",
     "validation_deadline_exceeded": "limit_exceeded",
     "validation_cancelled": "cancelled",
@@ -38,8 +38,10 @@ def test_every_technical_failure_code_has_one_fixed_message(code: str) -> None:
 
 def test_technical_failure_messages_are_display_safe_texts() -> None:
     assert {code: TechnicalFailure(code).message for code in _CATEGORIES} == {
-        "delivery_package_unreadable": "Delivery Package could not be read completely.",
-        "unsupported_package_format": "Delivery Package content is not a supported format.",
+        "dataset_artifact_unreadable": "Dataset Artifact could not be read completely.",
+        "unsupported_dataset_artifact_format": (
+            "Dataset Artifact content is not a supported format."
+        ),
         "validation_work_limit_exceeded": "Validation exceeds a configured resource limit.",
         "validation_deadline_exceeded": "Validation exceeded its execution deadline.",
         "validation_cancelled": "Validation was cancelled.",

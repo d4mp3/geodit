@@ -875,7 +875,7 @@ Validation Engine
 Click
 ```
 
-Dzisiejsze publiczne API biblioteki to `geolint_core.validate_delivery_package(...)`, `serialize_validation_result_json(result)` oraz publikacja artefaktów w dwóch krokach: `plan_publication(...)` i `publish_validation_result(plan, result)`. Dokumenty wyniku od result schema version 2 mówią Dataset Artifact (`dataset_artifact_sha256`, `dataset_artifact_format`); API Pythona i CLI przechodzą na tę nazwę w kolejnym kroku tego samego milestone'u (`docs/roadmap.md`).
+Dzisiejsze publiczne API biblioteki to `geolint_core.validate_dataset_artifact(...)`, `serialize_validation_result_json(result)` oraz publikacja artefaktów w dwóch krokach: `plan_publication(...)` i `publish_validation_result(plan, result)`. Dokumenty wyniku od result schema version 2, API Pythona, Technical Failures i CLI (`cli_error_schema_version` 2) mówią Dataset Artifact (`dataset_artifact_sha256`, `dataset_artifact_format`, `dataset_artifact_unreadable`).
 
 Kierunek po uogólnieniu na dowolny Dataset:
 
@@ -1780,7 +1780,7 @@ contract v2
 
 bez łamania istniejących konfiguracji.
 
-To samo dotyczy wyniku: `result_schema_version` jest niezależny od schematu kontraktu, wersji silnika, compatibility fingerprint, wersji korpusu conformance i Execution Profile. Zmiana nazwy `delivery_package` → Dataset Artifact w publicznym API wymaga result schema version 2.
+To samo dotyczy wyniku: `result_schema_version` jest niezależny od schematu kontraktu, wersji silnika, compatibility fingerprint, wersji korpusu conformance i Execution Profile. Nazwa Dataset Artifact w publicznym API weszła razem z result schema version 2.
 
 ---
 
@@ -1981,7 +1981,7 @@ czy dane pochodzą z GPKG czy Parquet
 
 tam, gdzie nie jest to konieczne.
 
-GeoParquet wchodzi razem z result schema version 2: zmianą nazwy `delivery_package` na Dataset Artifact i provenance dla GeoParquet.
+GeoParquet wchodzi na result schema version 2, która już mówi Dataset Artifact i ma provenance gotowe dla GeoParquet.
 
 ---
 
@@ -3234,7 +3234,7 @@ Przenieść obecny GeoPackage reader za GeoPackageSource.
 
 STEP 9
 Dodać GeoParquetSource
-razem z result schema version 2 (Dataset Artifact zamiast delivery_package, provenance GeoParquet).
+na result schema version 2 (Dataset Artifact, provenance gotowe dla GeoParquet).
 
 STEP 10
 Uruchomić te same reguły dla GPKG i GeoParquet.

@@ -24,7 +24,7 @@ from support.workloads import WORKLOAD_AT_LIMITS, WORKLOAD_LAYERS, limit_facts, 
 _READING_ORDER = (
     "max_source_bytes",
     "max_archive_entries",
-    "max_expanded_archive_bytes",
+    "max_archive_uncompressed_bytes",
     "max_layers",
     "max_fields_per_layer",
     "max_features_per_layer",
@@ -36,7 +36,7 @@ _READING_ORDER = (
     "max_total_variable_width_bytes",
     "max_total_coordinates",
 )
-_ARCHIVE_LIMITS = frozenset({"max_archive_entries", "max_expanded_archive_bytes"})
+_ARCHIVE_LIMITS = frozenset({"max_archive_entries", "max_archive_uncompressed_bytes"})
 
 
 def _required_layers_contract(*layers: str) -> bytes:
@@ -59,7 +59,7 @@ def _workload(adapter: str, directory: Path) -> tuple[bytes, Mapping[str, int]]:
     return source, {
         "max_source_bytes": len(source),
         "max_archive_entries": len(members),
-        "max_expanded_archive_bytes": sum(map(len, members.values())),
+        "max_archive_uncompressed_bytes": sum(map(len, members.values())),
         **WORKLOAD_AT_LIMITS,
     }
 
@@ -112,7 +112,7 @@ def test_a_layer_that_declares_no_feature_count_is_unreadable(
     with pytest.raises(TechnicalFailure) as failure:
         validate(source, _required_layers_contract("first", "second"))
 
-    assert failure.value.code == "delivery_package_unreadable"
+    assert failure.value.code == "dataset_artifact_unreadable"
 
 
 def test_findings_are_charged_one_by_one_up_to_the_finding_limit(tmp_path: Path) -> None:

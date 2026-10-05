@@ -30,18 +30,40 @@ def _inputs(tmp_path: Path) -> tuple[Path, Path]:
     return package, contract_path
 
 
+# Pins the `resource_budget` members of `execution_profile_schema_version` 1, which the CLI
+# takes from the `ResourceBudget` fields, so a core rename cannot silently change the format.
+_PROFILE_BUDGET_FIELDS = (
+    "max_source_bytes",
+    "max_archive_entries",
+    "max_archive_uncompressed_bytes",
+    "max_layers",
+    "max_fields_per_layer",
+    "max_features_per_layer",
+    "max_total_features",
+    "max_coordinates_per_feature",
+    "max_total_coordinates",
+    "max_variable_width_value_bytes",
+    "max_total_variable_width_bytes",
+    "max_findings",
+    "max_spatial_candidate_pairs_per_rule",
+    "max_total_spatial_candidate_pairs",
+)
+
+
 def _profile() -> dict[str, object]:
     budget = ResourceBudget.phase01_local_v1()
-    values = {field.name: getattr(budget, field.name) for field in fields(budget)}
-    values["max_archive_uncompressed_bytes"] = values.pop("max_expanded_archive_bytes")
     return {
         "execution_profile_schema_version": 1,
-        "resource_budget": values,
+        "resource_budget": {name: getattr(budget, name) for name in _PROFILE_BUDGET_FIELDS},
         "execution_control": {"max_elapsed_seconds": 600},
     }
 
 
-def test_delivery_package_stdin_uses_the_same_bytes_as_a_path(tmp_path: Path) -> None:
+def test_resource_budget_fields_are_named_as_in_the_execution_profile() -> None:
+    assert [field.name for field in fields(ResourceBudget)] == list(_PROFILE_BUDGET_FIELDS)
+
+
+def test_dataset_artifact_stdin_uses_the_same_bytes_as_a_path(tmp_path: Path) -> None:
     package, contract = _inputs(tmp_path)
     path_result = CliRunner().invoke(cli, ["validate", str(package), "-c", str(contract)])
     stdin_result = CliRunner().invoke(
@@ -88,7 +110,7 @@ def test_overrides_are_validated_before_contract_or_package_content(tmp_path: Pa
     assert result.stdout_bytes == b""
 
 
-def test_contract_content_failure_precedes_delivery_package_read(tmp_path: Path) -> None:
+def test_contract_content_failure_precedes_dataset_artifact_read(tmp_path: Path) -> None:
     contract = tmp_path / "contract.yml"
     contract.write_bytes(b"not: a contract\n")
 
@@ -215,7 +237,7 @@ def test_profile_and_overrides_reject_inconsistent_per_item_and_total_limits(
         assert result.exit_code == 64
         assert result.stdout_bytes == b""
         assert json.loads(result.stderr_bytes) == {
-            "cli_error_schema_version": 1,
+            "cli_error_schema_version": 2,
             "kind": "cli_configuration_error",
             "code": "invalid_execution_profile",
             "message": "Execution Profile has inconsistent resource limits.",

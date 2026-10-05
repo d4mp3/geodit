@@ -1,10 +1,11 @@
 {
-  "cli_error_schema_version": 1,
+  "cli_error_schema_version": 2,
   "exit_code": 2,
   "kind": "technical_failure",
+  "category": "limit_exceeded",
   "code": "validation_work_limit_exceeded",
   "message": "Validation exceeds a configured resource limit.",
-  "suggested_action": "Inspect the Delivery Package and execution limits.",
+  "suggested_action": "Inspect the Dataset Artifact and execution limits.",
   "details": {
     "limit": "max_source_bytes",
     "configured_value": 77823

@@ -1,4 +1,4 @@
-"""Rebuild the reviewed, small Phase 01 Delivery Package inputs."""
+"""Rebuild the reviewed, small Phase 01 Dataset Artifact inputs."""
 
 from __future__ import annotations
 

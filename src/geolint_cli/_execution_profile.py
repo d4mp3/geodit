@@ -13,10 +13,7 @@ from geolint_core import (
 )
 
 _PROFILE_SIZE_LIMIT = 1_048_576
-_ARCHIVE_FIELD = "max_archive_uncompressed_bytes"
-_CORE_ARCHIVE_FIELD = "max_expanded_archive_bytes"
 _BUDGET_FIELDS = frozenset(field.name for field in fields(ResourceBudget))
-_PROFILE_BUDGET_FIELDS = (_BUDGET_FIELDS - {_CORE_ARCHIVE_FIELD}) | {_ARCHIVE_FIELD}
 
 
 class ExecutionProfileError(Exception):
@@ -80,7 +77,7 @@ def _profile_values(path: Path) -> tuple[dict[str, int], float]:
     control = document["execution_control"]
     if (
         not isinstance(budget, dict)
-        or set(budget) != _PROFILE_BUDGET_FIELDS
+        or set(budget) != _BUDGET_FIELDS
         or not isinstance(control, dict)
         or set(control) != {"max_elapsed_seconds"}
         or not all(_positive_integer(value) for value in budget.values())
@@ -88,7 +85,6 @@ def _profile_values(path: Path) -> tuple[dict[str, int], float]:
     ):
         raise ExecutionProfileError("Execution Profile is invalid.")
     values = {str(key): int(value) for key, value in budget.items()}
-    values[_CORE_ARCHIVE_FIELD] = values.pop(_ARCHIVE_FIELD)
     return values, float(control["max_elapsed_seconds"])
 
 
@@ -109,7 +105,7 @@ def effective_execution_profile(
         field, separator, raw_value = override.partition("=")
         if (
             not separator
-            or field not in _PROFILE_BUDGET_FIELDS
+            or field not in _BUDGET_FIELDS
             or field in overrides
             or not raw_value.isascii()
             or not raw_value.isdecimal()
@@ -122,8 +118,6 @@ def effective_execution_profile(
         if not _positive_integer(value):
             raise ExecutionProfileError("Resource Budget override is invalid.")
         overrides[field] = value
-    if _ARCHIVE_FIELD in overrides:
-        overrides[_CORE_ARCHIVE_FIELD] = overrides.pop(_ARCHIVE_FIELD)
     try:
         if max_elapsed_seconds is not None:
             deadline = float(max_elapsed_seconds)

@@ -29,7 +29,7 @@ from geolint_core import (
     Verdict,
     load_validation_contract,
     serialize_validation_result_json,
-    validate_delivery_package,
+    validate_dataset_artifact,
 )
 from support.contracts import contract, rule
 from support.dataset_artifacts import Layer, geopackage
@@ -56,7 +56,7 @@ def test_package_root_exports_public_validation_boundary() -> None:
     assert isinstance(control, ExecutionControl)
     assert artifact_error.code == "artifact_writer_failed"
     assert artifact_error.artifact_kind == "findings_geopackage"
-    assert validate_delivery_package.__name__ == "validate_delivery_package"
+    assert validate_dataset_artifact.__name__ == "validate_dataset_artifact"
     with pytest.raises(TypeError):
         cast(MutableMapping[str, object], artifact_error.details)["artifact"] = "result.json"
 
@@ -72,18 +72,18 @@ def test_every_severity_declares_whether_it_blocks_the_verdict() -> None:
     assert {severity: severity.is_blocking for severity in Severity} == expected
 
 
-def test_invalid_delivery_package_bytes_are_rejected_as_invalid_request(
+def test_invalid_dataset_artifact_bytes_are_rejected_as_invalid_request(
     checked_contract: ValidationContract,
 ) -> None:
     with pytest.raises(InvalidValidationRequestError) as error:
-        validate_delivery_package(
+        validate_dataset_artifact(
             b"",
             checked_contract,
             resource_budget=ResourceBudget.phase01_local_v1(),
             execution_control=ExecutionControl(max_elapsed_seconds=1.0),
         )
 
-    assert error.value.code == "invalid_delivery_package_bytes"
+    assert error.value.code == "invalid_dataset_artifact_bytes"
 
 
 @pytest.mark.parametrize(
@@ -93,7 +93,7 @@ def test_invalid_delivery_package_bytes_are_rejected_as_invalid_request(
 )
 def test_only_a_checked_validation_contract_is_accepted(unchecked: object) -> None:
     with pytest.raises(InvalidValidationRequestError) as error:
-        validate_delivery_package(
+        validate_dataset_artifact(
             b"PK\x03\x04",
             cast(ValidationContract, unchecked),
             resource_budget=ResourceBudget.phase01_local_v1(),
@@ -108,28 +108,28 @@ def test_non_bytes_inputs_are_rejected_as_invalid_request(
     checked_contract: ValidationContract,
 ) -> None:
     with pytest.raises(InvalidValidationRequestError) as error:
-        validate_delivery_package(
+        validate_dataset_artifact(
             bytearray(b"PK\x03\x04"),  # type: ignore[arg-type]
             checked_contract,
             resource_budget=ResourceBudget.phase01_local_v1(),
             execution_control=ExecutionControl(max_elapsed_seconds=1.0),
         )
 
-    assert error.value.code == "invalid_delivery_package_bytes"
+    assert error.value.code == "invalid_dataset_artifact_bytes"
 
 
 def test_invalid_request_control_objects_are_rejected_at_boundary(
     checked_contract: ValidationContract,
 ) -> None:
     with pytest.raises(InvalidValidationRequestError) as budget_error:
-        validate_delivery_package(
+        validate_dataset_artifact(
             b"PK\x03\x04",
             checked_contract,
             resource_budget="not a resource budget",  # type: ignore[arg-type]
             execution_control=ExecutionControl(max_elapsed_seconds=1.0),
         )
     with pytest.raises(InvalidValidationRequestError) as control_error:
-        validate_delivery_package(
+        validate_dataset_artifact(
             b"PK\x03\x04",
             checked_contract,
             resource_budget=ResourceBudget.phase01_local_v1(),
@@ -152,7 +152,7 @@ def test_one_checked_contract_validates_many_dataset_artifacts_like_a_fresh_load
     checked = load_validation_contract(valid_contract_bytes)
 
     def validate_against(contract: ValidationContract, artifact: bytes) -> ValidationResult:
-        return validate_delivery_package(
+        return validate_dataset_artifact(
             artifact,
             contract,
             resource_budget=ResourceBudget.phase01_local_v1(),
@@ -180,7 +180,7 @@ def test_invalid_resource_budget_values_are_rejected_as_invalid_request() -> Non
         ResourceBudget(
             max_source_bytes=0,
             max_archive_entries=1,
-            max_expanded_archive_bytes=1,
+            max_archive_uncompressed_bytes=1,
             max_layers=1,
             max_fields_per_layer=1,
             max_features_per_layer=1,
@@ -324,7 +324,7 @@ def test_public_values_are_immutable_through_supported_interfaces() -> None:
     assert result.findings == (finding,)
 
 
-def test_unsupported_delivery_package_content_is_rejected(
+def test_unsupported_dataset_artifact_content_is_rejected(
     valid_contract_bytes: bytes,
 ) -> None:
     with pytest.raises(TechnicalFailure) as error:
@@ -334,7 +334,7 @@ def test_unsupported_delivery_package_content_is_rejected(
             valid_contract_bytes,
         )
 
-    assert error.value.code == "unsupported_package_format"
+    assert error.value.code == "unsupported_dataset_artifact_format"
 
 
 def test_malformed_geopackage_content_is_rejected_atomically(
@@ -347,7 +347,7 @@ def test_malformed_geopackage_content_is_rejected_atomically(
             valid_contract_bytes,
         )
 
-    assert error.value.code == "delivery_package_unreadable"
+    assert error.value.code == "dataset_artifact_unreadable"
 
 
 def test_plain_sqlite_content_is_not_detected_as_geopackage(
@@ -365,4 +365,4 @@ def test_plain_sqlite_content_is_not_detected_as_geopackage(
             valid_contract_bytes,
         )
 
-    assert error.value.code == "unsupported_package_format"
+    assert error.value.code == "unsupported_dataset_artifact_format"

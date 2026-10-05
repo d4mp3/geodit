@@ -27,7 +27,9 @@ def test_cli_validate_help_uses_subcommand_contract() -> None:
     assert result.exit_code == 0
     assert "Usage:" in result.output
     assert "validate" in result.output
-    assert "DELIVERY_PACKAGE" in result.output
+    assert "DATASET_ARTIFACT" in result.output
+    assert "Validate a local Dataset Artifact." in result.output
+    assert "DATASET_ARTIFACT is the path to the local Dataset Artifact" in result.output
     assert "-c" in result.output
     assert "--contract" in result.output
     for option in (
@@ -45,7 +47,7 @@ def test_cli_aliases_have_the_same_validation_help(command: str) -> None:
     result = CliRunner().invoke(cli, [command, "--help"])
 
     assert result.exit_code == 0
-    assert "DELIVERY_PACKAGE" in result.output
+    assert "DATASET_ARTIFACT" in result.output
     assert "--contract" in result.output
 
 

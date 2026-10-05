@@ -65,7 +65,7 @@ logically, never by whole-file SQLite identity.
 3. Explicitly review and update both certified fingerprint declarations, the
    canonical corpus's certified manifest, affected JSON goldens/result hashes
    and logical artifact expectations. Inspect every output diff. Preserve
-   immutable Delivery Package and Validation Contract identities unless their
+   immutable Dataset Artifact and Validation Contract identities unless their
    own deliberate change is approved. Use the corpus README procedures for
    input changes; package producer compatibility has a separate pinned recipe.
 4. Select the newly reviewed Python/native environment in both Linux workflows
@@ -107,7 +107,7 @@ platform change follows the procedure above.
    except the three build identity fields and the recorded result hashes
    computed from them. For each canonical golden, putting the new identity into
    the golden bytes must reproduce the current output byte for byte. Every
-   Delivery Package and Validation Contract must still match its recorded
+   Dataset Artifact and Validation Contract must still match its recorded
    hash, and the rest of the compatibility manifest must match the reviewed
    one. Any other difference fails and is reported with its file and JSON
    path.

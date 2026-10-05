@@ -39,7 +39,7 @@ uv sync --group dev
 
 ### CLI Validation
 
-Validate a local GeoPackage or ZIP containing Shapefiles against an explicitly supplied YAML Validation Contract. Use `-` to read the Delivery Package from stdin. A completed validation writes canonical JSON to standard output without prose or a trailing newline.
+Validate a local GeoPackage or ZIP containing Shapefiles against an explicitly supplied YAML Validation Contract. Use `-` to read the Dataset Artifact from stdin. A completed validation writes canonical JSON to standard output without prose or a trailing newline.
 
 ```bash
 uv run geolint validate <path_to_geopackage> --contract <path_to_yaml>
@@ -47,8 +47,8 @@ uv run geolint validate <path_to_geopackage> --contract <path_to_yaml>
 # Short form for interactive use
 uv run geolint v <path_to_geopackage> -c <path_to_yaml>
 
-# Read the Delivery Package from stdin
-cat delivery.gpkg | uv run geolint validate - -c contract.yml
+# Read the Dataset Artifact from stdin
+cat dataset.gpkg | uv run geolint validate - -c contract.yml
 
 # Request a GIS-readable Findings artifact, including for a clean PASS
 uv run geolint validate <path_to_geopackage> --contract <path_to_yaml> \
@@ -81,14 +81,21 @@ show it with redirected stderr, or `--status never` to suppress non-error status
 The report shows totals and at most ten Findings, with a pointer to the complete
 canonical JSON. Errors always appear on stderr. `--error-format json` emits one
 newline-terminated typed diagnostic for runtime and configuration failures;
-parser-level usage errors remain plain text.
+parser-level usage errors remain plain text. The diagnostic is a
+`cli_error_schema_version` 2 document with `exit_code`, `kind`, `code`, `message`,
+`suggested_action` and `details`. A Technical Failure diagnostic (kind
+`technical_failure` or `interrupted`) also carries its `category`
+(`unreadable_input`, `unsupported_format`, `limit_exceeded`, `cancelled` or
+`engine_failure`), and its `details` are the core's display-safe facts. A Dataset
+Artifact that cannot be read from its path or stdin is kind
+`dataset_artifact_access_failure`, code `dataset_artifact_access_failed`.
 
 #### Exit Codes:
 * `0` - **PASS**: The completed Validation Result has no blocking Findings.
 * `1` - **FAIL**: The completed Validation Result has at least one blocking Finding.
-* `2` - **Technical Failure**: The Delivery Package could not be read or validation could not complete.
+* `2` - **Technical Failure**: The Dataset Artifact could not be read or validation could not complete.
 * `3` - **Contract Validation Failure**: The Validation Contract could not be read or is invalid.
-* `4` - **Unsupported Format**: The Delivery Package content is not a supported format.
+* `4` - **Unsupported Format**: The Dataset Artifact content is not a supported format.
 * `5` - **Artifact Failure**: Canonical JSON or the requested Findings GeoPackage could not be published.
 * `64` - **Usage Error**: Command-line arguments are missing or invalid.
 * `130` - **Cancellation**: An interrupt was observed before validation completed.
@@ -96,7 +103,8 @@ parser-level usage errors remain plain text.
 ### Canonical Validation Result JSON
 
 Call `geolint_core.serialize_validation_result_json(result)` after a successful
-`validate_delivery_package` call to obtain the same UTF-8 bytes written by the CLI.
+`validate_dataset_artifact(dataset_artifact_bytes, validation_contract, ...)` call to
+obtain the same UTF-8 bytes written by the CLI.
 The complete `result_schema_version` 2 document uses RFC 8785 number and string
 encoding, controlled ASCII object keys in canonical order, and no BOM, whitespace,
 or trailing newline. Diagnostic geometry is Point-or-null in the current Rule catalog.
@@ -137,7 +145,7 @@ check alongside macOS and Windows portability checks. Linux PR and scheduled/RC
 quality jobs block on the reviewed manifest/fingerprint and exact JSON goldens;
 see the [certification and recertification procedure](docs/linux-certification.md).
 The [Phase 01 conformance corpus](tests/conformance/v1/README.md) adds the
-industry-neutral lines-and-points contract, both Delivery Package formats,
+industry-neutral lines-and-points contract, both Dataset Artifact formats,
 Rule and failure cases, CLI adapter matrix, and reviewed artifact expectations.
 
 Publish both artifacts from Python in two steps, as the CLI does:
@@ -174,12 +182,11 @@ larger than its total with `InvalidValidationRequestError` code `inconsistent_re
 A complete custom JSON profile
 can be selected with `--execution-profile profile.json`. It must contain exactly
 `execution_profile_schema_version: 1`, a `resource_budget` object with every limit, and an
-`execution_control` object with `max_elapsed_seconds`. Profile field names match the core
-`ResourceBudget` fields except that JSON uses `max_archive_uncompressed_bytes` for the core's
-`max_expanded_archive_bytes`. Use repeatable `--limit FIELD=POSITIVE_INTEGER` and
+`execution_control` object with `max_elapsed_seconds`. Profile field names are the core
+`ResourceBudget` field names. Use repeatable `--limit FIELD=POSITIVE_INTEGER` and
 `--max-elapsed-seconds NUMBER` to override the selected baseline. Invalid or duplicate fields,
 incomplete profiles, non-positive values, and inconsistent per-item and total limits exit with
-code `64` before reading the Validation Contract or Delivery Package. A run that exceeds a limit
+code `64` before reading the Validation Contract or Dataset Artifact. A run that exceeds a limit
 or the deadline exits with code `2` and names the core field and its configured value, for
 example `[limit=max_findings, configured_value=1]`, or `limit` and `configured_value` in the
 `details` of `--error-format json`. The CLI treats

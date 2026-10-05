@@ -54,7 +54,7 @@ def capture_dataset_artifact(path: Path, resource_budget: ResourceBudget) -> byt
             with path.open("rb") as stream:
                 captured = stream.read(read_limit)
     except OSError as error:
-        raise DatasetArtifactAccessFailure("Delivery Package could not be read.") from error
+        raise DatasetArtifactAccessFailure("Dataset Artifact could not be read.") from error
     if not captured:
-        raise DatasetArtifactAccessFailure("Delivery Package is empty.")
+        raise DatasetArtifactAccessFailure("Dataset Artifact is empty.")
     return captured

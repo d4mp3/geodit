@@ -20,7 +20,7 @@ ROOT = Path(__file__).parent / "conformance" / "v1"
 COMPACT_LIMITS = {
     "max_source_bytes": 131_072,
     "max_archive_entries": 16,
-    "max_expanded_archive_bytes": 65_536,
+    "max_archive_uncompressed_bytes": 65_536,
     "max_layers": 4,
     "max_fields_per_layer": 8,
     "max_features_per_layer": 40,
@@ -78,7 +78,7 @@ def archive_workload(name: str, limit: int) -> Workload:
         info.compress_type = ZIP_DEFLATED
         content: Iterable[bytes] = (data,)
         # SHP's declared length excludes padding; extraction still counts every byte.
-        if name == "max_expanded_archive_bytes" and filename == "lines.shp":
+        if name == "max_archive_uncompressed_bytes" and filename == "lines.shp":
             assert limit >= total
             content = chain(content, _zeros(limit - total))
         members.append((info, content))
@@ -128,7 +128,7 @@ def spatial_workload(path: Path, name: str, limit: int) -> Workload:
 def generate_workload(directory: Path, name: str, limit: int) -> Workload:
     rules = [_required("lines")]
     findings = 0
-    if name.startswith("max_archive") or name == "max_expanded_archive_bytes":
+    if name.startswith("max_archive"):
         return archive_workload(name, limit)
     if "spatial_candidate" in name:
         return spatial_workload(directory / "generated.gpkg", name, limit)

@@ -39,6 +39,7 @@ class Diagnostic:
     message: str
     suggested_action: str
     details: Mapping[str, object] = field(default_factory=dict)
+    category: TechnicalFailureCategory | None = None
 
 
 _PUBLICATION_ACTIONS = {
@@ -57,7 +58,7 @@ def exit_with(exit_code: ExitCode) -> NoReturn:
 
 
 def _technical_failure(category: TechnicalFailureCategory) -> tuple[ExitCode, str, str]:
-    inspect_input = "Inspect the Delivery Package and execution limits."
+    inspect_input = "Inspect the Dataset Artifact and execution limits."
     match category:
         case (
             TechnicalFailureCategory.UNREADABLE_INPUT
@@ -105,15 +106,21 @@ def classify_failure(error: Exception) -> Diagnostic:
         case DatasetArtifactAccessFailure():
             return Diagnostic(
                 ExitCode.TECHNICAL_FAILURE,
-                "technical_failure",
-                "delivery_package_access_failed",
+                "dataset_artifact_access_failure",
+                "dataset_artifact_access_failed",
                 str(error),
-                "Provide a readable Delivery Package.",
+                "Provide a readable Dataset Artifact.",
             )
         case TechnicalFailure():
             exit_code, kind, suggested_action = _technical_failure(error.category)
             return Diagnostic(
-                exit_code, kind, error.code, error.message, suggested_action, error.details
+                exit_code,
+                kind,
+                error.code,
+                error.message,
+                suggested_action,
+                error.details,
+                error.category,
             )
         case ArtifactGenerationError():
             # Publishing a valid request always states its commit state, so a failure without

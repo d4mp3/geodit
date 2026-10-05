@@ -27,7 +27,7 @@ class ResourceBudget:
 
     max_source_bytes: int
     max_archive_entries: int
-    max_expanded_archive_bytes: int
+    max_archive_uncompressed_bytes: int
     max_layers: int
     max_fields_per_layer: int
     max_features_per_layer: int
@@ -70,7 +70,7 @@ class ResourceBudget:
         return cls(
             max_source_bytes=157_286_400,
             max_archive_entries=256,
-            max_expanded_archive_bytes=629_145_600,
+            max_archive_uncompressed_bytes=629_145_600,
             max_layers=32,
             max_fields_per_layer=128,
             max_features_per_layer=500_000,

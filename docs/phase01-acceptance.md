@@ -174,7 +174,7 @@ Every bold decision heading in #18 has a row, in specification order.
 | Decision | Implementation / evidence | Assessment |
 | --- | --- | --- |
 | Domain boundary | `CONTEXT.md`; package-root API; `pyproject.toml` | Inspected; Local Validation has no Formal Validation authority |
-| Public core seam | `load_validation_contract(bytes)`, then `validate_delivery_package(bytes, ValidationContract, *, resource_budget, execution_control)`; C | Public behavior covered |
+| Public core seam | `load_validation_contract(bytes)`, then `validate_dataset_artifact(bytes, ValidationContract, *, resource_budget, execution_control)`; C | Public behavior covered |
 | Public types and failures | Package-root `__all__`; frozen values, enums, tuples, recursive result mapping freezing; public boundary tests | Covered for supported public interfaces |
 | Validation Contract schema v1 | Declared contract schema in `_validation_contract/_schema.py`; contract-loading, contract schema and Boundary tests | Covered |
 | Rule declaration envelope | Strict type-specific declarations; contract-loading/dependency tests | Covered |
@@ -256,7 +256,7 @@ context or CLI service is part of this consumer boundary.
 | --- | --- |
 | `load_validation_contract` | `(validation_contract_bytes: bytes) -> ValidationContract`; bounded by the contract source limits, takes no Execution Control; public contract-loading tests |
 | `ValidationContract` | Checked, immutable contract exposing `content_sha256`, `contract_id`, `contract_version`, `schema_version`, `expected_crs` and `rule_types`; reusable across Validation Runs; public contract-loading and request-boundary tests |
-| `validate_delivery_package` | Synchronous `(delivery_package_bytes: bytes, validation_contract: ValidationContract, *, resource_budget: ResourceBudget, execution_control: ExecutionControl) -> ValidationResult`; public request-boundary tests and every C case |
+| `validate_dataset_artifact` | Synchronous `(dataset_artifact_bytes: bytes, validation_contract: ValidationContract, *, resource_budget: ResourceBudget, execution_control: ExecutionControl) -> ValidationResult`; public request-boundary tests and every C case |
 | `serialize_validation_result_json` | `(result: ValidationResult) -> bytes`; complete canonical result, J and C |
 | `plan_publication`, `PublicationPlan` | `(json_destination: str \| Path \| BinaryIO, *, findings_destination: str \| Path \| None = None, replace: bool = False, inputs: Iterable[str \| Path] = ()) -> PublicationPlan`; checks every destination before any input is read; `test_artifact_publication.py` |
 | `publish_validation_result`, `CommitState` | `(plan: PublicationPlan, result: ValidationResult) -> CommitState`; one serialisation, canonical JSON then the Findings GeoPackage, each staged, synced, verified, re-checked and committed by hard link or atomic replacement; a failure raises `ArtifactGenerationError` carrying the `CommitState`; G, `test_artifact_publication.py` and CLI publication tests |

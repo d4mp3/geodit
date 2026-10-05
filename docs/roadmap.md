@@ -14,11 +14,11 @@ after the first milestone is not binding. Issues are tracked in GitHub.
 | Web product (separate repository, [ADR 0003](adr/0003-delivery-acceptance-is-a-separate-web-product.md)) | Faza 9–11 |
 
 Within **Format-independent core**, the Faza 0 restructuring keeps certified
-result bytes unchanged. Result schema version 2 then renames `delivery_package`
-to Dataset Artifact in result documents and makes `field_types` details
-format-neutral, so GeoParquet provenance needs no further schema change. The
-Python interface and the CLI adopt the Dataset Artifact vocabulary in the same
-milestone.
+result bytes unchanged. Result schema version 2 then names the Dataset Artifact
+in result documents and makes `field_types` details format-neutral, so
+GeoParquet provenance needs no further schema change. The Python interface,
+Technical Failures and the CLI (`cli_error_schema_version` 2) use the same
+Dataset Artifact vocabulary.
 
 Rules that reference external Datasets are deferred until a milestone needs
 them. The preferred direction is a Reference Dataset that is a Dataset Artifact

@@ -63,19 +63,19 @@ def load_validation_contract(validation_contract_bytes: bytes) -> ValidationCont
         raise unexpected_failure(error) from error
 
 
-def validate_delivery_package(
-    delivery_package_bytes: bytes,
+def validate_dataset_artifact(
+    dataset_artifact_bytes: bytes,
     validation_contract: ValidationContract,
     *,
     resource_budget: ResourceBudget,
     execution_control: ExecutionControl,
 ) -> ValidationResult:
-    """Validate immutable Delivery Package bytes against a checked Validation Contract."""
+    """Validate immutable Dataset Artifact bytes against a checked Validation Contract."""
 
     _validate_request_bytes(
-        delivery_package_bytes,
-        field_name="delivery_package_bytes",
-        code="invalid_delivery_package_bytes",
+        dataset_artifact_bytes,
+        field_name="dataset_artifact_bytes",
+        code="invalid_dataset_artifact_bytes",
     )
     if not isinstance(validation_contract, ValidationContract):
         raise InvalidValidationRequestError(
@@ -103,7 +103,7 @@ def validate_delivery_package(
         from geolint_core._validation import evaluate_dataset
 
         meter = _Meter(resource_budget, execution_control)
-        dataset = read_metered_dataset_artifact(delivery_package_bytes, meter)
+        dataset = read_metered_dataset_artifact(dataset_artifact_bytes, meter)
         return evaluate_dataset(validation_contract, dataset, meter=meter)
     except TechnicalFailure:
         raise
@@ -191,5 +191,5 @@ __all__ = [
     "plan_publication",
     "publish_validation_result",
     "serialize_validation_result_json",
-    "validate_delivery_package",
+    "validate_dataset_artifact",
 ]

@@ -118,7 +118,7 @@ def test_public_validation_rejects_unsafe_archive_paths_atomically(
     with pytest.raises(TechnicalFailure) as error:
         validate_through_core_and_cli(zip_archive(shapefile_members), valid_contract_bytes)
 
-    assert error.value.code == "delivery_package_unreadable"
+    assert error.value.code == "dataset_artifact_unreadable"
 
 
 @pytest.mark.parametrize(
@@ -140,7 +140,7 @@ def test_public_validation_rejects_duplicate_or_case_colliding_members(
     with pytest.raises(TechnicalFailure) as error:
         validate_through_core_and_cli(zip_archive(entries), valid_contract_bytes)
 
-    assert error.value.code == "delivery_package_unreadable"
+    assert error.value.code == "dataset_artifact_unreadable"
 
 
 def test_public_validation_rejects_encrypted_members(
@@ -152,7 +152,7 @@ def test_public_validation_rejects_encrypted_members(
     with pytest.raises(TechnicalFailure) as error:
         validate_through_core_and_cli(package, valid_contract_bytes)
 
-    assert error.value.code == "delivery_package_unreadable"
+    assert error.value.code == "dataset_artifact_unreadable"
 
 
 @pytest.mark.parametrize("mode", [stat.S_IFLNK | 0o777, stat.S_IFIFO | 0o600])
@@ -171,7 +171,7 @@ def test_public_validation_rejects_linked_or_special_members(
     with pytest.raises(TechnicalFailure) as error:
         validate_through_core_and_cli(zip_archive(entries), valid_contract_bytes)
 
-    assert error.value.code == "delivery_package_unreadable"
+    assert error.value.code == "dataset_artifact_unreadable"
 
 
 @pytest.mark.parametrize("removed_member", ["lines.shp", "lines.shx", "lines.dbf"])
@@ -185,7 +185,7 @@ def test_public_validation_rejects_incomplete_or_orphaned_shapefiles(
     with pytest.raises(TechnicalFailure) as error:
         validate_through_core_and_cli(zip_archive(shapefile_members), valid_contract_bytes)
 
-    assert error.value.code == "delivery_package_unreadable"
+    assert error.value.code == "dataset_artifact_unreadable"
 
 
 def test_public_validation_rejects_ambiguous_layer_names(
@@ -203,7 +203,7 @@ def test_public_validation_rejects_ambiguous_layer_names(
     with pytest.raises(TechnicalFailure) as error:
         validate_through_core_and_cli(zip_archive(entries), valid_contract_bytes)
 
-    assert error.value.code == "delivery_package_unreadable"
+    assert error.value.code == "dataset_artifact_unreadable"
 
 
 def test_public_validation_rejects_ambiguous_field_names(
@@ -217,7 +217,7 @@ def test_public_validation_rejects_ambiguous_field_names(
     with pytest.raises(TechnicalFailure) as error:
         validate_through_core_and_cli(zip_archive(shapefile_members), valid_contract_bytes)
 
-    assert error.value.code == "delivery_package_unreadable"
+    assert error.value.code == "dataset_artifact_unreadable"
 
 
 def test_public_validation_rejects_unsupported_archive_content(
@@ -229,7 +229,7 @@ def test_public_validation_rejects_unsupported_archive_content(
     with pytest.raises(TechnicalFailure) as error:
         validate_through_core_and_cli(zip_archive(shapefile_members), valid_contract_bytes)
 
-    assert error.value.code == "delivery_package_unreadable"
+    assert error.value.code == "dataset_artifact_unreadable"
 
 
 @pytest.mark.parametrize(
@@ -253,7 +253,7 @@ def test_public_validation_rejects_corrupt_optional_sidecars(
     with pytest.raises(TechnicalFailure) as error:
         validate_through_core_and_cli(zip_archive(shapefile_members), valid_contract_bytes)
 
-    assert error.value.code == "delivery_package_unreadable"
+    assert error.value.code == "dataset_artifact_unreadable"
 
 
 def test_public_validation_accepts_archive_limits_at_equality(
@@ -265,7 +265,7 @@ def test_public_validation_accepts_archive_limits_at_equality(
         ResourceBudget.phase01_local_v1(),
         max_source_bytes=len(package),
         max_archive_entries=len(shapefile_members),
-        max_expanded_archive_bytes=sum(map(len, shapefile_members.values())),
+        max_archive_uncompressed_bytes=sum(map(len, shapefile_members.values())),
     )
 
     result = validate_through_core_and_cli(
@@ -279,7 +279,7 @@ def test_public_validation_accepts_archive_limits_at_equality(
 
 @pytest.mark.parametrize(
     "limited_field",
-    ["max_source_bytes", "max_archive_entries", "max_expanded_archive_bytes"],
+    ["max_source_bytes", "max_archive_entries", "max_archive_uncompressed_bytes"],
 )
 def test_public_validation_rejects_archives_over_resource_limits(
     shapefile_members: dict[str, bytes],
@@ -290,7 +290,7 @@ def test_public_validation_rejects_archives_over_resource_limits(
     limits = {
         "max_source_bytes": len(package),
         "max_archive_entries": len(shapefile_members),
-        "max_expanded_archive_bytes": sum(map(len, shapefile_members.values())),
+        "max_archive_uncompressed_bytes": sum(map(len, shapefile_members.values())),
     }
     budget = replace(
         ResourceBudget.phase01_local_v1(),
@@ -317,7 +317,7 @@ def test_public_validation_rejects_corrupt_zip_content(
     with pytest.raises(TechnicalFailure) as error:
         validate_through_core_and_cli(bytes(package), valid_contract_bytes)
 
-    assert error.value.code == "delivery_package_unreadable"
+    assert error.value.code == "dataset_artifact_unreadable"
 
 
 def test_cli_detects_shapefile_zip_content_after_renaming(

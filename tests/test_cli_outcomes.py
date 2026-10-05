@@ -33,9 +33,11 @@ def _expected(
     message: str,
     suggested_action: str,
     details: dict[str, object] | None = None,
+    *,
+    category: str | None = None,
 ) -> dict[str, object]:
-    return {
-        "cli_error_schema_version": 1,
+    expected: dict[str, object] = {
+        "cli_error_schema_version": 2,
         "exit_code": exit_code,
         "kind": kind,
         "code": code,
@@ -43,6 +45,9 @@ def _expected(
         "suggested_action": suggested_action,
         "details": details or {},
     }
+    if category is not None:
+        expected["category"] = category
+    return expected
 
 
 @pytest.mark.parametrize(("case", "exit_code"), [("pass", 0), ("fail", 1)])
@@ -61,8 +66,8 @@ def test_a_completed_verdict_exits_with_its_code_and_no_diagnostic(
 @pytest.mark.parametrize(
     ("source", "message"),
     [
-        (b"", "Delivery Package is empty."),
-        (None, "Delivery Package could not be read."),
+        (b"", "Dataset Artifact is empty."),
+        (None, "Dataset Artifact could not be read."),
     ],
 )
 def test_a_dataset_artifact_access_failure_exits_2(
@@ -79,24 +84,26 @@ def test_a_dataset_artifact_access_failure_exits_2(
     assert (exit_code, stdout) == (2, b"")
     assert diagnostic == _expected(
         2,
-        "technical_failure",
-        "delivery_package_access_failed",
+        "dataset_artifact_access_failure",
+        "dataset_artifact_access_failed",
         message,
-        "Provide a readable Delivery Package.",
+        "Provide a readable Dataset Artifact.",
     )
 
 
 @pytest.mark.parametrize(
-    ("arguments", "code", "message", "details"),
+    ("arguments", "category", "code", "message", "details"),
     [
         (
             [str(PACKAGES / "malformed.gpkg")],
-            "delivery_package_unreadable",
-            "Delivery Package could not be read completely.",
+            "unreadable_input",
+            "dataset_artifact_unreadable",
+            "Dataset Artifact could not be read completely.",
             {"format": "geopackage"},
         ),
         (
             [POINT, "--limit", "max_source_bytes=1"],
+            "limit_exceeded",
             "validation_work_limit_exceeded",
             "Validation exceeds a configured resource limit.",
             {"limit": "max_source_bytes", "configured_value": 1},
@@ -105,7 +112,7 @@ def test_a_dataset_artifact_access_failure_exits_2(
     ids=["unreadable_input", "limit_exceeded"],
 )
 def test_a_technical_failure_that_stops_reading_exits_2(
-    arguments: list[str], code: str, message: str, details: dict[str, object]
+    arguments: list[str], category: str, code: str, message: str, details: dict[str, object]
 ) -> None:
     exit_code, stdout, diagnostic = _diagnose("validate", *arguments, "-c", PASS_CONTRACT)
 
@@ -115,8 +122,9 @@ def test_a_technical_failure_that_stops_reading_exits_2(
         "technical_failure",
         code,
         message,
-        "Inspect the Delivery Package and execution limits.",
+        "Inspect the Dataset Artifact and execution limits.",
         details,
+        category=category,
     )
 
 
@@ -124,7 +132,7 @@ def test_an_engine_failure_exits_2(monkeypatch: pytest.MonkeyPatch) -> None:
     def fail(*_args: object, **_kwargs: object) -> None:
         raise TechnicalFailure("validation_engine_failed", details={"operation": "planning"})
 
-    monkeypatch.setattr(geolint_core, "validate_delivery_package", fail)
+    monkeypatch.setattr(geolint_core, "validate_dataset_artifact", fail)
 
     exit_code, stdout, diagnostic = _diagnose("validate", POINT, "-c", PASS_CONTRACT)
 
@@ -134,8 +142,9 @@ def test_an_engine_failure_exits_2(monkeypatch: pytest.MonkeyPatch) -> None:
         "technical_failure",
         "validation_engine_failed",
         "Validation engine could not complete an operation.",
-        "Inspect the Delivery Package and execution limits.",
+        "Inspect the Dataset Artifact and execution limits.",
         {"operation": "planning"},
+        category="engine_failure",
     )
 
 
@@ -188,9 +197,10 @@ def test_an_unsupported_format_exits_4() -> None:
     assert diagnostic == _expected(
         4,
         "technical_failure",
-        "unsupported_package_format",
-        "Delivery Package content is not a supported format.",
+        "unsupported_dataset_artifact_format",
+        "Dataset Artifact content is not a supported format.",
         "Provide one GeoPackage or a ZIP archive containing Shapefiles.",
+        category="unsupported_format",
     )
 
 
@@ -307,7 +317,8 @@ def test_an_interrupt_before_completion_exits_130() -> None:
         "interrupted",
         "validation_cancelled",
         "Validation was cancelled.",
-        "Inspect the Delivery Package and execution limits.",
+        "Inspect the Dataset Artifact and execution limits.",
+        category="cancelled",
     )
 
 
@@ -317,7 +328,7 @@ def test_an_unexpected_cli_error_exits_2_without_its_text(
     def fail(*_args: object, **_kwargs: object) -> None:
         raise RuntimeError("token=/private/secret")
 
-    monkeypatch.setattr(geolint_core, "validate_delivery_package", fail)
+    monkeypatch.setattr(geolint_core, "validate_dataset_artifact", fail)
 
     exit_code, stdout, diagnostic = _diagnose("validate", POINT, "-c", PASS_CONTRACT)
 

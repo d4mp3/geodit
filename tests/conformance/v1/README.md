@@ -2,7 +2,7 @@
 
 `cases.json` is the normative compact core and CLI matrix. Each case has a stable
 identity, purpose, coverage obligations, exact SHA-256 identities for its
-Delivery Package and Validation Contract bytes, applicable surfaces, and one
+Dataset Artifact and Validation Contract bytes, applicable surfaces, and one
 expected outcome family. Completed results reference byte-exact canonical JSON
 and a logical Findings GeoPackage manifest. Failures reference a bounded
 structured CLI diagnostic. `adapter_matrix.json` covers transport, command
@@ -122,7 +122,7 @@ and generated JSON/GeoPackage artifacts from the pytest temporary directories,
 including available evidence after a failure. The manifest assertions cover
 Python, the operating system, architecture, byte order, and every native-stack
 version reported by the engine. `.gitattributes` preserves LF source and
-contract bytes on Windows while keeping Delivery Package inputs binary.
+contract bytes on Windows while keeping Dataset Artifact inputs binary.
 
 The workflow creates the parent report directory before pytest initializes
 its temporary directory. Corpus text is decoded explicitly as UTF-8, including

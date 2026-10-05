@@ -58,10 +58,10 @@ class _Meter:
         self.charge_work()
         self._within(count, "max_source_bytes")
 
-    def charge_archive(self, *, entries: int, expanded_bytes: int) -> None:
+    def charge_archive(self, *, entries: int, uncompressed_bytes: int) -> None:
         self.charge_work()
         self._within(entries, "max_archive_entries")
-        self._within(expanded_bytes, "max_expanded_archive_bytes")
+        self._within(uncompressed_bytes, "max_archive_uncompressed_bytes")
 
     def charge_layer_count(self, count: int) -> None:
         self.charge_work()

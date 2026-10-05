@@ -1,0 +1,57 @@
+{
+  "conformance_fingerprint": "77287b4fec19a667cb816060b2be76e178c1f9b82292f3046d6818f4e4fac75b",
+  "diagnostics": [],
+  "expected_fingerprint": "77287b4fec19a667cb816060b2be76e178c1f9b82292f3046d6818f4e4fac75b",
+  "expected_manifest": {
+    "engine": {
+      "build_content_sha256": "sha256:f2ae97acf3291a8debb3072e856caf811a0c3fc6806b8dbcfe0a935a266bea29",
+      "name": "geolint_core",
+      "version": "0.2.0"
+    },
+    "native_stack": {
+      "gdal": "3.12.4",
+      "geos": "3.13.1",
+      "numpy": "2.5.1",
+      "proj": "9.5.1",
+      "pyogrio": "0.13.0",
+      "pyproj": "3.7.2",
+      "shapely": "2.1.2"
+    },
+    "platform": {
+      "byte_order": "little",
+      "machine": "x86_64",
+      "os_family": "Linux"
+    },
+    "python": {
+      "implementation": "CPython",
+      "version": "3.14.5"
+    }
+  },
+  "observed_fingerprint": "77287b4fec19a667cb816060b2be76e178c1f9b82292f3046d6818f4e4fac75b",
+  "observed_manifest": {
+    "engine": {
+      "build_content_sha256": "sha256:f2ae97acf3291a8debb3072e856caf811a0c3fc6806b8dbcfe0a935a266bea29",
+      "name": "geolint_core",
+      "version": "0.2.0"
+    },
+    "native_stack": {
+      "gdal": "3.12.4",
+      "geos": "3.13.1",
+      "numpy": "2.5.1",
+      "proj": "9.5.1",
+      "pyogrio": "0.13.0",
+      "pyproj": "3.7.2",
+      "shapely": "2.1.2"
+    },
+    "platform": {
+      "byte_order": "little",
+      "machine": "x86_64",
+      "os_family": "Linux"
+    },
+    "python": {
+      "implementation": "CPython",
+      "version": "3.14.5"
+    }
+  },
+  "status": "passed"
+}

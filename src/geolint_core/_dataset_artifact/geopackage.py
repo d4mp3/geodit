@@ -56,7 +56,7 @@ class _GeoPackageAdapter:
         if len(source) < _SQLITE_APPLICATION_ID_END:
             raise _DatasetArtifactReadingError()
         with temporary_directory(_READING_ERRORS) as directory:
-            path = directory / "delivery-package.gpkg"
+            path = directory / "dataset-artifact.gpkg"
             with reading_errors_translated(_READING_ERRORS):
                 path.write_bytes(source)
             yield _OpenedGeoPackage(path, meter)

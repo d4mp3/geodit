@@ -36,6 +36,7 @@ def test_always_status_renders_bounded_result_only_on_stderr(case: str, verdict:
 
     assert result.exit_code == (0 if case == "pass" else 1)
     assert result.stdout_bytes == (CORPUS / f"{case}.json").read_bytes()
+    assert result.stderr.splitlines()[0] == "Validating Dataset Artifact…"
     assert f"Verdict: {verdict}".encode() in result.stderr_bytes
     assert b"Validation Contract:" in result.stderr_bytes
     assert b"Complete Findings: canonical JSON on stdout" in result.stderr_bytes
@@ -64,7 +65,7 @@ def test_structured_configuration_diagnostic() -> None:
     assert result.exit_code == 64
     assert result.stdout_bytes == b""
     assert diagnostic == {
-        "cli_error_schema_version": 1,
+        "cli_error_schema_version": 2,
         "exit_code": 64,
         "kind": "cli_configuration_error",
         "code": "invalid_execution_profile",
@@ -160,9 +161,12 @@ def test_version_exits_successfully() -> None:
 
 @pytest.mark.parametrize(
     "source,exit_code,code",
-    [(b"unsupported", 4, "unsupported_package_format"), (b"", 2, "delivery_package_access_failed")],
+    [
+        (b"unsupported", 4, "unsupported_dataset_artifact_format"),
+        (b"", 2, "dataset_artifact_access_failed"),
+    ],
 )
-def test_structured_package_errors(
+def test_structured_dataset_artifact_errors(
     source: bytes, exit_code: int, code: str, tmp_path: Path
 ) -> None:
     package = tmp_path / "source.bin"
@@ -286,7 +290,7 @@ def test_status_preview_renders_a_dataset_target_as_the_result_document_names_it
     )
     monkeypatch.setattr(
         geolint_core,
-        "validate_delivery_package",
+        "validate_dataset_artifact",
         lambda *_args, **_kwargs: result_with_dataset_finding,
     )
 
@@ -310,6 +314,7 @@ def test_structured_cancellation_has_no_result() -> None:
     assert result.exit_code == 130
     assert result.stdout_bytes == b""
     assert diagnostic["kind"] == "interrupted"
+    assert diagnostic["category"] == "cancelled"
     assert diagnostic["code"] == "validation_cancelled"
 
 
@@ -378,12 +383,13 @@ def test_a_limit_failure_names_the_limit_and_its_configured_value(
         ).encode()
     )
     assert json.loads(structured.stderr_bytes) == {
-        "cli_error_schema_version": 1,
+        "cli_error_schema_version": 2,
         "exit_code": 2,
         "kind": "technical_failure",
+        "category": "limit_exceeded",
         "code": "validation_work_limit_exceeded",
         "message": "Validation exceeds a configured resource limit.",
-        "suggested_action": "Inspect the Delivery Package and execution limits.",
+        "suggested_action": "Inspect the Dataset Artifact and execution limits.",
         "details": {"limit": limit, "configured_value": 1},
     }
 
@@ -399,7 +405,7 @@ def test_core_technical_failure_facts_are_only_bounded(
             details={"operation": operation, "nested": {"a": {"b": {"c": {"d": 1}}}}},
         )
 
-    monkeypatch.setattr(geolint_core, "validate_delivery_package", fail)
+    monkeypatch.setattr(geolint_core, "validate_dataset_artifact", fail)
     result = CliRunner().invoke(click_cli, [*_args(), "--error-format", "json"])
     diagnostic = json.loads(result.stderr_bytes)
 

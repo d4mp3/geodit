@@ -24,7 +24,7 @@ def test_installed_console_script_exposes_click_validation() -> None:
     assert root_help.returncode == validate_help.returncode == alias_help.returncode == 0
     assert b"validate" in root_help.stdout and b"v" in root_help.stdout
     assert b"--install-completion" not in root_help.stdout
-    assert b"DELIVERY_PACKAGE" in validate_help.stdout
+    assert b"DATASET_ARTIFACT" in validate_help.stdout
     assert b"--contract" in alias_help.stdout
     assert validation.returncode == alias.returncode == 0
     assert validation.stdout == alias.stdout

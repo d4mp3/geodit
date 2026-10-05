@@ -47,7 +47,7 @@ def read_metered_dataset_artifact(
     meter.charge_source_bytes(len(source))
     adapter = next((adapter for adapter in adapters if adapter.recognizes(source)), None)
     if adapter is None:
-        raise TechnicalFailure("unsupported_package_format")
+        raise TechnicalFailure("unsupported_dataset_artifact_format")
     try:
         with adapter.open(source, meter) as artifact:
             layers = _read_layers(artifact, meter)

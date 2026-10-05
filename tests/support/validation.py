@@ -20,7 +20,7 @@ from geolint_core import (
     ValidationResult,
     load_validation_contract,
     serialize_validation_result_json,
-    validate_delivery_package,
+    validate_dataset_artifact,
 )
 from geolint_core._dataset import _Dataset
 from geolint_core._metering import _Meter
@@ -40,7 +40,7 @@ def validate(
     """Load and validate through the public core with the baseline budget and a deadline."""
 
     resource_budget, execution_control = _baseline(resource_budget, execution_control)
-    return validate_delivery_package(
+    return validate_dataset_artifact(
         package,
         load_validation_contract(contract),
         resource_budget=resource_budget,
@@ -105,9 +105,11 @@ def validate_through_core_and_cli(
     with TemporaryDirectory(prefix="geolint-conformance-") as directory:
         contract_path = Path(directory) / "contract.yml"
         contract_path.write_bytes(contract)
-        values = asdict(resource_budget)
-        values["max_archive_uncompressed_bytes"] = values.pop("max_expanded_archive_bytes")
-        limits = [item for name, value in values.items() for item in ("--limit", f"{name}={value}")]
+        limits = [
+            item
+            for name, value in asdict(resource_budget).items()
+            for item in ("--limit", f"{name}={value}")
+        ]
         cli = CliRunner().invoke(
             click_cli,
             [

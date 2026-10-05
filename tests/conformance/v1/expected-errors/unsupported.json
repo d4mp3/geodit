@@ -1,9 +1,10 @@
 {
-  "cli_error_schema_version": 1,
+  "cli_error_schema_version": 2,
   "exit_code": 4,
   "kind": "technical_failure",
-  "code": "unsupported_package_format",
-  "message": "Delivery Package content is not a supported format.",
+  "category": "unsupported_format",
+  "code": "unsupported_dataset_artifact_format",
+  "message": "Dataset Artifact content is not a supported format.",
   "suggested_action": "Provide one GeoPackage or a ZIP archive containing Shapefiles.",
   "details": {}
 }

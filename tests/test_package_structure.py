@@ -43,7 +43,7 @@ _ORCHESTRATION = {
     "plan_publication",
     "publish_validation_result",
     "serialize_validation_result_json",
-    "validate_delivery_package",
+    "validate_dataset_artifact",
 }
 
 

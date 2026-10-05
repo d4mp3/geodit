@@ -220,7 +220,7 @@ def test_empty_contract_uses_contract_exit_category(tmp_path: Path) -> None:
     assert result.stderr_bytes == b"Validation Contract is empty.\n"
 
 
-def test_unreadable_delivery_package_uses_technical_exit_category(tmp_path: Path) -> None:
+def test_unreadable_dataset_artifact_uses_technical_exit_category(tmp_path: Path) -> None:
     contract_path = tmp_path / "contract.yml"
     contract_path.write_bytes(_contract_bytes())
 
@@ -231,10 +231,10 @@ def test_unreadable_delivery_package_uses_technical_exit_category(tmp_path: Path
 
     assert result.exit_code == 2
     assert result.stdout_bytes == b""
-    assert result.stderr_bytes == b"Delivery Package could not be read.\n"
+    assert result.stderr_bytes == b"Dataset Artifact could not be read.\n"
 
 
-def test_empty_delivery_package_uses_technical_exit_category(tmp_path: Path) -> None:
+def test_empty_dataset_artifact_uses_technical_exit_category(tmp_path: Path) -> None:
     delivery_path = tmp_path / "delivery.gpkg"
     contract_path = tmp_path / "contract.yml"
     delivery_path.write_bytes(b"")
@@ -247,10 +247,10 @@ def test_empty_delivery_package_uses_technical_exit_category(tmp_path: Path) -> 
 
     assert result.exit_code == 2
     assert result.stdout_bytes == b""
-    assert result.stderr_bytes == b"Delivery Package is empty.\n"
+    assert result.stderr_bytes == b"Dataset Artifact is empty.\n"
 
 
-def test_unsupported_package_format_produces_no_validation_result(tmp_path: Path) -> None:
+def test_unsupported_dataset_artifact_format_produces_no_validation_result(tmp_path: Path) -> None:
     delivery_path = tmp_path / "delivery.bin"
     contract_path = tmp_path / "contract.yml"
     delivery_path.write_bytes(b"unsupported package content")
@@ -263,7 +263,7 @@ def test_unsupported_package_format_produces_no_validation_result(tmp_path: Path
 
     assert result.exit_code == 4
     assert result.stdout_bytes == b""
-    assert result.stderr_bytes == b"Delivery Package content is not a supported format.\n"
+    assert result.stderr_bytes == b"Dataset Artifact content is not a supported format.\n"
 
 
 def test_missing_required_arguments_is_a_usage_error() -> None:
@@ -271,7 +271,7 @@ def test_missing_required_arguments_is_a_usage_error() -> None:
 
     assert result.exit_code == 64
     assert result.stdout_bytes == b""
-    assert b"Missing argument 'DELIVERY_PACKAGE'." in result.stderr_bytes
+    assert b"Missing argument 'DATASET_ARTIFACT'." in result.stderr_bytes
 
 
 def test_cli_exposes_transitive_root_blocking_outcomes(tmp_path: Path) -> None:
