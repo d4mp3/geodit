@@ -117,7 +117,7 @@ class _Prover:
         self.conformance_path = conformance_path
         self.canonical_root = certification_path.parent
         self.conformance_root = conformance_path.parent
-        self.gpkg_path = certification_path.parent.parent / "gpkg_v1.json"
+        self.gpkg_path = certification_path.parent.parent / "gpkg_v2.json"
         self.certification = self._load_rewritable(certification_path)
         self.conformance = self._load_rewritable(conformance_path)
         self.gpkg = self._load_rewritable(self.gpkg_path)
@@ -146,8 +146,8 @@ class _Prover:
         package = self.canonical_root / "point.gpkg"
         self._check_input(
             self.certification_path,
-            "$.delivery_package_sha256",
-            self.certification["delivery_package_sha256"],
+            "$.dataset_artifact_sha256",
+            self.certification["dataset_artifact_sha256"],
             package,
         )
         for case, recorded in self.certification["cases"].items():
@@ -527,7 +527,7 @@ def _differences(golden: Any, observed: Any, path: str) -> list[str]:
 
 
 def _finding_projection(row: list[Any]) -> dict[str, Any]:
-    # gpkg_v1.json records only this projection of each inspected `findings` row:
+    # gpkg_v2.json records only this projection of each inspected `findings` row:
     # identity columns, target and details JSON, and the point without its srs_id.
     return {
         "finding_id": row[1],

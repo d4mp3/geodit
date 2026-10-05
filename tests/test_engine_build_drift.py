@@ -93,7 +93,7 @@ def test_build_identity_drift_is_proven_and_recertified_exactly(workspace: Path)
     rewritten = _goldens(workspace)
     changed = {path for path in original if rewritten[path] != original[path]}
     assert changed == {
-        "corpus/gpkg_v1.json",
+        "corpus/gpkg_v2.json",
         "corpus/json_v1/manifest.json",
         *(f"corpus/json_v1/{case}.json" for case in certified["cases"]),
         "conformance/v1/cases.json",
@@ -193,7 +193,7 @@ SEMANTIC_DRIFT = {
         edit=lambda document: document["rows"][0].__setitem__(4, "Reworded."),
     ),
     "canonical_findings_geopackage": SemanticDrift(
-        "corpus/gpkg_v1.json",
+        "corpus/gpkg_v2.json",
         b"$.cases.fail.findings",
         edit=lambda manifest: manifest["cases"]["fail"]["findings"][0].update(severity="warning"),
     ),

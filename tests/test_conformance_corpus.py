@@ -180,7 +180,7 @@ def test_normative_case_through_public_core_and_real_cli(
         assert {key: value for key, value in document.items() if key != "provenance"} == {
             key: value for key, value in golden_document.items() if key != "provenance"
         }
-        assert document["provenance"]["delivery_package_sha256"] == case["package"]["sha256"]
+        assert document["provenance"]["dataset_artifact_sha256"] == case["package"]["sha256"]
         assert document["provenance"]["validation_contract_sha256"] == case["contract"]["sha256"]
         compatibility = document["provenance"]["compatibility_manifest"]
         assert compatibility["platform"] == {
@@ -354,7 +354,7 @@ def test_reference_boundary_rejects_escape_inside_its_bbox_through_both_surfaces
     assert all(outcome.status == "completed" for outcome in result.rule_outcomes)
 
 
-def test_public_artifact_projection_supports_package_finding_target(tmp_path: Path) -> None:
+def test_public_artifact_projection_supports_dataset_finding_target(tmp_path: Path) -> None:
     case = next(item for item in MANIFEST["cases"] if item["id"] == "baseline_gpkg")
     baseline = validate(
         (ROOT / case["package"]["path"]).read_bytes(),
@@ -364,8 +364,8 @@ def test_public_artifact_projection_supports_package_finding_target(tmp_path: Pa
         finding_id="F000001",
         rule_id="required_layers",
         severity=Severity.ERROR,
-        message="Package-level observation.",
-        suggested_action="Review the Delivery Package.",
+        message="Dataset-level observation.",
+        suggested_action="Review the Dataset.",
         target=DatasetTarget(),
         details={},
     )
@@ -384,8 +384,8 @@ def test_public_artifact_projection_supports_package_finding_target(tmp_path: Pa
     publish_findings_geopackage(result, destination)
 
     row = inspect_findings(destination)["rows"][0]
-    assert row[6] == "package"
-    assert json.loads(row[10]) == {"kind": "package"}
+    assert row[6] == "dataset"
+    assert json.loads(row[10]) == {"kind": "dataset"}
     assert row[-1] is None
 
 

@@ -1,7 +1,8 @@
 # Canonical JSON corpus v1
 
-These are reviewed, byte-exact Validation Result JSON examples for the Linux
-x86-64 engine fingerprint in `manifest.json`. Each case uses the committed
+These are reviewed, byte-exact result schema version 2 Validation Result JSON
+examples for the Linux x86-64 engine fingerprint in `manifest.json`; `v1` is the
+corpus version, which is independent of the result schema version. Each case uses the committed
 `point.gpkg` bytes and its own Validation Contract. The manifest pins every
 input hash, expected result hash, engine and native-stack manifest, and
 compatibility fingerprint.

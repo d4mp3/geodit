@@ -27,8 +27,8 @@ def build_result_provenance(
     except OSError as error:
         raise engine_operation_failed("engine_build_identification") from error
     return ResultProvenance(
-        delivery_package_sha256=dataset.content_sha256,
-        delivery_package_format=dataset.format,
+        dataset_artifact_sha256=dataset.content_sha256,
+        dataset_artifact_format=dataset.format,
         validation_contract_sha256=validation_contract.content_sha256,
         validation_contract_id=validation_contract.contract_id,
         validation_contract_version=validation_contract.contract_version,

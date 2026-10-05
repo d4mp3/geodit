@@ -41,7 +41,7 @@ def test_canonical_json_goldens_through_public_core_and_real_cli(
 
     assert manifest["corpus_version"] == 1
     assert manifest["canonical_json_profile"] == "RFC 8785"
-    assert f"sha256:{sha256(package).hexdigest()}" == manifest["delivery_package_sha256"]
+    assert f"sha256:{sha256(package).hexdigest()}" == manifest["dataset_artifact_sha256"]
     assert f"sha256:{sha256(contract).hexdigest()}" == case_metadata["contract_sha256"]
 
     result = validate(

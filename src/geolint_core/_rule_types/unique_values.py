@@ -124,7 +124,7 @@ def _evaluate(run: _RuleRun, configuration: _UniqueValuesConfiguration) -> None:
                 feature_index,
                 transformer=diagnostic_transformer,
             ),
-            # Result schema version 1 orders these feature Findings by their field too.
+            # Certified results order these feature Findings by their field too.
             sort_key=(
                 layer.encode("utf-8"),
                 field_name.encode("utf-8"),
@@ -152,7 +152,7 @@ def _observed_source_value(field: _Field, feature_index: int) -> _ObservedValue:
                 display = repr(0.0 if real_value == 0.0 else real_value)
             payload = display.encode("ascii")
         case _LogicalType.STRING | _LogicalType.JSON | _LogicalType.UUID:
-            # Result schema version 1 compares and reports JSON and UUID text as strings.
+            # Certified results compare and report JSON and UUID text as strings.
             value_type = "string"
             display = cast(str, field.value(feature_index))
             payload = display.encode("utf-8")

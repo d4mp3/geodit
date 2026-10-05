@@ -128,9 +128,9 @@ def _raw_column(name: str, source_type: SourceType, values: NDArray[np.generic])
     )
 
 
-# Result schema version 1 certifies this mapping through field_types; an OGR type and
-# subtype pair missing here has no logical type.
-_LOGICAL_TYPES = {
+# Result schema version 2 certifies this mapping through field_types' `actual_type`; an
+# OGR type and subtype pair missing here has no logical type.
+_LOGICAL_TYPES: dict[tuple[str, str | None], _LogicalType] = {
     ("OFTInteger", "OFSTBoolean"): _LogicalType.BOOLEAN,
     ("OFTInteger", "OFSTNone"): _LogicalType.INTEGER,
     ("OFTInteger", "OFSTInt16"): _LogicalType.INTEGER,

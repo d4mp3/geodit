@@ -17,8 +17,9 @@ from geolint_core._validation_result import FieldTarget
 if TYPE_CHECKING:
     from geolint_core._rule_types._run import _RuleRun
 
-# Result schema version 1 has no JSON or UUID expected type; such fields fail `string`.
-_SCHEMA_V1_EXPECTED_TYPES = frozenset[str](_LogicalType) - {_LogicalType.JSON, _LogicalType.UUID}
+# The expected-type vocabulary of contract schema version 1 predates the JSON and UUID
+# logical types, so such fields fail `string`.
+_EXPECTED_TYPES = frozenset[str](_LogicalType) - {_LogicalType.JSON, _LogicalType.UUID}
 
 
 @dataclass(frozen=True)
@@ -49,7 +50,7 @@ class _FieldTypesConfiguration:
                 "invalid_expected_type",
                 "field_types expected_type must be a schema-v1 logical scalar type.",
             ),
-            choices=_SCHEMA_V1_EXPECTED_TYPES,
+            choices=_EXPECTED_TYPES,
         ),
     ]
 
@@ -73,6 +74,7 @@ def _evaluate(run: _RuleRun, configuration: _FieldTypesConfiguration) -> None:
             "layer": layer,
             "field": field_name,
             "expected_type": expected_type,
+            "actual_type": None if field.logical_type is None else str(field.logical_type),
             "actual_source_type": field.source_type,
         },
     )

@@ -704,7 +704,7 @@ Dzięki temu:
 ```text
 Validation Engine
         ↓
-Validation Result (kanoniczny JSON, result_schema_version 1)
+Validation Result (kanoniczny JSON, result_schema_version 2)
         ↓
 CLI / JSON / Findings GeoPackage / HTML / Web / CI
 ```
@@ -875,7 +875,7 @@ Validation Engine
 Click
 ```
 
-Dzisiejsze publiczne API biblioteki to `geolint_core.validate_delivery_package(...)`, `serialize_validation_result_json(result)` oraz publikacja artefaktów w dwóch krokach: `plan_publication(...)` i `publish_validation_result(plan, result)`. Nazwa `delivery_package` zostaje do result schema version 2, w której zmieni się na Dataset Artifact (`docs/roadmap.md`).
+Dzisiejsze publiczne API biblioteki to `geolint_core.validate_delivery_package(...)`, `serialize_validation_result_json(result)` oraz publikacja artefaktów w dwóch krokach: `plan_publication(...)` i `publish_validation_result(plan, result)`. Dokumenty wyniku od result schema version 2 mówią Dataset Artifact (`dataset_artifact_sha256`, `dataset_artifact_format`); API Pythona i CLI przechodzą na tę nazwę w kolejnym kroku tego samego milestone'u (`docs/roadmap.md`).
 
 Kierunek po uogólnieniu na dowolny Dataset:
 
@@ -3093,7 +3093,7 @@ Treat these as public interfaces when marked stable:
 ```text
 CLI and its exit codes
 Validation Contract (schema_version 1)
-Validation Result JSON (result_schema_version 1)
+Validation Result JSON (result_schema_version 2)
 geolint_core public API
 ```
 
@@ -3291,7 +3291,7 @@ geolint inspect buildings.gpkg
 geolint rules list
 ```
 
-Restrukturyzacja z Fazy 0 nie zmienia certyfikowanych bajtów wyników. Zmiana nazwy na Dataset Artifact w publicznym API wchodzi później w tym samym milestone'ie, z result schema version 2.
+Restrukturyzacja z Fazy 0 nie zmienia certyfikowanych bajtów wyników. Result schema version 2 wprowadza Dataset Artifact w dokumentach wyniku i format-neutralne szczegóły `field_types`; API Pythona i CLI przechodzą na tę nazwę w tym samym milestone'ie.
 
 To będzie pierwszy mocny dowód, że architektura zmierza w dobrą stronę.
 

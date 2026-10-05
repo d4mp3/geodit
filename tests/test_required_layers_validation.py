@@ -87,8 +87,8 @@ def test_missing_required_layers_produce_a_complete_deterministic_result() -> No
         findings_critical=0,
     )
     provenance = first.provenance
-    assert provenance.delivery_package_sha256 == dataset.content_sha256
-    assert provenance.delivery_package_format == dataset.format
+    assert provenance.dataset_artifact_sha256 == dataset.content_sha256
+    assert provenance.dataset_artifact_format == dataset.format
     assert provenance.validation_contract_sha256 == f"sha256:{sha256(contract_bytes).hexdigest()}"
     assert provenance.validation_contract_schema_version == 1
     assert provenance.validation_contract_id == "phase01-reference"

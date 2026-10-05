@@ -257,8 +257,8 @@ def test_diagnostic_points_normalise_negative_zero() -> None:
 
 def test_public_values_are_immutable_through_supported_interfaces() -> None:
     provenance = ResultProvenance(
-        delivery_package_sha256="0" * 64,
-        delivery_package_format="geopackage",
+        dataset_artifact_sha256="0" * 64,
+        dataset_artifact_format="geopackage",
         validation_contract_sha256="1" * 64,
         validation_contract_id="reference",
         validation_contract_version="1.0.0",

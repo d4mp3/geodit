@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -20,6 +21,7 @@ from geolint_core import (
 from support.contracts import contract, rule
 from support.dataset_artifacts import Layer, geopackage
 from support.interrupts import InterruptingStdin
+from support.validation import validate
 
 CORPUS = Path(__file__).parent / "corpus" / "json_v1"
 
@@ -153,7 +155,7 @@ def test_version_exits_successfully() -> None:
     result = CliRunner().invoke(click_cli, ["--version"])
 
     assert result.exit_code == 0
-    assert b"0.1.0" in result.stdout_bytes
+    assert b"0.2.0" in result.stdout_bytes
 
 
 @pytest.mark.parametrize(
@@ -255,6 +257,46 @@ def test_status_preview_renders_layer_field_and_feature_targets(tmp_path: Path) 
         "F000004 [error] unique (kind=feature, layer=points, feature_ref={'index': 1}): Field "
         "'code' in layer 'points' contains a duplicate value. Action: Correct the Dataset.",
     ]
+
+
+def test_status_preview_renders_a_dataset_target_as_the_result_document_names_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # No built-in Rule emits a Finding about the Dataset as a whole, so one is added to a
+    # real result at the public core function.
+    baseline = validate((CORPUS / "point.gpkg").read_bytes(), (CORPUS / "pass.yml").read_bytes())
+    rule_id = baseline.rule_outcomes[0].rule_id
+    finding = geolint_core.Finding(
+        finding_id="F000001",
+        rule_id=rule_id,
+        severity=geolint_core.Severity.WARNING,
+        message="Dataset-level observation.",
+        suggested_action="Review the Dataset.",
+        target=geolint_core.DatasetTarget(),
+        details={},
+    )
+    result_with_dataset_finding = replace(
+        baseline,
+        findings=(finding,),
+        summary=replace(baseline.summary, findings_total=1, findings_warning=1),
+        rule_outcomes=tuple(
+            replace(outcome, finding_count=1) if outcome.rule_id == rule_id else outcome
+            for outcome in baseline.rule_outcomes
+        ),
+    )
+    monkeypatch.setattr(
+        geolint_core,
+        "validate_delivery_package",
+        lambda *_args, **_kwargs: result_with_dataset_finding,
+    )
+
+    result = CliRunner().invoke(click_cli, [*_args(), "--status", "always"])
+
+    assert result.exit_code == 0
+    assert json.loads(result.stdout_bytes)["findings"][0]["target"] == {"kind": "dataset"}
+    assert (
+        f"F000001 [warning] {rule_id} (kind=dataset): Dataset-level observation." in result.stderr
+    )
 
 
 def test_structured_cancellation_has_no_result() -> None:

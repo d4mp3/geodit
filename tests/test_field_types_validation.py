@@ -27,9 +27,9 @@ from support.validation import evaluate
 
 def _records(
     field: str,
-    logical_type: _LogicalType,
+    logical_type: _LogicalType | None,
     values: Sequence[_FieldValue | None],
-    source_type: tuple[str, str] | None = None,
+    source_type: tuple[str, str | None] | None = None,
 ) -> _Dataset:
     return build_dataset(
         build_layer(
@@ -118,6 +118,7 @@ def test_field_type_mismatch_produces_one_field_finding_despite_null_values() ->
         "layer": "records",
         "field": "boolean_value",
         "expected_type": "integer",
+        "actual_type": "boolean",
         "actual_source_type": SourceType("OFTInteger", "OFSTBoolean"),
     }
     assert first.findings[0].message == (
@@ -159,6 +160,7 @@ def test_field_types_do_not_coerce_numeric_text_to_integer() -> None:
     assert len(result.findings) == 1
     assert result.findings[0].details["actual_source_type"] == SourceType("OFTString", "OFSTNone")
     assert result.findings[0].details["expected_type"] == "integer"
+    assert result.findings[0].details["actual_type"] == "string"
 
 
 def test_json_text_is_not_the_string_logical_type() -> None:
@@ -178,9 +180,36 @@ def test_json_text_is_not_the_string_logical_type() -> None:
         "layer": "records",
         "field": "json_value",
         "expected_type": "string",
+        "actual_type": "json",
         "actual_source_type": SourceType("OFTString", "OFSTJSON"),
     }
     assert result.findings[0].message == (
         "Field 'json_value' in layer 'records' has source type "
         "'OFTString/OFSTJSON', not expected logical type 'string'."
+    )
+
+
+def test_a_field_without_a_logical_type_reports_no_actual_type() -> None:
+    result = evaluate(
+        _records("list_value", None, [None, None], source_type=("OFTIntegerList", "OFSTNone")),
+        _field_type_contract(field="list_value", expected_type="integer"),
+    )
+
+    assert result.verdict is Verdict.FAIL
+    assert len(result.findings) == 1
+    assert result.findings[0].details["actual_type"] is None
+    assert result.findings[0].details["actual_source_type"] == SourceType(
+        "OFTIntegerList", "OFSTNone"
+    )
+
+
+def test_a_source_type_without_a_subtype_is_named_alone_in_the_message() -> None:
+    result = evaluate(
+        _records("real_value", _LogicalType.REAL, [1.5], source_type=("double", None)),
+        _field_type_contract(field="real_value", expected_type="integer"),
+    )
+
+    assert result.findings[0].message == (
+        "Field 'real_value' in layer 'records' has source type "
+        "'double', not expected logical type 'integer'."
     )

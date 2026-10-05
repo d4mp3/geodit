@@ -104,7 +104,7 @@ def show_start(status: str) -> None:
 def _target(target: FindingTarget) -> str:
     match target:
         case DatasetTarget():
-            return "kind=package"
+            return "kind=dataset"
         case LayerTarget(layer=layer):
             return f"kind=layer, layer={_bounded(layer)}"
         case FieldTarget(layer=layer, field=field):

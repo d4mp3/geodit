@@ -47,9 +47,9 @@ def test_corpus_findings_projection_is_logically_complete(tmp_path: Path, case: 
     publish_findings_geopackage(result, destination)
 
     actual = inspect_findings(destination)
-    manifest = json.loads((Path(__file__).parent / "corpus" / "gpkg_v1.json").read_text())
+    manifest = json.loads((Path(__file__).parent / "corpus" / "gpkg_v2.json").read_text())
     case_manifest = manifest["cases"][case]
-    assert manifest["artifact_schema_version"] == 1
+    assert manifest["artifact_schema_version"] == 2
     assert actual["application_id"] == 1196437808
     assert actual["user_version"] == 10300
     assert actual["integrity"] == "ok"
@@ -97,11 +97,11 @@ def test_corpus_findings_projection_is_logically_complete(tmp_path: Path, case: 
     provenance = result.provenance
     assert result_row[0][:-1] == (
         1,
-        1,
+        2,
         json.loads(serialize_validation_result_json(result))["result_schema_version"],
         result.verdict.value,
         f"sha256:{sha256(serialize_validation_result_json(result)).hexdigest()}",
-        provenance.delivery_package_sha256,
+        provenance.dataset_artifact_sha256,
         provenance.validation_contract_sha256,
         provenance.validation_contract_id,
         provenance.validation_contract_version,
@@ -145,7 +145,7 @@ def test_corpus_findings_projection_is_logically_complete(tmp_path: Path, case: 
 def _target_columns(target: FindingTarget) -> tuple[str, str | None, str | None, int | None]:
     match target:
         case DatasetTarget():
-            return ("package", None, None, None)
+            return ("dataset", None, None, None)
         case LayerTarget(layer=layer):
             return ("layer", layer, None, None)
         case FieldTarget(layer=layer, field=field):

@@ -1,5 +1,5 @@
-"""Result schema version 1: the one projection of typed Validation Results into canonical JSON
-and into the rows of Findings GeoPackage artifact schema version 1."""
+"""Result schema version 2: the one projection of typed Validation Results into canonical JSON
+and into the rows of Findings GeoPackage artifact schema version 2."""
 
 from __future__ import annotations
 
@@ -25,17 +25,17 @@ from geolint_core._validation_result import (
     ValidationResult,
 )
 
-_RESULT_SCHEMA_VERSION: Final = 1
+_RESULT_SCHEMA_VERSION: Final = 2
 
 # The certified DDL text of the artifact's own tables; the GeoPackage writer adds the tables
 # every GeoPackage carries.
 FINDINGS_TABLES: Final = """CREATE TABLE validation_result (
     id INTEGER PRIMARY KEY CHECK (id = 1),
-    artifact_schema_version INTEGER NOT NULL CHECK (artifact_schema_version = 1),
+    artifact_schema_version INTEGER NOT NULL CHECK (artifact_schema_version = 2),
     result_schema_version INTEGER NOT NULL,
     verdict TEXT NOT NULL CHECK (verdict IN ('pass', 'fail')),
     result_sha256 TEXT NOT NULL,
-    delivery_package_sha256 TEXT NOT NULL,
+    dataset_artifact_sha256 TEXT NOT NULL,
     validation_contract_sha256 TEXT NOT NULL,
     validation_contract_id TEXT NOT NULL,
     validation_contract_version TEXT NOT NULL,
@@ -49,7 +49,7 @@ CREATE TABLE findings (
     severity TEXT NOT NULL CHECK (severity IN ('info', 'warning', 'error', 'critical')),
     message TEXT NOT NULL,
     suggested_action TEXT NOT NULL,
-    target_kind TEXT NOT NULL CHECK (target_kind IN ('package', 'layer', 'field', 'feature')),
+    target_kind TEXT NOT NULL CHECK (target_kind IN ('dataset', 'layer', 'field', 'feature')),
     layer_name TEXT,
     field_name TEXT,
     feature_index INTEGER,
@@ -58,7 +58,7 @@ CREATE TABLE findings (
     geom POINT
 );
 """
-_ARTIFACT_SCHEMA_VERSION: Final = 1
+_ARTIFACT_SCHEMA_VERSION: Final = 2
 
 
 @dataclass(frozen=True)
@@ -117,7 +117,7 @@ class _ResultProjection:
                 _RESULT_SCHEMA_VERSION,
                 result.verdict.value,
                 f"sha256:{sha256(self.canonical_json).hexdigest()}",
-                provenance.delivery_package_sha256,
+                provenance.dataset_artifact_sha256,
                 provenance.validation_contract_sha256,
                 provenance.validation_contract_id,
                 provenance.validation_contract_version,
@@ -137,7 +137,7 @@ def finding_details_json(details: Mapping[str, object]) -> bytes:
 
 def _provenance_document(provenance: ResultProvenance) -> dict[str, object]:
     return {
-        "delivery_package_sha256": provenance.delivery_package_sha256,
+        "dataset_artifact_sha256": provenance.dataset_artifact_sha256,
         "validation_contract_sha256": provenance.validation_contract_sha256,
         "engine_name": provenance.engine_name,
         "engine_version": provenance.engine_version,
@@ -145,7 +145,7 @@ def _provenance_document(provenance: ResultProvenance) -> dict[str, object]:
         "compatibility_manifest": provenance.compatibility_manifest,
         "compatibility_fingerprint": provenance.compatibility_fingerprint,
         "details": {
-            "delivery_package_format": provenance.delivery_package_format,
+            "dataset_artifact_format": provenance.dataset_artifact_format,
             "validation_contract_schema_version": provenance.validation_contract_schema_version,
             "validation_contract_id": provenance.validation_contract_id,
             "validation_contract_version": provenance.validation_contract_version,
@@ -184,7 +184,7 @@ def _target_columns(target: FindingTarget) -> tuple[str, str | None, str | None,
 
     match target:
         case DatasetTarget():
-            return ("package", None, None, None)
+            return ("dataset", None, None, None)
         case LayerTarget(layer=layer):
             return ("layer", layer, None, None)
         case FieldTarget(layer=layer, field=field):
@@ -211,9 +211,9 @@ def _details_document(details: Mapping[str, object]) -> Mapping[str, object]:
     source_type = details.get("actual_source_type")
     if not isinstance(source_type, SourceType):
         return details
-    return {key: value for key, value in details.items() if key != "actual_source_type"} | {
-        "actual_ogr_type": source_type.name,
-        "actual_ogr_subtype": source_type.subtype,
+    return {
+        **details,
+        "actual_source_type": {"name": source_type.name, "subtype": source_type.subtype},
     }
 
 

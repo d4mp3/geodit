@@ -8,7 +8,7 @@ from geolint_cli.main import click_cli as cli
 
 
 def test_core_package_exposes_version() -> None:
-    assert geolint_core.__version__ == "0.1.0"
+    assert geolint_core.__version__ == "0.2.0"
 
 
 def test_cli_help_lists_validate_command_and_short_alias() -> None:

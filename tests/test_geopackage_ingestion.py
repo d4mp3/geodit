@@ -82,7 +82,7 @@ def test_public_validation_reports_geopackage_content_as_its_format(
 
     result = validate_through_core_and_cli(package_bytes, valid_contract_bytes)
 
-    assert result.provenance.delivery_package_format == "geopackage"
+    assert result.provenance.dataset_artifact_format == "geopackage"
 
 
 def test_public_validation_accepts_geopackage_content_without_a_filename(

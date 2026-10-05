@@ -67,11 +67,13 @@ targets that do not alias an input. Existing files are protected unless
 `--replace` is supplied. Canonical JSON is published before `findings.gpkg`;
 a later GeoPackage failure leaves the published JSON available.
 `--findings` is optional.
-The GeoPackage contains a one-row result/provenance table and a Point-or-null
-Findings table in the contract's expected CRS. Its result hash identifies the
-canonical JSON written to the selected destination. Artifact generation happens after
-validation and cannot change the completed Verdict. A writer failure exits with
-code `5` and reports the completed Verdict on standard error.
+The GeoPackage (`artifact_schema_version` 2) contains a one-row result/provenance
+table, with the `dataset_artifact_sha256` column, and a Point-or-null Findings
+table in the contract's expected CRS whose target kinds match the canonical JSON.
+Its result hash identifies the canonical JSON written to the selected destination.
+Artifact generation happens after validation and cannot change the completed
+Verdict. A writer failure exits with code `5` and reports the completed Verdict
+on standard error.
 
 Human status goes to stderr. `--status auto` (the default) displays a start line
 and a bounded final report when stderr is a terminal. Use `--status always` to
@@ -95,9 +97,20 @@ parser-level usage errors remain plain text.
 
 Call `geolint_core.serialize_validation_result_json(result)` after a successful
 `validate_delivery_package` call to obtain the same UTF-8 bytes written by the CLI.
-The complete `result_schema_version` 1 document uses RFC 8785 number and string
+The complete `result_schema_version` 2 document uses RFC 8785 number and string
 encoding, controlled ASCII object keys in canonical order, and no BOM, whitespace,
 or trailing newline. Diagnostic geometry is Point-or-null in the current Rule catalog.
+
+Result Provenance identifies the Dataset Artifact by `dataset_artifact_sha256` and
+names its format in `details.dataset_artifact_format` (`geopackage` or
+`shapefile_zip`; the vocabulary stays open for formats such as `geoparquet`). A
+Finding's `target.kind` is `dataset`, `layer`, `field` or `feature`. `field_types`
+Finding details are format-neutral: `expected_type` and `actual_type` are logical
+types (`actual_type` is `null` when the source type has no logical type), and
+`actual_source_type` is an object with `name` and a nullable `subtype` in the
+vocabulary of the format named in provenance, such as `{"name": "OFTString",
+"subtype": "OFSTNone"}` for GeoPackage and Shapefile ZIP. Result schema version 2
+replaced version 1 outright; the engine no longer emits version 1 documents.
 
 The Python `ValidationResult` is typed rather than shaped like the document: a
 Finding's `target` is a `DatasetTarget`, `LayerTarget`, `FieldTarget` or
@@ -149,7 +162,7 @@ committing it. A file commit is a hard link without `replace` and an atomic
 replacement with it. It returns a `CommitState`. A failure raises
 `ArtifactGenerationError` whose `commit_state` and `details` state the Verdict and
 which artifacts were committed. The independent test inspector and versioned logical
-manifest are in `tests/gpkg_inspector.py` and `tests/corpus/gpkg_v1.json`.
+manifest are in `tests/gpkg_inspector.py` and `tests/corpus/gpkg_v2.json`.
 
 ### Execution controls
 

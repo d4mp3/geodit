@@ -51,9 +51,9 @@ def test_validate_emits_canonical_json_for_pass(tmp_path: Path) -> None:
             "compatibility_manifest": json.loads(
                 json.dumps(dict(provenance.compatibility_manifest), default=dict)
             ),
-            "delivery_package_sha256": f"sha256:{sha256(delivery_path.read_bytes()).hexdigest()}",
+            "dataset_artifact_sha256": f"sha256:{sha256(delivery_path.read_bytes()).hexdigest()}",
             "details": {
-                "delivery_package_format": "geopackage",
+                "dataset_artifact_format": "geopackage",
                 "geometry_crs": "EPSG:2180",
                 "validation_contract_id": "phase01-reference",
                 "validation_contract_schema_version": 1,
@@ -64,7 +64,7 @@ def test_validate_emits_canonical_json_for_pass(tmp_path: Path) -> None:
             "engine_build_sha256": provenance.engine_build_sha256,
             "validation_contract_sha256": f"sha256:{sha256(contract_bytes).hexdigest()}",
         },
-        "result_schema_version": 1,
+        "result_schema_version": 2,
         "rule_outcomes": [
             {
                 "finding_count": 0,

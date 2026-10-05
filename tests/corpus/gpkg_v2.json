@@ -1,5 +1,5 @@
 {
-  "artifact_schema_version": 1,
+  "artifact_schema_version": 2,
   "cases": {
     "fail": {
       "findings": [
@@ -17,7 +17,7 @@
           }
         }
       ],
-      "result_sha256": "sha256:0f0d5b8af9eef26c05f04eb62c8148a9ce8cd76478cb8a5ee807b04dcc49c267"
+      "result_sha256": "sha256:acceaeca867c94cd431bdb4787efbba5c16ea91582116ebfa38585dee80905f6"
     },
     "nonblocking": {
       "findings": [
@@ -35,7 +35,7 @@
           }
         }
       ],
-      "result_sha256": "sha256:f87ccba4d70d66d20b6f3c7f85a83b57408700fbb22f64d35cdda383034f3105"
+      "result_sha256": "sha256:ae7a31fa63cc6d5930a131db944a38576be89e48290aaac98e4ed5b02ca83875"
     },
     "not_evaluated": {
       "findings": [
@@ -53,11 +53,11 @@
           }
         }
       ],
-      "result_sha256": "sha256:32c7dc4649f6e0c5a2b4a8349b46aad1cf1ba65d91985fa4658704d113f994ba"
+      "result_sha256": "sha256:6bdc4c950c41c71f715ca4add9ef6a8cc391ef8675134e7fd3a88c1e2be2f8b9"
     },
     "pass": {
       "findings": [],
-      "result_sha256": "sha256:7a0611d6e9bab17d932daf138e77f9543431af14525494a9ec4582e2e97fdd2b"
+      "result_sha256": "sha256:846c98956e38b749208acccd66e490c6df866ef9922b97e2e0cd2784b0cfb82d"
     }
   },
   "columns": {
@@ -351,7 +351,7 @@
         0
       ],
       [
-        "delivery_package_sha256",
+        "dataset_artifact_sha256",
         "TEXT",
         1,
         null,
@@ -398,7 +398,7 @@
     "findings": {
       "checks": [
         "severity IN('info','warning','error','critical')",
-        "target_kind IN('package','layer','field','feature')"
+        "target_kind IN('dataset','layer','field','feature')"
       ],
       "foreign_keys": [],
       "unique_columns": [
@@ -454,7 +454,7 @@
     },
     "validation_result": {
       "checks": [
-        "artifact_schema_version=1",
+        "artifact_schema_version=2",
         "id=1",
         "verdict IN('pass','fail')"
       ],

@@ -69,10 +69,13 @@ the same Contract Validation Failure.
 Engine-fault cases inject failures at the native reader boundary while keeping
 the core and CLI real; process-control exceptions remain outside the engine
 error wrapper.
-The package target kind is accepted by the Findings GeoPackage schema; no
-Phase 01 built-in Rule currently emits a package-level Finding. The corpus
-therefore exercises layer, field, and feature Findings through core and CLI,
-and checks package target support at the artifact schema boundary.
+The `dataset` target kind is accepted by the Findings GeoPackage schema; no
+Phase 01 built-in Rule currently emits a Finding about the Dataset as a whole.
+The corpus therefore exercises layer, field, and feature Findings through core
+and CLI, and checks `dataset` target support at the artifact schema boundary.
+Its goldens are certified for result schema version 2 and Findings GeoPackage
+artifact schema version 2; the corpus version stays 1 because its inputs did
+not change.
 
 ## Reviewing a change
 

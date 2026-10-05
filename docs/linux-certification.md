@@ -101,7 +101,7 @@ platform change follows the procedure above.
    and exit codes, canonical JSON in
    `tests/corpus/json_v1/` and `tests/conformance/v1/expected-json/`, the
    certified manifest and both certified fingerprints, the logical Findings
-   GeoPackage manifests (`tests/corpus/gpkg_v1.json` and
+   GeoPackage manifests (`tests/corpus/gpkg_v2.json` and
    `tests/conformance/v1/expected-findings/`) and the CLI error documents in
    `tests/conformance/v1/expected-errors/`. It passes only when nothing differs
    except the three build identity fields and the recorded result hashes

@@ -56,7 +56,7 @@ def test_public_validation_accepts_a_complete_shapefile_zip_without_crs(
     result = validate_through_core_and_cli(zip_archive(shapefile_members), valid_contract_bytes)
 
     assert result.verdict is Verdict.PASS
-    assert result.provenance.delivery_package_format == "shapefile_zip"
+    assert result.provenance.dataset_artifact_format == "shapefile_zip"
 
 
 @pytest.mark.parametrize(
@@ -336,7 +336,7 @@ def test_cli_detects_shapefile_zip_content_after_renaming(
     )
 
     assert result.exit_code == 0
-    assert b'"delivery_package_format":"shapefile_zip"' in result.stdout_bytes
+    assert b'"dataset_artifact_format":"shapefile_zip"' in result.stdout_bytes
     assert result.stderr_bytes == b""
 
 
@@ -357,5 +357,5 @@ def test_cli_detects_geopackage_content_after_renaming(
     )
 
     assert result.exit_code == 0
-    assert b'"delivery_package_format":"geopackage"' in result.stdout_bytes
+    assert b'"dataset_artifact_format":"geopackage"' in result.stdout_bytes
     assert result.stderr_bytes == b""

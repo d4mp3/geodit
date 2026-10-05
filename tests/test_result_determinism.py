@@ -48,7 +48,7 @@ def test_public_result_has_closed_engine_compatibility_evidence(tmp_path: Path) 
 
     provenance = result.provenance
     manifest = provenance.compatibility_manifest
-    assert provenance.delivery_package_sha256 == f"sha256:{sha256(package).hexdigest()}"
+    assert provenance.dataset_artifact_sha256 == f"sha256:{sha256(package).hexdigest()}"
     assert provenance.validation_contract_sha256 == f"sha256:{sha256(contract_bytes).hexdigest()}"
     assert provenance.validation_contract_id == "deterministic-result"
     assert provenance.validation_contract_version == "1.0.0"

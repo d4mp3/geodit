@@ -21,8 +21,8 @@ from geolint_core import (
 )
 
 _PROVENANCE = ResultProvenance(
-    delivery_package_sha256="0" * 64,
-    delivery_package_format="geopackage",
+    dataset_artifact_sha256="0" * 64,
+    dataset_artifact_format="geopackage",
     validation_contract_sha256="1" * 64,
     validation_contract_id="reference",
     validation_contract_version="1.0.0",

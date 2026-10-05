@@ -16,8 +16,8 @@ from geolint_core._verdict import Verdict
 class ResultProvenance:
     """Deterministic evidence identifying the inputs and compatible engine."""
 
-    delivery_package_sha256: str
-    delivery_package_format: str
+    dataset_artifact_sha256: str
+    dataset_artifact_format: str
     validation_contract_sha256: str
     validation_contract_id: str
     validation_contract_version: str

@@ -15,7 +15,7 @@ A named collection of features sharing one schema within a Dataset.
 _Avoid_: Table, Feature class
 
 **Dataset Artifact**:
-A Dataset read as one immutable byte sequence, such as a GeoPackage file or a ZIP archive containing Shapefiles. Its content identity is the checksum of those bytes. Classification depends on how the engine reads the Dataset, not on its format: the engine validates exactly the bytes it hashed. The public API still calls it `delivery_package` until result schema version 2.
+A Dataset read as one immutable byte sequence, such as a GeoPackage file or a ZIP archive containing Shapefiles. Its content identity is the checksum of those bytes. Classification depends on how the engine reads the Dataset, not on its format: the engine validates exactly the bytes it hashed. Result documents say Dataset Artifact from result schema version 2; the Python interface and the CLI still call it `delivery_package`.
 _Avoid_: Delivery Package, Delivery, Dataset file
 
 **Live Dataset**:

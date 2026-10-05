@@ -24,3 +24,8 @@ side of the Dataset Artifact seam, so a pyarrow-based adapter cannot skip them.
 An adapter now supplies raw columns and raw WKB. Each raw column still names its
 source type and the logical type that source type means, because only the
 adapter knows its format's vocabulary.
+
+Amended by #89: result schema version 2 replaced `actual_ogr_type` and
+`actual_ogr_subtype` with the logical `actual_type` and an `actual_source_type`
+object (`name` and a nullable `subtype`) in the vocabulary of the format that
+Result Provenance names in `dataset_artifact_format`.
