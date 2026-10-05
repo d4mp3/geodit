@@ -13,7 +13,6 @@ from numpy.typing import NDArray
 from pyogrio.errors import DataLayerError, DataSourceError
 from shapely.errors import ShapelyError
 
-from geolint_core import ResourceBudget, TechnicalFailure
 from geolint_core._dataset import _Layer
 from geolint_core._dataset_artifact._adapter import _DatasetArtifactAdapter
 from geolint_core._dataset_artifact._ogr import (
@@ -23,6 +22,8 @@ from geolint_core._dataset_artifact._ogr import (
 )
 from geolint_core._dataset_artifact._workload import _WorkloadConsumption, enforce_limit
 from geolint_core._execution import _ExecutionGuard
+from geolint_core._execution_profile import ResourceBudget
+from geolint_core._technical_failure import TechnicalFailure
 
 # SQLite 3 magic header and offset 68 (Application ID per OGC 12-128r14).
 # Fast byte checks reject invalid files before disk I/O or GDAL initialization.

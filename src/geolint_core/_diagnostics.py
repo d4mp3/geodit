@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from geolint_core import ContractValidationError
+from geolint_core._errors import ContractValidationError
 
 
 @dataclass(frozen=True)

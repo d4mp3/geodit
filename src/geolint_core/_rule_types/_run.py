@@ -3,8 +3,9 @@ from __future__ import annotations
 from collections.abc import Callable, Hashable, Iterator, Mapping
 from typing import TYPE_CHECKING, Any, cast
 
-from geolint_core import ResourceBudget, TechnicalFailure
+from geolint_core._execution_profile import ResourceBudget
 from geolint_core._rule_types._rule_type import _ContractNeed, _RuleType
+from geolint_core._technical_failure import TechnicalFailure
 
 if TYPE_CHECKING:
     from geolint_core._contracts import _Boundary

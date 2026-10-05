@@ -11,11 +11,11 @@ import yaml
 from yaml.events import AliasEvent, CollectionEndEvent, CollectionStartEvent, NodeEvent
 from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 
-from geolint_core import Severity
 from geolint_core._diagnostics import _Diagnostic, _raise_contract_error
 from geolint_core._rule_types import REGISTRY
 from geolint_core._rule_types._configuration import build_configuration, diagnose_configuration
 from geolint_core._rule_types._rule_type import _ContractNeed, _DeclaredRule, _RuleHeader
+from geolint_core._severity import Severity
 
 # Shapely and pyproj are imported inside the functions that need them, so loading a
 # Validation Contract without a WKT Boundary or a metric CRS need stays free of native

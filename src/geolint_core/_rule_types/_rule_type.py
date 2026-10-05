@@ -5,13 +5,13 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
-from geolint_core import Severity
 from geolint_core._facts import _Fact
 from geolint_core._rule_types._configuration import (
     _Rejection,
     _Specification,
     configuration_specifications,
 )
+from geolint_core._severity import Severity
 
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance

@@ -14,7 +14,6 @@ from pyogrio.errors import DataLayerError
 from shapely import from_wkb, get_num_coordinates
 from shapely.geometry.base import BaseGeometry
 
-from geolint_core import ResourceBudget, TechnicalFailure
 from geolint_core._dataset import (
     _CrsStatus,
     _Field,
@@ -27,6 +26,8 @@ from geolint_core._dataset import (
 )
 from geolint_core._dataset_artifact._workload import _WorkloadConsumption, enforce_limit
 from geolint_core._execution import _ExecutionGuard
+from geolint_core._execution_profile import ResourceBudget
+from geolint_core._technical_failure import TechnicalFailure
 
 
 @dataclass(frozen=True)

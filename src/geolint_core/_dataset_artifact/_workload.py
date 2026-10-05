@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from geolint_core import ResourceBudget, TechnicalFailure
 from geolint_core._execution import _ExecutionGuard
+from geolint_core._execution_profile import ResourceBudget
+from geolint_core._technical_failure import TechnicalFailure
 
 
 @dataclass

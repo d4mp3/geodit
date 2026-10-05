@@ -14,8 +14,9 @@ from typing import cast
 
 from pyproj import CRS
 
-from geolint_core import ArtifactGenerationError, Finding, ValidationResult
 from geolint_core._canonical_json import canonical_json_bytes, serialize_validation_result_json
+from geolint_core._errors import ArtifactGenerationError
+from geolint_core._validation_result import Finding, ValidationResult
 
 _SCHEMA = """
 CREATE TABLE gpkg_spatial_ref_sys (

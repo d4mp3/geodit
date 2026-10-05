@@ -75,22 +75,23 @@ _CONTRACT_HEADER = (
         ),
     ],
 )
-def test_loading_the_registry_and_a_contract_imports_no_native_geometry_or_projection_library(
+def test_package_import_and_contract_loading_import_no_native_geometry_or_projection_library(
     contract: bytes,
 ) -> None:
     probe = (
         "import sys\n"
-        "import geolint_core._rule_types\n"
-        "from geolint_core import load_validation_contract\n"
-        f"load_validation_contract({contract!r})\n"
-        "print(sorted(name for name in ('shapely', 'pyproj') if name in sys.modules))\n"
+        "def native(): return sorted(n for n in ('shapely', 'pyproj') if n in sys.modules)\n"
+        "import geolint_core\n"
+        "print('package', native())\n"
+        f"geolint_core.load_validation_contract({contract!r})\n"
+        "print('contract', native())\n"
     )
 
     completed = subprocess.run(
         [sys.executable, "-c", probe], capture_output=True, text=True, check=True
     )
 
-    assert completed.stdout == "[]\n"
+    assert completed.stdout == "package []\ncontract []\n"
 
 
 def test_unique_values_is_defined_by_the_rule_type_registry() -> None:

@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from time import monotonic
 
-from geolint_core import ExecutionControl, TechnicalFailure
+from geolint_core._execution_profile import ExecutionControl
+from geolint_core._technical_failure import TechnicalFailure
 
 
 class _ExecutionGuard:

@@ -18,7 +18,6 @@ from pyproj import CRS
 from pyproj.exceptions import CRSError
 from shapely.errors import ShapelyError
 
-from geolint_core import ResourceBudget, TechnicalFailure
 from geolint_core._dataset import _CrsStatus, _Layer
 from geolint_core._dataset_artifact._adapter import _DatasetArtifactAdapter
 from geolint_core._dataset_artifact._ogr import (
@@ -28,6 +27,8 @@ from geolint_core._dataset_artifact._ogr import (
 )
 from geolint_core._dataset_artifact._workload import _WorkloadConsumption, enforce_limit
 from geolint_core._execution import _ExecutionGuard
+from geolint_core._execution_profile import ResourceBudget
+from geolint_core._technical_failure import TechnicalFailure
 
 _ZIP_SIGNATURES = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")
 _SHAPEFILE_EXTENSIONS = frozenset({".shp", ".shx", ".dbf", ".prj", ".cpg"})

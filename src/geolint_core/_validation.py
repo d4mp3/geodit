@@ -3,10 +3,10 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-from geolint_core import ResourceBudget, RuleOutcomeStatus
 from geolint_core._contracts import _ValidationContract
 from geolint_core._dataset import _Dataset
 from geolint_core._execution import _ExecutionGuard
+from geolint_core._execution_profile import ResourceBudget
 from geolint_core._facts import _Fact, _FactKind
 from geolint_core._findings import (
     _FeatureTarget,
@@ -16,9 +16,10 @@ from geolint_core._findings import (
     _FindingTarget,
     _LayerTarget,
 )
+from geolint_core._result_assembly import _OutcomeDraft, _RulePlanEvaluation
+from geolint_core._rule_outcome import RuleOutcomeStatus
 from geolint_core._rule_plan import _RulePlan
 from geolint_core._rule_types._run import _RuleRun, _RunState
-from geolint_core._validation_result import _OutcomeDraft, _RulePlanEvaluation
 
 
 @dataclass(frozen=True)

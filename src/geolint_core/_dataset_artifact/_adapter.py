@@ -3,9 +3,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from geolint_core import ResourceBudget
 from geolint_core._dataset import _Layer
 from geolint_core._execution import _ExecutionGuard
+from geolint_core._execution_profile import ResourceBudget
 
 
 @dataclass(frozen=True)

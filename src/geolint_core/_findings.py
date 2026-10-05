@@ -5,9 +5,11 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, assert_never, final
 
-from geolint_core import Finding, Severity, TechnicalFailure
 from geolint_core._canonical_json import canonical_json_bytes
 from geolint_core._dataset import _SourceType
+from geolint_core._severity import Severity
+from geolint_core._technical_failure import TechnicalFailure
+from geolint_core._validation_result import Finding
 
 # Rule Type modules import Finding targets from here, and planning imports the Rule
 # Type registry, so importing the plan at runtime would be circular.

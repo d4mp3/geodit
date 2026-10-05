@@ -2,84 +2,116 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from math import isfinite
+from types import MappingProxyType
 
-from geolint_core import (
-    ResultProvenance,
-    RuleOutcome,
-    RuleOutcomeStatus,
-    Severity,
-    ValidationResult,
-    Verdict,
-)
-from geolint_core._findings import _CollectedFindings, _FindingHandle
-from geolint_core._rule_plan import _PlannedRule, _RulePlan
+from geolint_core._errors import InvalidValidationRequestError
+from geolint_core._rule_outcome import RuleOutcomeStatus
+from geolint_core._severity import Severity
+from geolint_core._verdict import Verdict
 
 
 @dataclass(frozen=True)
-class _OutcomeDraft:
-    status: RuleOutcomeStatus
-    root_references: tuple[_FindingHandle, ...] = ()
+class ResultProvenance:
+    """Deterministic evidence identifying the inputs and compatible engine."""
 
+    delivery_package_sha256: str
+    validation_contract_sha256: str
+    engine_name: str
+    engine_version: str
+    engine_build_sha256: str
+    compatibility_manifest: Mapping[str, object]
+    compatibility_fingerprint: str
+    details: Mapping[str, object]
 
-@dataclass(frozen=True)
-class _RulePlanEvaluation:
-    outcomes: Mapping[int, _OutcomeDraft]
-    collected_findings: _CollectedFindings
-
-
-def assemble_validation_result(
-    plan: _RulePlan,
-    evaluation: _RulePlanEvaluation,
-    provenance: ResultProvenance,
-) -> ValidationResult:
-    collected = evaluation.collected_findings
-    findings = collected.findings
-    rule_outcomes = tuple(
-        _finalize_outcome(rule, evaluation.outcomes[rule.declaration_index], collected)
-        for rule in plan.declaration_order
-    )
-    severity_counts = {
-        severity: sum(finding.severity is severity for finding in findings) for severity in Severity
-    }
-    blocking_count = sum(
-        count for severity, count in severity_counts.items() if severity.is_blocking
-    )
-    not_evaluated_count = sum(
-        outcome.status is RuleOutcomeStatus.NOT_EVALUATED for outcome in rule_outcomes
-    )
-    return ValidationResult(
-        result_schema_version=1,
-        verdict=Verdict.PASS if blocking_count == 0 else Verdict.FAIL,
-        provenance=provenance,
-        rule_outcomes=rule_outcomes,
-        findings=findings,
-        summary={
-            "rules_declared": len(rule_outcomes),
-            "rules_completed": len(rule_outcomes) - not_evaluated_count,
-            "rules_not_evaluated": not_evaluated_count,
-            "findings_total": len(findings),
-            "findings_blocking": blocking_count,
-            "findings_info": severity_counts[Severity.INFO],
-            "findings_warning": severity_counts[Severity.WARNING],
-            "findings_error": severity_counts[Severity.ERROR],
-            "findings_critical": severity_counts[Severity.CRITICAL],
-        },
-    )
-
-
-def _finalize_outcome(
-    rule: _PlannedRule,
-    draft: _OutcomeDraft,
-    collected: _CollectedFindings,
-) -> RuleOutcome:
-    if draft.status is RuleOutcomeStatus.COMPLETED:
-        return RuleOutcome(
-            rule_id=rule.declaration.header.rule_id,
-            status=draft.status,
-            finding_count=collected.finding_count(rule.declaration_index),
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self, "compatibility_manifest", _freeze_mapping(self.compatibility_manifest)
         )
-    return RuleOutcome(
-        rule_id=rule.declaration.header.rule_id,
-        status=draft.status,
-        root_blocking_finding_ids=collected.ids_of(draft.root_references),
-    )
+        object.__setattr__(self, "details", _freeze_mapping(self.details))
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One atomic validation observation."""
+
+    finding_id: str
+    rule_id: str
+    severity: Severity
+    message: str
+    suggested_action: str
+    target: Mapping[str, object]
+    details: Mapping[str, object]
+    diagnostic_geometry: Mapping[str, object] | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "target", _freeze_mapping(self.target))
+        object.__setattr__(self, "details", _freeze_mapping(self.details))
+        if self.diagnostic_geometry is not None:
+            object.__setattr__(
+                self,
+                "diagnostic_geometry",
+                _freeze_mapping(self.diagnostic_geometry),
+            )
+
+
+@dataclass(frozen=True)
+class RuleOutcome:
+    """Outcome for one Rule declared by the Validation Contract."""
+
+    rule_id: str
+    status: RuleOutcomeStatus
+    finding_count: int = 0
+    root_blocking_finding_ids: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if (
+            isinstance(self.finding_count, bool)
+            or not isinstance(self.finding_count, int)
+            or self.finding_count < 0
+        ):
+            raise InvalidValidationRequestError(
+                "invalid_rule_outcome",
+                "Rule Outcome finding_count must be a non-negative integer.",
+                details={"field": "finding_count", "value": self.finding_count},
+            )
+        object.__setattr__(
+            self,
+            "root_blocking_finding_ids",
+            tuple(self.root_blocking_finding_ids),
+        )
+
+
+@dataclass(frozen=True)
+class ValidationResult:
+    """Immutable outcome of a completed validation."""
+
+    result_schema_version: int
+    verdict: Verdict
+    provenance: ResultProvenance
+    rule_outcomes: tuple[RuleOutcome, ...]
+    findings: tuple[Finding, ...]
+    summary: Mapping[str, int]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "rule_outcomes", tuple(self.rule_outcomes))
+        object.__setattr__(self, "findings", tuple(self.findings))
+        object.__setattr__(self, "summary", MappingProxyType(dict(self.summary)))
+
+
+def _freeze_mapping(value: Mapping[str, object]) -> Mapping[str, object]:
+    return MappingProxyType({key: _freeze_value(item) for key, item in value.items()})
+
+
+def _freeze_value(value: object) -> object:
+    if isinstance(value, Mapping):
+        return _freeze_mapping(value)
+    if isinstance(value, tuple | list):
+        return tuple(_freeze_value(item) for item in value)
+    if isinstance(value, float):
+        if not isfinite(value):
+            raise InvalidValidationRequestError(
+                "invalid_result_value", "Validation Result values must be finite."
+            )
+        return 0.0 if value == 0.0 else value
+    return value

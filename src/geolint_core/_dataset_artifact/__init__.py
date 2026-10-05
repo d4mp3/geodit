@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from hashlib import sha256
 
-from geolint_core import ResourceBudget, TechnicalFailure
 from geolint_core._dataset import _Dataset
 from geolint_core._dataset_artifact import geopackage, shapefile_zip
 from geolint_core._dataset_artifact._adapter import _DatasetArtifactAdapter
 from geolint_core._dataset_artifact._workload import enforce_limit
 from geolint_core._execution import _ExecutionGuard
+from geolint_core._execution_profile import ResourceBudget
+from geolint_core._technical_failure import TechnicalFailure
 
 _ADAPTERS: tuple[_DatasetArtifactAdapter, ...] = (geopackage.ADAPTER, shapefile_zip.ADAPTER)
 

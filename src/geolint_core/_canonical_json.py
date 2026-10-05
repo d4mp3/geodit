@@ -5,7 +5,8 @@ from collections.abc import Mapping
 from decimal import Decimal
 from math import isfinite
 
-from geolint_core import ArtifactGenerationError, Finding, RuleOutcome, ValidationResult
+from geolint_core._errors import ArtifactGenerationError
+from geolint_core._validation_result import Finding, RuleOutcome, ValidationResult
 
 
 def serialize_validation_result_json(result: ValidationResult) -> bytes:

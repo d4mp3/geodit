@@ -11,9 +11,11 @@ import pyogrio
 import pyproj
 import shapely
 
-from geolint_core import ResultProvenance, TechnicalFailure, __version__
 from geolint_core._contracts import _ValidationContract
 from geolint_core._dataset import _Dataset
+from geolint_core._technical_failure import TechnicalFailure
+from geolint_core._validation_result import ResultProvenance
+from geolint_core._version import __version__
 
 
 def build_result_provenance(
