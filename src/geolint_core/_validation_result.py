@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections import Counter
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, fields
 from math import isfinite
 from types import MappingProxyType
 
@@ -152,6 +153,107 @@ class ValidationResult:
     def __post_init__(self) -> None:
         object.__setattr__(self, "rule_outcomes", tuple(self.rule_outcomes))
         object.__setattr__(self, "findings", tuple(self.findings))
+        _check_rule_coverage(self.rule_outcomes, self.findings)
+        _check_rule_outcomes(self.rule_outcomes, self.findings)
+        expected = summarize(self.rule_outcomes, self.findings)
+        if (self.verdict is Verdict.FAIL) != (expected.findings_blocking > 0):
+            raise InvalidValidationRequestError(
+                "inconsistent_verdict",
+                "The Verdict must be FAIL exactly when a Finding is blocking.",
+                details={
+                    "verdict": self.verdict.value,
+                    "findings_blocking": expected.findings_blocking,
+                },
+            )
+        for count in fields(ResultSummary):
+            value, expected_value = (
+                getattr(self.summary, count.name),
+                getattr(expected, count.name),
+            )
+            if value != expected_value:
+                raise InvalidValidationRequestError(
+                    "inconsistent_summary",
+                    "Summary counts must match the Rule Outcomes and Findings.",
+                    details={"field": count.name, "value": value, "expected": expected_value},
+                )
+
+
+def _check_rule_coverage(
+    rule_outcomes: tuple[RuleOutcome, ...], findings: tuple[Finding, ...]
+) -> None:
+    # A result does not carry its Validation Contract, so its Rule Outcomes stand for the
+    # declared Rules, and certified Finding order, which sorts by declaration first, is the
+    # only other witness of their order.
+    positions: dict[str, int] = {}
+    for position, outcome in enumerate(rule_outcomes):
+        if outcome.rule_id in positions:
+            raise InvalidValidationRequestError(
+                "duplicate_rule_outcome",
+                "Rule Outcomes must name each declared Rule exactly once.",
+                details={"rule_id": outcome.rule_id},
+            )
+        positions[outcome.rule_id] = position
+    previous_position = 0
+    for finding in findings:
+        rule_position = positions.get(finding.rule_id)
+        if rule_position is None:
+            raise InvalidValidationRequestError(
+                "undeclared_finding_rule",
+                "Every Finding must belong to a Rule with a Rule Outcome.",
+                details={"finding_id": finding.finding_id, "rule_id": finding.rule_id},
+            )
+        if rule_position < previous_position:
+            raise InvalidValidationRequestError(
+                "finding_out_of_declaration_order",
+                "Findings must follow the declaration order of their Rules.",
+                details={"finding_id": finding.finding_id, "rule_id": finding.rule_id},
+            )
+        previous_position = rule_position
+
+
+def _check_rule_outcomes(
+    rule_outcomes: tuple[RuleOutcome, ...], findings: tuple[Finding, ...]
+) -> None:
+    findings_per_rule = Counter(finding.rule_id for finding in findings)
+    blocking_ids = {finding.finding_id for finding in findings if finding.severity.is_blocking}
+    for outcome in rule_outcomes:
+        if outcome.finding_count != findings_per_rule[outcome.rule_id]:
+            raise InvalidValidationRequestError(
+                "inconsistent_finding_count",
+                "A Rule Outcome's finding_count must match its Findings.",
+                details={
+                    "rule_id": outcome.rule_id,
+                    "finding_count": outcome.finding_count,
+                    "expected": findings_per_rule[outcome.rule_id],
+                },
+            )
+        for finding_id in outcome.root_blocking_finding_ids:
+            if finding_id not in blocking_ids:
+                raise InvalidValidationRequestError(
+                    "unknown_root_blocking_finding",
+                    "Root-blocking Finding IDs must name blocking Findings of the result.",
+                    details={"rule_id": outcome.rule_id, "finding_id": finding_id},
+                )
+
+
+def summarize(rule_outcomes: Sequence[RuleOutcome], findings: Sequence[Finding]) -> ResultSummary:
+    severities = Counter(finding.severity for finding in findings)
+    not_evaluated = sum(
+        outcome.status is RuleOutcomeStatus.NOT_EVALUATED for outcome in rule_outcomes
+    )
+    return ResultSummary(
+        rules_declared=len(rule_outcomes),
+        rules_completed=len(rule_outcomes) - not_evaluated,
+        rules_not_evaluated=not_evaluated,
+        findings_total=len(findings),
+        findings_blocking=sum(
+            count for severity, count in severities.items() if severity.is_blocking
+        ),
+        findings_info=severities[Severity.INFO],
+        findings_warning=severities[Severity.WARNING],
+        findings_error=severities[Severity.ERROR],
+        findings_critical=severities[Severity.CRITICAL],
+    )
 
 
 def _freeze_mapping(value: Mapping[str, object]) -> Mapping[str, object]:

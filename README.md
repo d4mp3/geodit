@@ -107,6 +107,12 @@ contract identity and Dataset Artifact format as attributes. A field's source ty
 in Finding details stays a `SourceType` until projection. One result-schema module
 projects the typed result into canonical JSON and the Findings GeoPackage.
 
+A `ValidationResult` cannot contradict itself: its constructor raises
+`InvalidValidationRequestError` unless the Verdict is FAIL exactly when a Finding is
+blocking, the summary counts and each Rule Outcome's `finding_count` match the
+Findings, every root-blocking Finding ID names a blocking Finding, and the Rule
+Outcomes name each Rule once with every Finding following its Rule's declaration order.
+
 The result schema version is independent of the Validation Contract schema, the
 engine release and compatibility fingerprint, the conformance corpus version, and
 the Execution Profile. The result schema governs the JSON representation; there
