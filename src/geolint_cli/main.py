@@ -154,9 +154,7 @@ def _invoke_validation(
     previous_handler = signal.signal(signal.SIGINT, record_interrupt)
     try:
         try:
-            resource_budget, execution_control = effective_execution_profile(
-                execution_profile, limit, max_elapsed_seconds
-            )
+            profile = effective_execution_profile(execution_profile, limit, max_elapsed_seconds)
         except ExecutionProfileError as error:
             emit_error(
                 error_format,
@@ -192,8 +190,8 @@ def _invoke_validation(
             result = run_local_validation(
                 delivery_package,
                 contract_path,
-                resource_budget=resource_budget,
-                execution_control=execution_control,
+                resource_budget=profile.resource_budget,
+                execution_control=profile.execution_control,
                 cancellation_token=cancellation_token,
             )
         except ContractAccessFailure as error:

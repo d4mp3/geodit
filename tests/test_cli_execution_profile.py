@@ -189,7 +189,9 @@ def test_limit_override_replaces_custom_profile_baseline(tmp_path: Path) -> None
     assert result.exit_code == 0
 
 
-def test_profile_rejects_inconsistent_per_item_and_total_limits(tmp_path: Path) -> None:
+def test_profile_and_overrides_reject_inconsistent_per_item_and_total_limits(
+    tmp_path: Path,
+) -> None:
     package, contract = _inputs(tmp_path)
     profile = tmp_path / "profile.json"
     document = _profile()
@@ -197,12 +199,28 @@ def test_profile_rejects_inconsistent_per_item_and_total_limits(tmp_path: Path) 
     assert isinstance(budget, dict)
     budget["max_features_per_layer"] = 1_000_001
     profile.write_text(json.dumps(document))
+    args = ["validate", str(package), "-c", str(contract), "--error-format", "json"]
 
-    result = CliRunner().invoke(
-        cli, ["validate", str(package), "-c", str(contract), "--execution-profile", str(profile)]
+    from_profile = CliRunner().invoke(cli, [*args, "--execution-profile", str(profile)])
+    from_override = CliRunner().invoke(cli, [*args, "--limit", "max_total_coordinates=249999"])
+    repaired = CliRunner().invoke(
+        cli,
+        [*args, "--execution-profile", str(profile), "--limit", "max_total_features=1000001"],
     )
 
-    assert result.exit_code == 64
+    for result in (from_profile, from_override):
+        assert result.exit_code == 64
+        assert result.stdout_bytes == b""
+        assert json.loads(result.stderr_bytes) == {
+            "cli_error_schema_version": 1,
+            "kind": "cli_configuration_error",
+            "code": "invalid_execution_profile",
+            "message": "Execution Profile has inconsistent resource limits.",
+            "exit_code": 64,
+            "suggested_action": "Correct the Execution Profile or overrides.",
+            "details": {},
+        }
+    assert repaired.exit_code == 0
 
 
 def test_findings_destination_cannot_replace_execution_profile(tmp_path: Path) -> None:

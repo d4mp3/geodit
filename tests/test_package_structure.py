@@ -14,6 +14,7 @@ _PUBLIC_TYPES = {
     "CancellationToken",
     "ContractValidationError",
     "ExecutionControl",
+    "ExecutionProfile",
     "Finding",
     "InvalidValidationRequestError",
     "ResourceBudget",

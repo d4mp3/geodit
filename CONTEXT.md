@@ -54,6 +54,10 @@ _Avoid_: Formal validation
 One attempt to validate a Dataset against a Validation Contract. It ends in either a Validation Result or a Technical Failure.
 _Avoid_: Job, Execution
 
+**Execution Profile**:
+The execution tuning applied to a Validation Run: its resource limits and the deadline it must meet. It decides only whether a run completes or ends in a Technical Failure, never what a Validation Result says, and it belongs to whoever runs the validation, never to the Validation Contract.
+_Avoid_: Execution hints, Run configuration
+
 **Run Record**:
 The non-deterministic account of one Validation Run: time, host, which mechanism evaluated each Rule, durations, resource use and budgets. It never influences the Verdict.
 _Avoid_: Result Provenance, Validation Result, Report

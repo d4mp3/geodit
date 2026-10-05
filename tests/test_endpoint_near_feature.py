@@ -260,14 +260,6 @@ def test_candidate_pair_limits_accept_equality_and_fail_atomically() -> None:
         )
     assert error.value.code == "validation_work_limit_exceeded"
 
-    with pytest.raises(TechnicalFailure) as error:
-        evaluate(
-            dataset,
-            _contract(),
-            resource_budget=replace(budget, max_total_spatial_candidate_pairs=3),
-        )
-    assert error.value.code == "validation_work_limit_exceeded"
-
 
 def test_total_candidate_limit_accumulates_across_rules() -> None:
     dataset = _dataset([LineString([(0, 0), (10, 0)])], [LineString([(0, 10), (10, 10)])])

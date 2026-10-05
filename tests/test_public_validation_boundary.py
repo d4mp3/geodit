@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Mapping, MutableMapping
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, replace
 from pathlib import Path
 from typing import cast
 
@@ -11,6 +11,7 @@ import pytest
 from geolint_core import (
     ArtifactGenerationError,
     ExecutionControl,
+    ExecutionProfile,
     Finding,
     InvalidValidationRequestError,
     ResourceBudget,
@@ -190,6 +191,43 @@ def test_invalid_resource_budget_values_are_rejected_as_invalid_request() -> Non
         )
 
     assert error.value.code == "invalid_resource_budget"
+
+
+@pytest.mark.parametrize(
+    ("per_item", "total"),
+    [
+        ("max_features_per_layer", "max_total_features"),
+        ("max_coordinates_per_feature", "max_total_coordinates"),
+        ("max_variable_width_value_bytes", "max_total_variable_width_bytes"),
+        ("max_spatial_candidate_pairs_per_rule", "max_total_spatial_candidate_pairs"),
+    ],
+)
+def test_resource_budget_per_item_limit_may_equal_but_not_exceed_its_total(
+    per_item: str, total: str
+) -> None:
+    baseline = ResourceBudget.phase01_local_v1()
+
+    equal = replace(baseline, **{per_item: 7, total: 7})
+    with pytest.raises(InvalidValidationRequestError) as error:
+        replace(baseline, **{per_item: 8, total: 7})
+
+    assert (getattr(equal, per_item), getattr(equal, total)) == (7, 7)
+    assert error.value.code == "inconsistent_resource_budget"
+    assert error.value.details == {
+        "field": per_item,
+        "value": 8,
+        "total_field": total,
+        "total_value": 7,
+    }
+
+
+def test_default_execution_profile_is_the_named_baseline_budget_with_a_600_second_deadline() -> (
+    None
+):
+    profile = ExecutionProfile.default()
+
+    assert profile.resource_budget == ResourceBudget.phase01_local_v1()
+    assert profile.execution_control == ExecutionControl(max_elapsed_seconds=600)
 
 
 def test_invalid_execution_control_values_are_rejected_as_invalid_request() -> None:

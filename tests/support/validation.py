@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import fields, replace
+from dataclasses import asdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -108,26 +108,7 @@ def validate_through_core_and_cli(
     with TemporaryDirectory(prefix="geolint-conformance-") as directory:
         contract_path = Path(directory) / "contract.yml"
         contract_path.write_bytes(contract)
-        # CLI profiles require per-item ceilings no greater than their totals.
-        # Clamping redundant ceilings preserves the set of admitted workloads.
-        cli_budget = replace(
-            resource_budget,
-            max_features_per_layer=min(
-                resource_budget.max_features_per_layer, resource_budget.max_total_features
-            ),
-            max_coordinates_per_feature=min(
-                resource_budget.max_coordinates_per_feature, resource_budget.max_total_coordinates
-            ),
-            max_variable_width_value_bytes=min(
-                resource_budget.max_variable_width_value_bytes,
-                resource_budget.max_total_variable_width_bytes,
-            ),
-            max_spatial_candidate_pairs_per_rule=min(
-                resource_budget.max_spatial_candidate_pairs_per_rule,
-                resource_budget.max_total_spatial_candidate_pairs,
-            ),
-        )
-        values = {field.name: getattr(cli_budget, field.name) for field in fields(cli_budget)}
+        values = asdict(resource_budget)
         values["max_archive_uncompressed_bytes"] = values.pop("max_expanded_archive_bytes")
         limits = [item for name, value in values.items() for item in ("--limit", f"{name}={value}")]
         cli = CliRunner().invoke(

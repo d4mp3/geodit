@@ -120,8 +120,11 @@ manifest are in `tests/gpkg_inspector.py` and `tests/corpus/gpkg_v1.json`.
 ### Execution controls
 
 The public core API requires a positive finite `ExecutionControl.max_elapsed_seconds` and accepts
-an optional cancellation token with `is_cancelled()`. The CLI uses the immutable
-`phase01-local-v1` budget and a 600-second deadline by default. A complete custom JSON profile
+an optional cancellation token with `is_cancelled()`. `ResourceBudget` rejects a per-item limit
+larger than its total with `InvalidValidationRequestError` code `inconsistent_resource_budget`.
+`ExecutionProfile.default()` provides the default Execution Profile: the immutable
+`phase01-local-v1` budget and a 600-second deadline, which the CLI uses unless told otherwise.
+A complete custom JSON profile
 can be selected with `--execution-profile profile.json`. It must contain exactly
 `execution_profile_schema_version: 1`, a `resource_budget` object with every limit, and an
 `execution_control` object with `max_elapsed_seconds`. Profile field names match the core

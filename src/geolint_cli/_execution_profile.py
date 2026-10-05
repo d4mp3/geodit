@@ -1,11 +1,16 @@
 from __future__ import annotations
 
 import json
-from dataclasses import fields, replace
+from dataclasses import asdict, fields
 from math import isfinite
 from pathlib import Path
 
-from geolint_core import ExecutionControl, InvalidValidationRequestError, ResourceBudget
+from geolint_core import (
+    ExecutionControl,
+    ExecutionProfile,
+    InvalidValidationRequestError,
+    ResourceBudget,
+)
 
 _PROFILE_SIZE_LIMIT = 1_048_576
 _ARCHIVE_FIELD = "max_archive_uncompressed_bytes"
@@ -91,16 +96,13 @@ def effective_execution_profile(
     path: Path | None,
     limits: list[str],
     max_elapsed_seconds: str | None,
-) -> tuple[ResourceBudget, ExecutionControl]:
+) -> ExecutionProfile:
     if path is None:
-        budget = ResourceBudget.phase01_local_v1()
-        deadline = 600.0
+        default = ExecutionProfile.default()
+        values = asdict(default.resource_budget)
+        deadline = default.execution_control.max_elapsed_seconds
     else:
         values, deadline = _profile_values(path)
-        try:
-            budget = ResourceBudget(**values)
-        except InvalidValidationRequestError as error:
-            raise ExecutionProfileError("Execution Profile is invalid.") from error
 
     overrides: dict[str, int] = {}
     for override in limits:
@@ -123,18 +125,19 @@ def effective_execution_profile(
     if _ARCHIVE_FIELD in overrides:
         overrides[_CORE_ARCHIVE_FIELD] = overrides.pop(_ARCHIVE_FIELD)
     try:
-        budget = replace(budget, **overrides)
         if max_elapsed_seconds is not None:
             deadline = float(max_elapsed_seconds)
         control = ExecutionControl(deadline)
     except (InvalidValidationRequestError, ValueError, OverflowError) as error:
         raise ExecutionProfileError("Execution Profile or override is invalid.") from error
 
-    if (
-        budget.max_features_per_layer > budget.max_total_features
-        or budget.max_coordinates_per_feature > budget.max_total_coordinates
-        or budget.max_variable_width_value_bytes > budget.max_total_variable_width_bytes
-        or budget.max_spatial_candidate_pairs_per_rule > budget.max_total_spatial_candidate_pairs
-    ):
-        raise ExecutionProfileError("Execution Profile has inconsistent resource limits.")
-    return budget, control
+    # Overrides apply before the budget exists, so they can repair an inconsistent profile.
+    try:
+        budget = ResourceBudget(**(values | overrides))
+    except InvalidValidationRequestError as error:
+        if error.code == "inconsistent_resource_budget":
+            raise ExecutionProfileError(
+                "Execution Profile has inconsistent resource limits."
+            ) from error
+        raise ExecutionProfileError("Execution Profile or override is invalid.") from error
+    return ExecutionProfile(budget, control)

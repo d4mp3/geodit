@@ -6,6 +6,13 @@ from typing import Protocol
 
 from geolint_core._errors import InvalidValidationRequestError
 
+_PER_ITEM_TOTALS = (
+    ("max_features_per_layer", "max_total_features"),
+    ("max_coordinates_per_feature", "max_total_coordinates"),
+    ("max_variable_width_value_bytes", "max_total_variable_width_bytes"),
+    ("max_spatial_candidate_pairs_per_rule", "max_total_spatial_candidate_pairs"),
+)
+
 
 class CancellationToken(Protocol):
     """Cooperative cancellation signal accepted by the public core boundary."""
@@ -41,6 +48,19 @@ class ResourceBudget:
                     "invalid_resource_budget",
                     "Resource Budget values must be positive finite integers.",
                     details={"field": limit.name, "value": value},
+                )
+        for per_item, total in _PER_ITEM_TOTALS:
+            value, total_value = getattr(self, per_item), getattr(self, total)
+            if value > total_value:
+                raise InvalidValidationRequestError(
+                    "inconsistent_resource_budget",
+                    "Resource Budget per-item limits must not exceed their totals.",
+                    details={
+                        "field": per_item,
+                        "value": value,
+                        "total_field": total,
+                        "total_value": total_value,
+                    },
                 )
 
     @classmethod
@@ -92,3 +112,17 @@ class ExecutionControl:
                 "Execution Control cancellation_token must expose is_cancelled().",
                 details={"field": "cancellation_token"},
             )
+
+
+@dataclass(frozen=True)
+class ExecutionProfile:
+    """Execution tuning for Validation Runs: a Resource Budget and Execution Control."""
+
+    resource_budget: ResourceBudget
+    execution_control: ExecutionControl
+
+    @classmethod
+    def default(cls) -> ExecutionProfile:
+        """Return the built-in Phase 01 local budget with a 600-second deadline."""
+
+        return cls(ResourceBudget.phase01_local_v1(), ExecutionControl(max_elapsed_seconds=600.0))

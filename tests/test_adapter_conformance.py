@@ -238,16 +238,16 @@ _OVER_COUNT_LIMITS = Layer(
 
 
 @pytest.mark.parametrize(
-    ("limit", "value", "workload"),
+    ("limits", "workload"),
     [
-        ("max_layers", 1, "layer"),
-        ("max_fields_per_layer", 1, "fields per layer"),
-        ("max_features_per_layer", 1, "features per layer"),
-        ("max_total_features", 2, "total features"),
+        ({"max_layers": 1}, "layer"),
+        ({"max_fields_per_layer": 1}, "fields per layer"),
+        ({"max_features_per_layer": 1}, "features per layer"),
+        ({"max_features_per_layer": 2, "max_total_features": 2}, "total features"),
     ],
 )
 def test_declared_counts_are_charged_before_any_data_is_materialised(
-    adapter: _Adapter, tmp_path: Path, limit: str, value: int, workload: str
+    adapter: _Adapter, tmp_path: Path, limits: dict[str, int], workload: str
 ) -> None:
     source = adapter.write(tmp_path / "input", (_OVER_DATA_LIMIT, _OVER_COUNT_LIMITS))
     data_limit = replace(ResourceBudget.phase01_local_v1(), max_variable_width_value_bytes=2)
@@ -258,6 +258,6 @@ def test_declared_counts_are_charged_before_any_data_is_materialised(
     )
 
     with pytest.raises(TechnicalFailure) as failure:
-        _read(source, replace(data_limit, **{limit: value}))
+        _read(source, replace(data_limit, **limits))
 
     assert (failure.value.code, failure.value.message) == _over_limit(workload)

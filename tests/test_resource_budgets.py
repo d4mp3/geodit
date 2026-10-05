@@ -51,10 +51,8 @@ def test_generated_delivery_package_workloads_fail_immediately_above_each_limit(
     generated_package_bytes: bytes,
     limited_field: str,
 ) -> None:
-    budget = replace(
-        ResourceBudget.phase01_local_v1(),
-        **{limited_field: WORKLOAD_AT_LIMITS[limited_field] - 1},
-    )
+    at_limits = replace(ResourceBudget.phase01_local_v1(), **WORKLOAD_AT_LIMITS)
+    budget = replace(at_limits, **{limited_field: WORKLOAD_AT_LIMITS[limited_field] - 1})
 
     with pytest.raises(TechnicalFailure) as error:
         validate_through_core_and_cli(

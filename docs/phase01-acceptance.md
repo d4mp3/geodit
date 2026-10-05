@@ -191,7 +191,7 @@ Every bold decision heading in #18 has a row, in specification order.
 | Failure separation | Public request tests; C failure families; native-fault tests; execution and artifact tests | Covered; no partial result on observed failure |
 | Resource Budget | Fourteen limits in public `ResourceBudget`; generated resource and candidate tests; E9 | Compact and full-scale boundary evidence passed on the selected candidate |
 | Execution control | `_execution.py`; `test_execution_control.py` | Cooperative checks covered; supervisor owns hard limits |
-| Built-in CLI Execution Profile | `phase01_local_v1`; CLI loader; immutable stress reference | All fourteen values and 600-second deadline compared |
+| Built-in CLI Execution Profile | Core `ExecutionProfile.default()`, the CLI baseline; immutable stress reference | All fourteen values and 600-second deadline compared |
 | Determinism boundary | J, C, E7, Unicode/binary64/order and endpoint batching tests | Selected overlap, locale/hash-seed/path/creation/filesystem/layer-discovery/native-candidate perturbations covered; limitations in E7 |
 | Result Provenance | `_provenance.py`; public manifest test; E8/E5 | Exact hashes, closed manifest and fingerprint covered; no run metadata |
 | Canonical JSON | Public serializer; RFC 8785 numeric/string expectations; J; E8 | Exact Linux goldens required; manifest/fingerprint drift blocks acceptance |
@@ -261,7 +261,7 @@ context or CLI service is part of this consumer boundary.
 | `write_findings_geopackage` | `(result: ValidationResult, destination: str \| Path, *, replace: bool = False) -> None`; explicit staged/verified atomic projection, G and publication tests |
 | `ValidationResult`, `Finding`, `RuleOutcome`, `ResultProvenance` | Frozen result values with recursively frozen Finding/provenance mappings, tuple collections and read-only summaries; public immutability tests |
 | `Verdict`, `Severity`, `RuleOutcomeStatus` | PASS/FAIL, four severities with `is_blocking`, completed/not-evaluated; public severity tests, C and J |
-| `ResourceBudget`, `ExecutionControl`, `CancellationToken` | Fourteen positive finite integer limits, named `phase01_local_v1()` factory, positive finite cooperative deadline and optional `is_cancelled()` signal; request, budget, control and stress tests |
+| `ResourceBudget`, `ExecutionControl`, `CancellationToken`, `ExecutionProfile` | Fourteen positive finite integer limits with each per-item limit no larger than its total, named `phase01_local_v1()` factory, positive finite cooperative deadline and optional `is_cancelled()` signal; `ExecutionProfile.default()` pairs the named budget with the 600-second deadline; request, budget, control and stress tests |
 | `InvalidValidationRequestError`, `ContractValidationError`, `TechnicalFailure`, `TechnicalFailureDiagnostic`, `ArtifactGenerationError` | Distinct typed failure families with safe codes/diagnostics; public request tests, C failures, native-fault/control/publication tests; artifact error also identifies artifact kind |
 | `__version__` | Engine release `0.1.0`; source-content build and compatibility fingerprint are separate provenance identities |
 

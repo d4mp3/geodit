@@ -33,6 +33,12 @@ COMPACT_LIMITS = {
     "max_spatial_candidate_pairs_per_rule": 256,
     "max_total_spatial_candidate_pairs": 640,
 }
+PER_ITEM_LIMITS = {
+    "max_total_features": "max_features_per_layer",
+    "max_total_coordinates": "max_coordinates_per_feature",
+    "max_total_variable_width_bytes": "max_variable_width_value_bytes",
+    "max_total_spatial_candidate_pairs": "max_spatial_candidate_pairs_per_rule",
+}
 
 
 @dataclass(frozen=True)

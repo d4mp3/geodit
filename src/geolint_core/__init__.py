@@ -9,7 +9,12 @@ from geolint_core._errors import (
     ContractValidationError,
     InvalidValidationRequestError,
 )
-from geolint_core._execution_profile import CancellationToken, ExecutionControl, ResourceBudget
+from geolint_core._execution_profile import (
+    CancellationToken,
+    ExecutionControl,
+    ExecutionProfile,
+    ResourceBudget,
+)
 from geolint_core._rule_outcome import RuleOutcomeStatus
 from geolint_core._severity import Severity
 from geolint_core._technical_failure import (
@@ -136,6 +141,7 @@ __all__ = [
     "CancellationToken",
     "ContractValidationError",
     "ExecutionControl",
+    "ExecutionProfile",
     "Finding",
     "InvalidValidationRequestError",
     "ResourceBudget",

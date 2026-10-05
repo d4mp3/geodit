@@ -15,14 +15,12 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 from typing import Any
 
-from geolint_cli._execution_profile import effective_execution_profile
 from geolint_core import (
-    ExecutionControl,
-    ResourceBudget,
+    ExecutionProfile,
     TechnicalFailure,
     serialize_validation_result_json,
 )
-from stress_cases import COMPACT_LIMITS, ROOT, generate_workload
+from stress_cases import COMPACT_LIMITS, PER_ITEM_LIMITS, ROOT, generate_workload
 from support.validation import validate, validate_through_core_and_cli
 
 REFERENCE = Path(__file__).with_name("stress_reference.json")
@@ -44,21 +42,26 @@ def memory_bytes() -> int | None:
 
 def check_ceiling(name: str, tier: str) -> dict[str, object]:
     started = perf_counter()
-    profile = ResourceBudget.phase01_local_v1()
-    limit = getattr(profile, name) if tier == "full" else COMPACT_LIMITS[name]
+    profile = ExecutionProfile.default()
+    baseline = profile.resource_budget
+    limit = getattr(baseline, name) if tier == "full" else COMPACT_LIMITS[name]
     with TemporaryDirectory(prefix="geolint-stress-") as directory:
         workload = generate_workload(Path(directory), name, limit)
         # Isolate this ceiling: some generated GPKGs necessarily exceed the source cap.
         budget = replace(
-            profile, max_source_bytes=max(profile.max_source_bytes, len(workload.package))
+            baseline, max_source_bytes=max(baseline.max_source_bytes, len(workload.package))
         )
+        if tier == "compact" and name in PER_ITEM_LIMITS:
+            # A compact total sits below the baseline per-item limit, which must not exceed it.
+            per_item = PER_ITEM_LIMITS[name]
+            budget = replace(budget, **{per_item: COMPACT_LIMITS[per_item]})
         results = []
         for ceiling in (limit + 1, limit):
             result = validate_through_core_and_cli(
                 workload.package,
                 workload.contract,
                 resource_budget=replace(budget, **{name: ceiling}),
-                execution_control=ExecutionControl(600),
+                execution_control=profile.execution_control,
             )
             assert len(result.findings) == workload.finding_count
             assert all(outcome.status == "completed" for outcome in result.rule_outcomes)
@@ -69,7 +72,7 @@ def check_ceiling(name: str, tier: str) -> dict[str, object]:
                 workload.package,
                 workload.contract,
                 resource_budget=replace(budget, **{name: limit - 1}),
-                execution_control=ExecutionControl(600),
+                execution_control=profile.execution_control,
             )
         except TechnicalFailure as error:
             assert error.code == "validation_work_limit_exceeded"
@@ -110,18 +113,18 @@ def environment_report() -> dict[str, Any]:
         "measurements_policy": "informational_no_sla",
     }
     try:
-        cli_budget, cli_control = effective_execution_profile(None, [], None)
-        report["execution_control"] = {"max_elapsed_seconds": cli_control.max_elapsed_seconds}
+        profile = ExecutionProfile.default()
+        deadline = profile.execution_control.max_elapsed_seconds
+        report["execution_control"] = {"max_elapsed_seconds": deadline}
         report["profile_matches_reference"] = (
-            asdict(ResourceBudget.phase01_local_v1()) == reference["resource_budget"]
-            and asdict(cli_budget) == reference["resource_budget"]
-            and cli_control.max_elapsed_seconds == reference["max_elapsed_seconds"]
+            asdict(profile.resource_budget) == reference["resource_budget"]
+            and deadline == reference["max_elapsed_seconds"]
         )
         result = validate(
             (ROOT / "packages" / "baseline.gpkg").read_bytes(),
             (ROOT / "contracts" / "reference.yml").read_bytes(),
-            resource_budget=cli_budget,
-            execution_control=cli_control,
+            resource_budget=profile.resource_budget,
+            execution_control=profile.execution_control,
         )
         manifest = json.loads(serialize_validation_result_json(result))["provenance"][
             "compatibility_manifest"
