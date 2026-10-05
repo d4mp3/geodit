@@ -27,6 +27,7 @@ from geolint_core._dataset import (
 )
 from geolint_core._dataset_artifact import read_dataset_artifact
 from support.dataset_artifacts import Layer, geopackage, shapefile_zip
+from support.workloads import WORKLOAD_AT_LIMITS, WORKLOAD_LAYERS
 
 
 @dataclass(frozen=True)
@@ -174,29 +175,6 @@ def test_equivalent_inputs_read_into_the_same_dataset_model(
     assert _logical_model(dataset) == _logical_model(_EXPECTED_MODEL)
 
 
-def _workload_layer(name: str) -> Layer:
-    return Layer(
-        name,
-        {"name": ["é", "é"], "sequence": [1, 2]},
-        [LineString([(0, 0), (1, 1), (2, 2)]), LineString([(3, 3), (4, 4), (5, 5)])],
-        geometry_type="LineString",
-    )
-
-
-_WORKLOAD = (_workload_layer("first"), _workload_layer("second"))
-# Exactly the workload of `_WORKLOAD`; "é" is two UTF-8 bytes.
-_WORKLOAD_AT_LIMITS = {
-    "max_layers": 2,
-    "max_fields_per_layer": 2,
-    "max_features_per_layer": 2,
-    "max_total_features": 4,
-    "max_coordinates_per_feature": 3,
-    "max_total_coordinates": 12,
-    "max_variable_width_value_bytes": 2,
-    "max_total_variable_width_bytes": 8,
-}
-
-
 def _over_limit(workload: str) -> tuple[str, str]:
     return (
         "validation_work_limit_exceeded",
@@ -221,9 +199,9 @@ def _over_limit(workload: str) -> tuple[str, str]:
 def test_a_dataset_artifact_over_a_resource_limit_fails_on_that_limit(
     adapter: _Adapter, tmp_path: Path, limit: str, workload: str
 ) -> None:
-    source = adapter.write(tmp_path / "input", _WORKLOAD)
+    source = adapter.write(tmp_path / "input", WORKLOAD_LAYERS)
     at_limits = replace(
-        ResourceBudget.phase01_local_v1(), max_source_bytes=len(source), **_WORKLOAD_AT_LIMITS
+        ResourceBudget.phase01_local_v1(), max_source_bytes=len(source), **WORKLOAD_AT_LIMITS
     )
     _read(source, at_limits)
 
