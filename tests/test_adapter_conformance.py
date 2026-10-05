@@ -1,8 +1,10 @@
 """Every Dataset Artifact adapter reads equivalent inputs into the same Dataset model.
 
 The suite observes adapters at Dataset Artifact reading, not through Rules, and states
-each expected model with the in-memory Dataset builder. An adapter joins it by adding a
-writer for equivalent inputs to `_ADAPTERS`; format quirks belong to per-adapter tests.
+each expected model with the in-memory Dataset builder. Only unreadable values are
+evaluated, because they fail when a Rule reads them rather than when they are read. An
+adapter joins the suite by adding its writers for equivalent inputs and its misread hook
+to `_ADAPTERS`; format quirks belong to per-adapter tests.
 """
 
 from __future__ import annotations
@@ -14,9 +16,10 @@ from typing import cast
 
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 from shapely import LineString, Point, Polygon, to_wkt
 
-from geolint_core import ResourceBudget, TechnicalFailure
+from geolint_core import ResourceBudget, TechnicalFailure, Verdict
 from geolint_core._dataset import (
     _Dataset,
     _LogicalType,
@@ -26,7 +29,16 @@ from geolint_core._dataset import (
     build_layer,
 )
 from geolint_core._dataset_artifact import read_dataset_artifact
-from support.dataset_artifacts import Layer, geopackage, shapefile_zip
+from support.contracts import contract, rule
+from support.dataset_artifacts import (
+    Layer,
+    geopackage,
+    misread_field,
+    shapefile_members,
+    shapefile_zip,
+    zip_archive,
+)
+from support.validation import evaluate
 from support.workloads import WORKLOAD_AT_LIMITS, WORKLOAD_LAYERS
 
 
@@ -35,6 +47,11 @@ class _Adapter:
     format: str
     # Creates `directory`, which does not exist yet, as `shapefile_zip` insists on doing.
     write: Callable[[Path, tuple[Layer, ...]], bytes]
+    # Replaces stored bytes in every file the format keeps, before any packaging.
+    write_edited: Callable[[Path, tuple[Layer, ...], bytes, bytes], bytes]
+    # Makes the adapter's reading library hand back these values for one field. No stored
+    # content yields a mistyped or unconvertible value, so only a misread can produce one.
+    misread_field: Callable[[pytest.MonkeyPatch, str, NDArray[np.generic]], None]
 
 
 def _write_geopackage(directory: Path, layers: tuple[Layer, ...]) -> bytes:
@@ -42,9 +59,27 @@ def _write_geopackage(directory: Path, layers: tuple[Layer, ...]) -> bytes:
     return geopackage(directory / "dataset.gpkg", *layers)
 
 
+def _write_edited_geopackage(
+    directory: Path, layers: tuple[Layer, ...], old: bytes, new: bytes
+) -> bytes:
+    return _write_geopackage(directory, layers).replace(old, new)
+
+
+def _write_edited_shapefile_zip(
+    directory: Path, layers: tuple[Layer, ...], old: bytes, new: bytes
+) -> bytes:
+    members = shapefile_members(directory, *layers)
+    return zip_archive({name: source.replace(old, new) for name, source in members.items()})
+
+
 _ADAPTERS = (
-    _Adapter("geopackage", _write_geopackage),
-    _Adapter("shapefile_zip", lambda directory, layers: shapefile_zip(directory, *layers)),
+    _Adapter("geopackage", _write_geopackage, _write_edited_geopackage, misread_field),
+    _Adapter(
+        "shapefile_zip",
+        lambda directory, layers: shapefile_zip(directory, *layers),
+        _write_edited_shapefile_zip,
+        misread_field,
+    ),
 )
 
 
@@ -261,3 +296,68 @@ def test_declared_counts_are_charged_before_any_data_is_materialised(
         _read(source, replace(data_limit, **limits))
 
     assert (failure.value.code, failure.value.message) == _over_limit(workload)
+
+
+_RECORDS = Layer(
+    "records",
+    {"code": ["a", "b"], "count": [1, 2]},
+    [Point(0, 0), Point(1, 1)],
+    geometry_type="Point",
+)
+
+
+def _records_contract(*, reading: str | None = None) -> bytes:
+    rules = [rule("records_required", "required_layers", "{layers: [records]}")]
+    if reading is not None:
+        rules += [
+            rule(
+                "field_required", "required_columns", "{layer: records, columns: [" + reading + "]}"
+            ),
+            rule(
+                "values_unique",
+                "unique_values",
+                "{layer: records, field: " + reading + ", null_policy: ignore}",
+            ),
+        ]
+    return contract(*rules)
+
+
+@pytest.mark.parametrize(
+    ("field_name", "values"),
+    [
+        pytest.param("code", np.asarray([b"a", b"b"], dtype=object), id="mistyped"),
+        pytest.param("count", np.asarray([1, "one"], dtype=object), id="unconvertible"),
+    ],
+)
+def test_an_unreadable_value_fails_only_a_rule_that_reads_it(
+    adapter: _Adapter,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    field_name: str,
+    values: NDArray[np.generic],
+) -> None:
+    source = adapter.write(tmp_path / "input", (_RECORDS,))
+    adapter.misread_field(monkeypatch, field_name, values)
+    dataset = _read(source)
+
+    assert evaluate(dataset, _records_contract()).verdict is Verdict.PASS
+    with pytest.raises(TechnicalFailure) as failure:
+        evaluate(dataset, _records_contract(reading=field_name))
+
+    assert (failure.value.code, failure.value.message) == (
+        "delivery_package_unreadable",
+        "Delivery Package field value has an invalid source representation.",
+    )
+
+
+def test_text_its_declared_encoding_cannot_decode_is_unreadable(
+    adapter: _Adapter, tmp_path: Path
+) -> None:
+    marker = b"undecodable"
+    layer = replace(_RECORDS, fields={"code": [marker.decode(), "b"]})
+    source = adapter.write_edited(tmp_path / "input", (layer,), marker, b"\xff" * len(marker))
+
+    with pytest.raises(TechnicalFailure) as failure:
+        _read(source)
+
+    assert failure.value.code == "delivery_package_unreadable"

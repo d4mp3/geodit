@@ -10,13 +10,13 @@ from tempfile import TemporaryDirectory
 import numpy as np
 import pyogrio
 from numpy.typing import NDArray
-from pyogrio.errors import DataLayerError, DataSourceError
-from shapely.errors import ShapelyError
 
-from geolint_core._dataset import _Layer
+from geolint_core._dataset import _DatasetArtifactReadingError, _Layer
 from geolint_core._dataset_artifact._adapter import _DatasetArtifactAdapter
 from geolint_core._dataset_artifact._ogr import (
+    OGR_READING_ERRORS,
     _GeometryValues,
+    _UnreadableOgrContent,
     preflight_layer_infos,
     read_layer,
 )
@@ -29,6 +29,8 @@ _SQLITE_HEADER = b"SQLite format 3\x00"
 _SQLITE_APPLICATION_ID_OFFSET = 68
 _GEOPACKAGE_APPLICATION_IDS = frozenset({b"GP10", b"GP11", b"GPKG"})
 _RESERVED_GEOPACKAGE_BINARY_FLAGS = 0b11000000
+_UNREADABLE_MESSAGE = "GeoPackage Delivery Package could not be read completely."
+_READING_ERRORS: tuple[type[Exception], ...] = (*OGR_READING_ERRORS, OSError, sqlite3.Error)
 
 
 def _recognizes(source: bytes) -> bool:
@@ -38,10 +40,7 @@ def _recognizes(source: bytes) -> bool:
 def _read(source: bytes, meter: _Meter) -> tuple[_Layer, ...]:
     application_id_end = _SQLITE_APPLICATION_ID_OFFSET + 4
     if len(source) < application_id_end:
-        raise TechnicalFailure(
-            "delivery_package_unreadable",
-            "GeoPackage Delivery Package could not be read completely.",
-        )
+        raise _DatasetArtifactReadingError(_UNREADABLE_MESSAGE)
     if source[_SQLITE_APPLICATION_ID_OFFSET:application_id_end] not in _GEOPACKAGE_APPLICATION_IDS:
         raise TechnicalFailure(
             "unsupported_package_format",
@@ -74,17 +73,8 @@ def _read(source: bytes, meter: _Meter) -> tuple[_Layer, ...]:
                 )
                 for layer_name, layer_info in zip(layer_names, layer_infos, strict=True)
             )
-    except (
-        DataLayerError,
-        DataSourceError,
-        OSError,
-        ShapelyError,
-        sqlite3.Error,
-    ) as error:
-        raise TechnicalFailure(
-            "delivery_package_unreadable",
-            "GeoPackage Delivery Package could not be read completely.",
-        ) from error
+    except _READING_ERRORS as error:
+        raise _DatasetArtifactReadingError(_UNREADABLE_MESSAGE) from error
 
 
 def _read_geometry_values(
@@ -102,7 +92,7 @@ def _read_geometry_values(
     fid_column = layer_info.get("fid_column")
     geometry_column = layer_info.get("geometry_name")
     if not isinstance(fid_column, str) or not isinstance(geometry_column, str):
-        raise DataLayerError("GeoPackage layer metadata is incomplete.")
+        raise _UnreadableOgrContent("GeoPackage layer metadata is incomplete.")
 
     query = (
         f"SELECT {_quote_identifier(fid_column)}, {_quote_identifier(geometry_column)} "
@@ -114,7 +104,7 @@ def _read_geometry_values(
             (layer_name, geometry_column),
         ).fetchall()
         if len(registered_srs_rows) != 1:
-            raise DataLayerError("GeoPackage geometry metadata is incomplete or ambiguous.")
+            raise _UnreadableOgrContent("GeoPackage geometry metadata is incomplete or ambiguous.")
         registered_srs_id = int(registered_srs_rows[0][0])
         source_geometry_by_fid: dict[int, tuple[bytes | None, int | None]] = {}
         for fid, value in connection.execute(query):
@@ -126,12 +116,14 @@ def _read_geometry_values(
             meter.charge_work()
             ordered_geometries.append(source_geometry_by_fid[int(fid)])
     except (KeyError, TypeError, ValueError) as error:
-        raise DataLayerError("GeoPackage feature order could not be reconstructed.") from error
+        raise _UnreadableOgrContent(
+            "GeoPackage feature order could not be reconstructed."
+        ) from error
     if any(
         geometry[1] is not None and geometry[1] != registered_srs_id
         for geometry in ordered_geometries
     ):
-        raise DataLayerError("GeoPackage geometry SRS identifier is inconsistent.")
+        raise _UnreadableOgrContent("GeoPackage geometry SRS identifier is inconsistent.")
     return _GeometryValues(
         wkb=np.asarray([geometry[0] for geometry in ordered_geometries], dtype=object),
     )
@@ -151,13 +143,13 @@ def _extract_geopackage_geometry(
     if value is None:
         return None, None
     if not isinstance(value, bytes):
-        raise DataLayerError("GeoPackage geometry value is not binary.")
+        raise _UnreadableOgrContent("GeoPackage geometry value is not binary.")
     if len(value) < 8 or value[:2] != b"GP" or value[2] != 0:
-        raise DataLayerError("GeoPackage geometry header is invalid.")
+        raise _UnreadableOgrContent("GeoPackage geometry header is invalid.")
 
     flags = value[3]
     if flags & _RESERVED_GEOPACKAGE_BINARY_FLAGS:
-        raise DataLayerError("GeoPackage geometry flags are invalid.")
+        raise _UnreadableOgrContent("GeoPackage geometry flags are invalid.")
     srs_id = int.from_bytes(
         value[4:8],
         byteorder="little" if flags & 1 else "big",
@@ -168,10 +160,10 @@ def _extract_geopackage_geometry(
     envelope_indicator = (flags >> 1) & 0b111
     envelope_coordinate_count = {0: 0, 1: 4, 2: 6, 3: 6, 4: 8}.get(envelope_indicator)
     if envelope_coordinate_count is None:
-        raise DataLayerError("GeoPackage geometry envelope is invalid.")
+        raise _UnreadableOgrContent("GeoPackage geometry envelope is invalid.")
     wkb_offset = 8 + envelope_coordinate_count * 8
     if len(value) <= wkb_offset:
-        raise DataLayerError("GeoPackage geometry payload is incomplete.")
+        raise _UnreadableOgrContent("GeoPackage geometry payload is incomplete.")
     return value[wkb_offset:], srs_id
 
 

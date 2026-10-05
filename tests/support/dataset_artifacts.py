@@ -13,6 +13,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import numpy as np
 import pyogrio.raw
+import pytest
 from numpy.typing import NDArray
 from shapely import to_wkb
 from shapely.geometry.base import BaseGeometry
@@ -92,6 +93,27 @@ def zip_archive(
                 for chunk in content:
                     stream.write(chunk)
     return buffer.getvalue()
+
+
+def misread_field(
+    monkeypatch: pytest.MonkeyPatch, field_name: str, values: NDArray[np.generic]
+) -> None:
+    """Make every native OGR read hand back `values` for the named field.
+
+    GDAL coerces every stored value to its field type, so only a misread yields a value an
+    adapter cannot canonicalise.
+    """
+
+    native_read = pyogrio.raw.read
+
+    def read(*args: object, **kwargs: object) -> tuple[object, object, object, object]:
+        metadata, fids, geometry, field_data = native_read(*args, **kwargs)
+        replaced = list(field_data)
+        # The native read returns fresh arrays, which the adapter may canonicalise in place.
+        replaced[list(metadata["fields"]).index(field_name)] = values.copy()
+        return metadata, fids, geometry, replaced
+
+    monkeypatch.setattr(pyogrio.raw, "read", read)
 
 
 def declare_json_column(path: Path, layer: str, column: str) -> None:

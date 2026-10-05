@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from geolint_core._dataset import _Dataset
+from geolint_core._dataset import _Dataset, _DatasetArtifactReadingError
 from geolint_core._facts import _FactSettlement
 from geolint_core._findings import _FindingsCollector
 from geolint_core._metering import _Meter
@@ -12,7 +12,11 @@ from geolint_core._result_assembly import (
 )
 from geolint_core._rule_outcome import RuleOutcomeStatus
 from geolint_core._rule_types._run import _RuleRun, _RunState
-from geolint_core._technical_failure import TechnicalFailure, unexpected_failure
+from geolint_core._technical_failure import (
+    TechnicalFailure,
+    unexpected_failure,
+    unreadable_dataset_artifact,
+)
 from geolint_core._validation_contract import ValidationContract
 from geolint_core._validation_contract._plan import _RulePlan
 from geolint_core._validation_contract._schema import _ValidationContract
@@ -43,6 +47,8 @@ def evaluate_dataset(
         return result
     except TechnicalFailure:
         raise
+    except _DatasetArtifactReadingError as error:
+        raise unreadable_dataset_artifact(error) from error
     except Exception as error:
         raise unexpected_failure(error) from error
 

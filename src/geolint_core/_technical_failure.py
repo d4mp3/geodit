@@ -4,6 +4,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
+from geolint_core._dataset import _DatasetArtifactReadingError
+
 
 @dataclass(frozen=True)
 class TechnicalFailureDiagnostic:
@@ -44,6 +46,12 @@ class TechnicalFailure(Exception):
     @property
     def diagnostic(self) -> TechnicalFailureDiagnostic | None:
         return self._diagnostic
+
+
+def unreadable_dataset_artifact(error: _DatasetArtifactReadingError) -> TechnicalFailure:
+    """The Technical Failure of every reading error, raised eagerly or by a lazy value."""
+
+    return TechnicalFailure("delivery_package_unreadable", error.message)
 
 
 def unexpected_failure(error: Exception) -> TechnicalFailure:

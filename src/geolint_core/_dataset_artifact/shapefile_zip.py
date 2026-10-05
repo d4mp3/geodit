@@ -13,14 +13,13 @@ from zipfile import BadZipFile, LargeZipFile, ZipFile, ZipInfo
 
 import numpy as np
 from numpy.typing import NDArray
-from pyogrio.errors import DataLayerError, DataSourceError
 from pyproj import CRS
 from pyproj.exceptions import CRSError
-from shapely.errors import ShapelyError
 
-from geolint_core._dataset import _CrsStatus, _Layer
+from geolint_core._dataset import _CrsStatus, _DatasetArtifactReadingError, _Layer
 from geolint_core._dataset_artifact._adapter import _DatasetArtifactAdapter
 from geolint_core._dataset_artifact._ogr import (
+    OGR_READING_ERRORS,
     _GeometryValues,
     preflight_layer_infos,
     read_layer,
@@ -29,6 +28,16 @@ from geolint_core._metering import _Meter
 from geolint_core._technical_failure import TechnicalFailure
 
 _ZIP_SIGNATURES = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")
+_READING_ERRORS: tuple[type[Exception], ...] = (
+    *OGR_READING_ERRORS,
+    BadZipFile,
+    EOFError,
+    LargeZipFile,
+    NotImplementedError,
+    OSError,
+    RuntimeError,
+    zlib.error,
+)
 _SHAPEFILE_EXTENSIONS = frozenset({".shp", ".shx", ".dbf", ".prj", ".cpg"})
 _REQUIRED_SHAPEFILE_EXTENSIONS = frozenset({".shp", ".shx", ".dbf"})
 _NAMED_DBF_ENCODINGS = frozenset(
@@ -101,21 +110,9 @@ def _read(source: bytes, meter: _Meter) -> tuple[_Layer, ...]:
                 )
     except TechnicalFailure:
         raise
-    except (
-        BadZipFile,
-        DataLayerError,
-        DataSourceError,
-        EOFError,
-        LargeZipFile,
-        NotImplementedError,
-        OSError,
-        RuntimeError,
-        ShapelyError,
-        zlib.error,
-    ) as error:
-        raise TechnicalFailure(
-            "delivery_package_unreadable",
-            "Shapefile ZIP Delivery Package could not be read completely.",
+    except _READING_ERRORS as error:
+        raise _DatasetArtifactReadingError(
+            "Shapefile ZIP Delivery Package could not be read completely."
         ) from error
 
 
@@ -124,10 +121,7 @@ def _validate_shapefile_archive(
 ) -> tuple[_ShapefileLayerMember, ...]:
     members = archive.infolist()
     if not members:
-        raise TechnicalFailure(
-            "delivery_package_unreadable",
-            "Shapefile ZIP has no archive entries.",
-        )
+        raise _DatasetArtifactReadingError("Shapefile ZIP has no archive entries.")
     meter.charge_archive(
         entries=len(members),
         expanded_bytes=sum(member.file_size for member in members),
@@ -144,9 +138,8 @@ def _validate_shapefile_archive(
         path_text = path.as_posix()
         casefolded_path = path_text.casefold()
         if path_text in seen_paths or casefolded_path in seen_casefolded_paths:
-            raise TechnicalFailure(
-                "delivery_package_unreadable",
-                "Shapefile ZIP contains duplicate or case-colliding member paths.",
+            raise _DatasetArtifactReadingError(
+                "Shapefile ZIP contains duplicate or case-colliding member paths."
             )
         seen_paths.add(path_text)
         seen_casefolded_paths.add(casefolded_path)
@@ -154,9 +147,8 @@ def _validate_shapefile_archive(
             continue
         extension = path.suffix.lower()
         if extension not in _SHAPEFILE_EXTENSIONS:
-            raise TechnicalFailure(
-                "delivery_package_unreadable",
-                "Shapefile ZIP contains unsupported archive content.",
+            raise _DatasetArtifactReadingError(
+                "Shapefile ZIP contains unsupported archive content."
             )
         component_sets.setdefault(path.with_suffix(""), set()).add(extension)
         if extension == ".shp":
@@ -173,16 +165,12 @@ def _validate_shapefile_archive(
     for stem, extensions in component_sets.items():
         meter.charge_work()
         if not _REQUIRED_SHAPEFILE_EXTENSIONS.issubset(extensions):
-            raise TechnicalFailure(
-                "delivery_package_unreadable",
-                "Shapefile ZIP contains incomplete or orphaned Shapefile components.",
+            raise _DatasetArtifactReadingError(
+                "Shapefile ZIP contains incomplete or orphaned Shapefile components."
             )
         layer_name = stem.name
         if not layer_name or layer_name.casefold() in seen_layer_names:
-            raise TechnicalFailure(
-                "delivery_package_unreadable",
-                "Shapefile ZIP contains ambiguous layer names.",
-            )
+            raise _DatasetArtifactReadingError("Shapefile ZIP contains ambiguous layer names.")
         seen_layer_names.add(layer_name.casefold())
         if stem in unusable_prj_stems:
             crs_status = _CrsStatus.UNUSABLE
@@ -198,10 +186,7 @@ def _validate_shapefile_archive(
         )
 
     if not layer_members:
-        raise TechnicalFailure(
-            "delivery_package_unreadable",
-            "Shapefile ZIP does not contain a complete Shapefile.",
-        )
+        raise _DatasetArtifactReadingError("Shapefile ZIP does not contain a complete Shapefile.")
     sorted_layers = tuple(
         sorted(
             layer_members,
@@ -229,10 +214,7 @@ def _validate_dbf_field_names(source: bytes) -> None:
     ]
     normalized_names = [name.lower() for name in names]
     if any(not name for name in names) or len(normalized_names) != len(set(normalized_names)):
-        raise TechnicalFailure(
-            "delivery_package_unreadable",
-            "Shapefile ZIP contains ambiguous field names.",
-        )
+        raise _DatasetArtifactReadingError("Shapefile ZIP contains ambiguous field names.")
 
 
 def _is_usable_prj(source: bytes) -> bool:
@@ -284,10 +266,7 @@ def _validated_member_path(member: ZipInfo) -> PurePosixPath:
         or member.flag_bits & 0x1
         or (member.create_system == 3 and file_type not in {0, stat.S_IFREG, stat.S_IFDIR})
     ):
-        raise TechnicalFailure(
-            "delivery_package_unreadable",
-            "Shapefile ZIP contains an unsafe archive member.",
-        )
+        raise _DatasetArtifactReadingError("Shapefile ZIP contains an unsafe archive member.")
     return path
 
 

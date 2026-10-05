@@ -1,8 +1,8 @@
 """Field values in representations the native reader should never produce.
 
 Each test replaces the field data the native read returns and asserts the public
-outcome, so a value only fails the Rule that reads it and the variable-width budget
-still runs value by value.
+outcome, so a value only fails the Rule that reads it, through the core and the CLI
+alike, and the variable-width budget still runs value by value.
 """
 
 from __future__ import annotations
@@ -13,14 +13,13 @@ from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
-import pyogrio.raw
 import pytest
 from numpy.typing import NDArray
 
 from geolint_core import ResourceBudget, TechnicalFailure, Verdict
 from support.contracts import contract, rule
-from support.dataset_artifacts import Layer, geopackage
-from support.validation import validate
+from support.dataset_artifacts import Layer, geopackage, misread_field
+from support.validation import validate, validate_through_core_and_cli
 
 
 def _records(values: NDArray[np.generic]) -> Layer:
@@ -59,19 +58,6 @@ def _contract_bytes(*, unique_values: bool) -> bytes:
     )
 
 
-def _read_field_values(monkeypatch: pytest.MonkeyPatch, values: NDArray[np.generic]) -> None:
-    native_read = pyogrio.raw.read
-
-    def read(*args: object, **kwargs: object) -> tuple[object, object, object, object]:
-        metadata, fids, geometry, field_data = native_read(*args, **kwargs)
-        replaced = list(field_data)
-        # The native read returns fresh arrays, which the adapter may canonicalise in place.
-        replaced[list(metadata["fields"]).index("value")] = values.copy()
-        return metadata, fids, geometry, replaced
-
-    monkeypatch.setattr(pyogrio.raw, "read", read)
-
-
 @pytest.mark.parametrize(
     ("binary", "values"),
     [
@@ -91,11 +77,15 @@ def test_a_mistyped_variable_width_value_fails_only_the_rule_that_reads_it(
         if binary
         else geopackage(tmp_path / "source.gpkg", _records(np.asarray(["a", "b"], dtype=object)))
     )
-    _read_field_values(monkeypatch, values)
+    misread_field(monkeypatch, "value", values)
 
-    unread = validate(package_bytes, _contract_bytes(unique_values=False))
+    _assert_only_the_reading_rule_fails(package_bytes)
+
+
+def _assert_only_the_reading_rule_fails(package_bytes: bytes) -> None:
+    unread = validate_through_core_and_cli(package_bytes, _contract_bytes(unique_values=False))
     with pytest.raises(TechnicalFailure) as error:
-        validate(package_bytes, _contract_bytes(unique_values=True))
+        validate_through_core_and_cli(package_bytes, _contract_bytes(unique_values=True))
 
     assert unread.verdict is Verdict.PASS
     assert error.value.code == "delivery_package_unreadable"
@@ -113,7 +103,7 @@ def test_a_variable_width_value_that_is_neither_text_nor_bytes_fails_the_read(
     package_bytes = geopackage(
         tmp_path / "source.gpkg", _records(np.asarray(["a", "b"], dtype=object))
     )
-    _read_field_values(monkeypatch, np.asarray(["a", value], dtype=object))
+    misread_field(monkeypatch, "value", np.asarray(["a", value], dtype=object))
 
     with pytest.raises(TechnicalFailure) as error:
         validate(package_bytes, _contract_bytes(unique_values=False))
@@ -129,7 +119,7 @@ def test_an_oversized_value_fails_before_a_later_value_is_inspected(
     package_bytes = geopackage(
         tmp_path / "source.gpkg", _records(np.asarray(["a", "b"], dtype=object))
     )
-    _read_field_values(monkeypatch, np.asarray(["abc", 1], dtype=object))
+    misread_field(monkeypatch, "value", np.asarray(["abc", 1], dtype=object))
     budget = replace(ResourceBudget.phase01_local_v1(), max_variable_width_value_bytes=2)
 
     with pytest.raises(TechnicalFailure) as error:
@@ -141,18 +131,17 @@ def test_an_oversized_value_fails_before_a_later_value_is_inspected(
     )
 
 
+@pytest.mark.parametrize(
+    "stored",
+    [np.asarray([1, 2], dtype=np.int64), np.asarray([0.5, 1.5], dtype=np.float64)],
+    ids=["integer", "real"],
+)
 def test_an_unconvertible_scalar_fails_only_the_rule_that_reads_it(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
+    stored: NDArray[np.generic],
 ) -> None:
-    package_bytes = geopackage(
-        tmp_path / "source.gpkg", _records(np.asarray([1, 2], dtype=np.int64))
-    )
-    _read_field_values(monkeypatch, np.asarray([1, "not an integer"], dtype=object))
+    package_bytes = geopackage(tmp_path / "source.gpkg", _records(stored))
+    misread_field(monkeypatch, "value", np.asarray([stored[0], "not a number"], dtype=object))
 
-    unread = validate(package_bytes, _contract_bytes(unique_values=False))
-    with pytest.raises(TechnicalFailure) as error:
-        validate(package_bytes, _contract_bytes(unique_values=True))
-
-    assert unread.verdict is Verdict.PASS
-    assert error.value.code == "engine_internal_error"
+    _assert_only_the_reading_rule_fails(package_bytes)

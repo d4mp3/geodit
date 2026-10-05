@@ -60,6 +60,20 @@ def test_no_internal_module_imports_from_the_package_root() -> None:
     assert offenders == []
 
 
+def test_only_dataset_artifact_adapters_import_pyogrio_errors() -> None:
+    adapters = _PACKAGE / "_dataset_artifact"
+    offenders = [
+        f"{path.relative_to(_PACKAGE)}:{node.lineno}"
+        for path in sorted(_PACKAGE.rglob("*.py"))
+        if not path.is_relative_to(adapters)
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.Import | ast.ImportFrom)
+        and "pyogrio.errors" in _imported_modules(node, path)
+    ]
+
+    assert offenders == []
+
+
 def test_the_package_root_has_no_type_checking_only_imports() -> None:
     tree = ast.parse(_ROOT.read_text(encoding="utf-8"))
     guarded = [

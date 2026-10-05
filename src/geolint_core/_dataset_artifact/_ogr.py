@@ -10,8 +10,9 @@ import numpy as np
 import pyogrio
 import pyogrio.raw
 from numpy.typing import NDArray
-from pyogrio.errors import DataLayerError
+from pyogrio.errors import DataLayerError, DataSourceError
 from shapely import from_wkb, get_num_coordinates
+from shapely.errors import ShapelyError
 from shapely.geometry.base import BaseGeometry
 
 from geolint_core._dataset import (
@@ -26,7 +27,21 @@ from geolint_core._dataset import (
     geometry_state,
 )
 from geolint_core._metering import _Meter
-from geolint_core._technical_failure import TechnicalFailure
+
+
+class _UnreadableOgrContent(Exception):
+    """Content the OGR adapter family found unreadable without a reading-library error."""
+
+
+# A text value its declared encoding cannot decode fails the whole native read, so pyogrio
+# raises a plain UnicodeDecodeError for unreadable content.
+OGR_READING_ERRORS: tuple[type[Exception], ...] = (
+    _UnreadableOgrContent,
+    DataLayerError,
+    DataSourceError,
+    ShapelyError,
+    UnicodeDecodeError,
+)
 
 
 @dataclass(frozen=True)
@@ -58,7 +73,7 @@ def preflight_layer_infos(
             or isinstance(feature_count, bool)
             or feature_count < 0
         ):
-            raise DataLayerError("Layer feature count is unavailable.")
+            raise _UnreadableOgrContent("Layer feature count is unavailable.")
         meter.charge_layer(fields=len(fields), features=feature_count)
         layer_infos.append(layer_info)
     return tuple(layer_infos)
@@ -84,7 +99,7 @@ def read_layer(
     fids = cast(NDArray[np.generic], fids_value)
     normalized_field_names = [str(field_name).casefold() for field_name in field_names]
     if len(normalized_field_names) != len(set(normalized_field_names)):
-        raise DataLayerError("Layer field names are ambiguous.")
+        raise _UnreadableOgrContent("Layer field names are ambiguous.")
     fields: list[_Field] = []
     for field_name, field_type, field_subtype, values in zip(
         field_names,
@@ -254,22 +269,13 @@ def _canonicalise_variable_width_values(
         elif isinstance(value, str):
             meter.charge_variable_width_value(len(value.encode("utf-8")))
             if binary:
-                values[index] = _UnreadableValue(_invalid_source_representation())
+                values[index] = _UnreadableValue()
         elif isinstance(value, bytes | bytearray | memoryview):
             meter.charge_variable_width_value(len(value))
-            values[index] = (
-                bytes(value) if binary else _UnreadableValue(_invalid_source_representation())
-            )
+            values[index] = bytes(value) if binary else _UnreadableValue()
         else:
-            raise DataLayerError("Variable-width field value has an invalid representation.")
+            raise _UnreadableOgrContent("Variable-width field value has an invalid representation.")
     return nulls
-
-
-def _invalid_source_representation() -> TechnicalFailure:
-    return TechnicalFailure(
-        "delivery_package_unreadable",
-        "Delivery Package field value has an invalid source representation.",
-    )
 
 
 def _converted(
@@ -291,10 +297,11 @@ def _converted(
 
 def _converted_value(value: object, convert: Callable[[Any], object]) -> object:
     # A value that cannot be converted fails only the Rule that reads it, never the read.
+    # Only conversion errors mark it unreadable; exhausted resources stay engine failures.
     try:
         return convert(value)
-    except Exception as error:
-        return _UnreadableValue(error)
+    except OverflowError, TypeError, ValueError:
+        return _UnreadableValue()
 
 
 def _time_text(value: object) -> object:

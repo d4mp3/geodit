@@ -8,7 +8,6 @@ from hashlib import sha256
 from pathlib import Path
 
 import numpy as np
-import pyogrio.raw
 import pytest
 from shapely import LineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
@@ -27,7 +26,13 @@ from geolint_core._dataset import (
     build_layer,
 )
 from support.contracts import contract, rule
-from support.dataset_artifacts import FieldValues, Layer, declare_json_column, geopackage
+from support.dataset_artifacts import (
+    FieldValues,
+    Layer,
+    declare_json_column,
+    geopackage,
+    misread_field,
+)
 from support.validation import evaluate, validate
 
 
@@ -366,23 +371,7 @@ def test_an_unreadable_in_memory_value_fails_evaluation_as_its_geopackage_fails(
     geopackage(path, Layer("records", {"code": ["a", "b"]}))
     with closing(sqlite3.connect(path)) as connection, connection:
         connection.execute('ALTER TABLE "records" ADD COLUMN "payload" BLOB')
-    native_read = pyogrio.raw.read
-
-    def read_text_as_binary(*args: object, **kwargs: object) -> tuple[object, ...]:
-        # GDAL itself reads text stored in a BLOB column as bytes, so only a mistyped
-        # native read makes the adapter keep an unreadable value.
-        metadata, fids, geometry, field_data = native_read(*args, **kwargs)
-        replaced = list(field_data)
-        replaced[list(metadata["fields"]).index("payload")] = np.asarray(
-            ["text", None], dtype=object
-        )
-        return metadata, fids, geometry, replaced
-
-    monkeypatch.setattr(pyogrio.raw, "read", read_text_as_binary)
-    unreadable = TechnicalFailure(
-        "delivery_package_unreadable",
-        "Delivery Package field value has an invalid source representation.",
-    )
+    misread_field(monkeypatch, "payload", np.asarray(["text", None], dtype=object))
     dataset = build_dataset(
         build_layer(
             "records",
@@ -396,7 +385,7 @@ def test_an_unreadable_in_memory_value_fails_evaluation_as_its_geopackage_fails(
                 build_field(
                     "payload",
                     _LogicalType.BINARY,
-                    [_UnreadableValue(unreadable), None],
+                    [_UnreadableValue(), None],
                     source_type=_SourceType("OFTBinary", "OFSTNone"),
                 ),
             ],

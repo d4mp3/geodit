@@ -49,15 +49,30 @@ class _SourceType:
 type _FieldValue = bool | int | float | str | bytes
 
 
-@dataclass(frozen=True)
-class _UnreadableValue:
-    """A value its adapter could not canonicalise.
+class _DatasetArtifactReadingError(Exception):
+    """Dataset Artifact content that cannot be read.
 
-    Reading it raises the failure its source representation caused, so only a Rule that
-    reads the value fails, exactly when it reads it.
+    Adapters raise it instead of any reading-library exception, so a library's error types
+    never become domain errors. `message` is the display-safe text of the Technical Failure
+    the core states for it.
     """
 
-    error: Exception
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self._message = message
+
+    @property
+    def message(self) -> str:
+        return self._message
+
+
+@dataclass(frozen=True)
+class _UnreadableValue:
+    """A value its adapter could not canonicalise, whether mistyped or unconvertible.
+
+    Reading it raises a reading error, so only a Rule that reads the value fails, exactly
+    when it reads it.
+    """
 
 
 @dataclass(frozen=True)
@@ -83,7 +98,9 @@ class _Field:
             raise AssertionError(f"field {self.name!r} has no value at feature {index}")
         value = self.values[index]
         if isinstance(value, _UnreadableValue):
-            raise value.error
+            raise _DatasetArtifactReadingError(
+                "Delivery Package field value has an invalid source representation."
+            )
         if self.values.dtype.kind == "M":
             return str(value)
         # Only NumPy scalars have `item`; object-array elements are Python values already.
