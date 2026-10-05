@@ -19,11 +19,21 @@ from geolint_core import (
     RuleOutcomeStatus,
     Severity,
     TechnicalFailure,
+    ValidationContract,
     ValidationResult,
     Verdict,
+    load_validation_contract,
+    serialize_validation_result_json,
     validate_delivery_package,
 )
-from support.validation import validate
+from support.contracts import contract, rule
+from support.dataset_artifacts import Layer, geopackage
+from support.validation import DEADLINE_SECONDS, validate
+
+
+@pytest.fixture
+def checked_contract(valid_contract_bytes: bytes) -> ValidationContract:
+    return load_validation_contract(valid_contract_bytes)
 
 
 def test_package_root_exports_public_validation_boundary() -> None:
@@ -57,11 +67,13 @@ def test_every_severity_declares_whether_it_blocks_the_verdict() -> None:
     assert {severity: severity.is_blocking for severity in Severity} == expected
 
 
-def test_invalid_delivery_package_bytes_are_rejected_as_invalid_request() -> None:
+def test_invalid_delivery_package_bytes_are_rejected_as_invalid_request(
+    checked_contract: ValidationContract,
+) -> None:
     with pytest.raises(InvalidValidationRequestError) as error:
         validate_delivery_package(
             b"",
-            b"schema_version: 1\n",
+            checked_contract,
             resource_budget=ResourceBudget.phase01_local_v1(),
             execution_control=ExecutionControl(max_elapsed_seconds=1.0),
         )
@@ -69,23 +81,31 @@ def test_invalid_delivery_package_bytes_are_rejected_as_invalid_request() -> Non
     assert error.value.code == "invalid_delivery_package_bytes"
 
 
-def test_invalid_validation_contract_bytes_are_rejected_as_invalid_request() -> None:
+@pytest.mark.parametrize(
+    "unchecked",
+    [contract(rule("lines_required", "required_layers", "{layers: [lines]}")), b"", None],
+    ids=["valid-contract-bytes", "empty-bytes", "none"],
+)
+def test_only_a_checked_validation_contract_is_accepted(unchecked: object) -> None:
     with pytest.raises(InvalidValidationRequestError) as error:
         validate_delivery_package(
             b"PK\x03\x04",
-            b"",
+            cast(ValidationContract, unchecked),
             resource_budget=ResourceBudget.phase01_local_v1(),
             execution_control=ExecutionControl(max_elapsed_seconds=1.0),
         )
 
-    assert error.value.code == "invalid_validation_contract_bytes"
+    assert error.value.code == "invalid_validation_contract"
+    assert error.value.details == {"field": "validation_contract"}
 
 
-def test_non_bytes_inputs_are_rejected_as_invalid_request() -> None:
+def test_non_bytes_inputs_are_rejected_as_invalid_request(
+    checked_contract: ValidationContract,
+) -> None:
     with pytest.raises(InvalidValidationRequestError) as error:
         validate_delivery_package(
             bytearray(b"PK\x03\x04"),  # type: ignore[arg-type]
-            b"schema_version: 1\n",
+            checked_contract,
             resource_budget=ResourceBudget.phase01_local_v1(),
             execution_control=ExecutionControl(max_elapsed_seconds=1.0),
         )
@@ -93,24 +113,61 @@ def test_non_bytes_inputs_are_rejected_as_invalid_request() -> None:
     assert error.value.code == "invalid_delivery_package_bytes"
 
 
-def test_invalid_request_control_objects_are_rejected_at_boundary() -> None:
+def test_invalid_request_control_objects_are_rejected_at_boundary(
+    checked_contract: ValidationContract,
+) -> None:
     with pytest.raises(InvalidValidationRequestError) as budget_error:
         validate_delivery_package(
             b"PK\x03\x04",
-            b"schema_version: 1\n",
+            checked_contract,
             resource_budget="not a resource budget",  # type: ignore[arg-type]
             execution_control=ExecutionControl(max_elapsed_seconds=1.0),
         )
     with pytest.raises(InvalidValidationRequestError) as control_error:
         validate_delivery_package(
             b"PK\x03\x04",
-            b"schema_version: 1\n",
+            checked_contract,
             resource_budget=ResourceBudget.phase01_local_v1(),
             execution_control="not execution control",  # type: ignore[arg-type]
         )
 
     assert budget_error.value.code == "invalid_resource_budget"
     assert control_error.value.code == "invalid_execution_control"
+
+
+def test_one_checked_contract_validates_many_dataset_artifacts_like_a_fresh_load(
+    tmp_path: Path, valid_contract_bytes: bytes
+) -> None:
+    lines = Layer("lines", {"value": ["value"]})
+    points = Layer("points", {"value": ["value"]})
+    artifacts = (
+        geopackage(tmp_path / "lines.gpkg", lines),
+        geopackage(tmp_path / "points.gpkg", points),
+    )
+    checked = load_validation_contract(valid_contract_bytes)
+
+    def validate_against(contract: ValidationContract, artifact: bytes) -> ValidationResult:
+        return validate_delivery_package(
+            artifact,
+            contract,
+            resource_budget=ResourceBudget.phase01_local_v1(),
+            execution_control=ExecutionControl(DEADLINE_SECONDS),
+        )
+
+    reused = [validate_against(checked, artifact) for artifact in artifacts]
+    fresh = [
+        validate_against(load_validation_contract(valid_contract_bytes), artifact)
+        for artifact in artifacts
+    ]
+
+    assert [result.verdict for result in reused] == [Verdict.PASS, Verdict.FAIL]
+    assert reused == fresh
+    assert [serialize_validation_result_json(result) for result in reused] == [
+        serialize_validation_result_json(result) for result in fresh
+    ]
+    assert {result.provenance.validation_contract_sha256 for result in reused} == {
+        checked.content_sha256
+    }
 
 
 def test_invalid_resource_budget_values_are_rejected_as_invalid_request() -> None:

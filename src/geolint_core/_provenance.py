@@ -12,16 +12,13 @@ import shapely
 
 from geolint_core._dataset import _Dataset
 from geolint_core._technical_failure import TechnicalFailure
-from geolint_core._validation_contract._schema import _ValidationContract
+from geolint_core._validation_contract import ValidationContract
 from geolint_core._validation_result import ResultProvenance
 from geolint_core._version import __version__
 
 
 def build_result_provenance(
-    contract: _ValidationContract,
-    dataset: _Dataset,
-    *,
-    validation_contract_sha256: str,
+    validation_contract: ValidationContract, dataset: _Dataset
 ) -> ResultProvenance:
     try:
         engine_build_sha256, compatibility_manifest, compatibility_fingerprint = (
@@ -33,7 +30,7 @@ def build_result_provenance(
         ) from error
     return ResultProvenance(
         delivery_package_sha256=dataset.content_sha256,
-        validation_contract_sha256=validation_contract_sha256,
+        validation_contract_sha256=validation_contract.content_sha256,
         engine_name="geolint_core",
         engine_version=__version__,
         engine_build_sha256=engine_build_sha256,
@@ -41,10 +38,10 @@ def build_result_provenance(
         compatibility_fingerprint=compatibility_fingerprint,
         details={
             "delivery_package_format": dataset.format,
-            "validation_contract_schema_version": contract.schema_version,
-            "validation_contract_id": contract.contract_id,
-            "validation_contract_version": contract.contract_version,
-            "geometry_crs": contract.expected_crs,
+            "validation_contract_schema_version": validation_contract.schema_version,
+            "validation_contract_id": validation_contract.contract_id,
+            "validation_contract_version": validation_contract.contract_version,
+            "geometry_crs": validation_contract.expected_crs,
         },
     )
 

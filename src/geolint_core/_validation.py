@@ -76,11 +76,7 @@ def evaluate_dataset(
         evaluation = _evaluate_rule_plan(
             plan, contract, dataset, resource_budget=resource_budget, guard=guard
         )
-        provenance = build_result_provenance(
-            contract,
-            dataset,
-            validation_contract_sha256=validation_contract._content_sha256,
-        )
+        provenance = build_result_provenance(validation_contract, dataset)
         result = assemble_validation_result(plan, evaluation, provenance)
         guard.check()
         return result

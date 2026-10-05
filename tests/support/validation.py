@@ -36,12 +36,12 @@ def validate(
     resource_budget: ResourceBudget | None = None,
     execution_control: ExecutionControl | None = None,
 ) -> ValidationResult:
-    """Validate through the public core with the baseline ResourceBudget and a deadline."""
+    """Load and validate through the public core with the baseline budget and a deadline."""
 
     resource_budget, execution_control = _baseline(resource_budget, execution_control)
     return validate_delivery_package(
         package,
-        contract,
+        load_validation_contract(contract),
         resource_budget=resource_budget,
         execution_control=execution_control,
     )

@@ -39,7 +39,7 @@ def run_local_validation(
         raise ContractAccessFailure("Validation Contract could not be read.") from error
     if not contract_bytes:
         raise ContractAccessFailure("Validation Contract is empty.")
-    load_validation_contract(contract_bytes)
+    validation_contract = load_validation_contract(contract_bytes)
     read_limit = min(resource_budget.max_source_bytes + 1, sys.maxsize)
     try:
         if delivery_package_path == Path("-"):
@@ -58,7 +58,7 @@ def run_local_validation(
         )
     result = validate_delivery_package(
         delivery_package_bytes,
-        contract_bytes,
+        validation_contract,
         resource_budget=resource_budget,
         execution_control=replace(execution_control, cancellation_token=cancellation_token),
     )

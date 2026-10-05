@@ -21,6 +21,28 @@ class ValidationContract:
     _content_sha256: str = field(repr=False)
 
     @property
+    def content_sha256(self) -> str:
+        """The SHA-256 of the exact bytes loaded, as Result Provenance records it."""
+
+        return self._content_sha256
+
+    @property
+    def contract_id(self) -> str:
+        return self._contract.contract_id
+
+    @property
+    def contract_version(self) -> str:
+        return self._contract.contract_version
+
+    @property
+    def schema_version(self) -> int:
+        return self._contract.schema_version
+
+    @property
+    def expected_crs(self) -> str:
+        return self._contract.expected_crs
+
+    @property
     def rule_types(self) -> Mapping[str, str]:
         """Map each declared Rule identifier to its Rule Type, in declaration order."""
 

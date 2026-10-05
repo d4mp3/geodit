@@ -43,6 +43,47 @@ def test_valid_contract_exposes_its_rule_identifiers_and_rule_types_in_declarati
     ]
 
 
+def test_valid_contract_exposes_its_content_identity_and_contract_details() -> None:
+    source = (
+        b"schema_version: 1\n"
+        b"contract_id: roads-acceptance\n"
+        b"contract_version: 2.3.1\n"
+        b"expected_crs: EPSG:2180\n"
+        b"rules:\n"
+        b"  - rule_id: lines_required\n"
+        b"    type: required_layers\n"
+        b"    severity: error\n"
+        b"    suggested_action: Add lines.\n"
+        b"    config: {layers: [lines]}\n"
+    )
+
+    loaded = load_validation_contract(source)
+
+    # Computed with `sha256sum` over the source above.
+    assert loaded.content_sha256 == (
+        "sha256:832b5c3ee59430c19da6fb0774806b2128f8c65eb5339412f5bad748a53c0b7c"
+    )
+    assert (
+        loaded.contract_id,
+        loaded.contract_version,
+        loaded.schema_version,
+        loaded.expected_crs,
+    ) == ("roads-acceptance", "2.3.1", 1, "EPSG:2180")
+
+
+def test_content_identity_distinguishes_bytes_that_declare_the_same_contract() -> None:
+    reformatted = _CONTRACT.replace(b"rules:\n", b"rules:  # declared Rules\n")
+
+    assert (
+        load_validation_contract(reformatted).rule_types
+        == load_validation_contract(_CONTRACT).rule_types
+    )
+    assert (
+        load_validation_contract(reformatted).content_sha256
+        != load_validation_contract(_CONTRACT).content_sha256
+    )
+
+
 def test_validation_contract_is_immutable_through_its_public_interface() -> None:
     loaded = load_validation_contract(_CONTRACT)
 

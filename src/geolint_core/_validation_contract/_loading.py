@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Callable
 from hashlib import sha256
 from typing import cast
 
@@ -13,9 +12,7 @@ from geolint_core._validation_contract._plan import compile_rule_plan
 from geolint_core._validation_contract._schema import read_contract
 
 
-def check_validation_contract(
-    source: bytes, *, before_planning: Callable[[], None]
-) -> ValidationContract:
+def check_validation_contract(source: bytes) -> ValidationContract:
     """Decide every Contract Validation Failure of the source, or return the checked contract.
 
     Structural diagnostics stop loading; schema, configuration and need diagnostics are
@@ -29,7 +26,6 @@ def check_validation_contract(
     diagnostics = [*document.diagnostics, *diagnostics, *_unmet_needs(document.data)]
     if diagnostics or contract is None:
         _raise_contract_error(diagnostics)
-    before_planning()
     return ValidationContract(
         contract, compile_rule_plan(contract), f"sha256:{sha256(source).hexdigest()}"
     )

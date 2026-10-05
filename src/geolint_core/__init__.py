@@ -39,7 +39,7 @@ def load_validation_contract(validation_contract_bytes: bytes) -> ValidationCont
     try:
         from geolint_core._validation_contract._loading import check_validation_contract
 
-        return check_validation_contract(validation_contract_bytes, before_planning=lambda: None)
+        return check_validation_contract(validation_contract_bytes)
     except ContractValidationError:
         raise
     except Exception as error:
@@ -48,23 +48,24 @@ def load_validation_contract(validation_contract_bytes: bytes) -> ValidationCont
 
 def validate_delivery_package(
     delivery_package_bytes: bytes,
-    validation_contract_bytes: bytes,
+    validation_contract: ValidationContract,
     *,
     resource_budget: ResourceBudget,
     execution_control: ExecutionControl,
 ) -> ValidationResult:
-    """Validate immutable Delivery Package bytes against Validation Contract bytes."""
+    """Validate immutable Delivery Package bytes against a checked Validation Contract."""
 
     _validate_request_bytes(
         delivery_package_bytes,
         field_name="delivery_package_bytes",
         code="invalid_delivery_package_bytes",
     )
-    _validate_request_bytes(
-        validation_contract_bytes,
-        field_name="validation_contract_bytes",
-        code="invalid_validation_contract_bytes",
-    )
+    if not isinstance(validation_contract, ValidationContract):
+        raise InvalidValidationRequestError(
+            "invalid_validation_contract",
+            "validation_contract must be a ValidationContract from load_validation_contract.",
+            details={"field": "validation_contract"},
+        )
     if not isinstance(resource_budget, ResourceBudget):
         raise InvalidValidationRequestError(
             "invalid_resource_budget",
@@ -83,21 +84,15 @@ def validate_delivery_package(
         from geolint_core._dataset_artifact import read_dataset_artifact
         from geolint_core._execution import _ExecutionGuard
         from geolint_core._validation import evaluate_dataset
-        from geolint_core._validation_contract._loading import check_validation_contract
 
         guard = _ExecutionGuard(execution_control)
-        guard.check()
-        # A deadline or cancellation observed after parsing still wins over planning diagnostics.
-        validation_contract = check_validation_contract(
-            validation_contract_bytes, before_planning=guard.check
-        )
         guard.check()
         dataset = read_dataset_artifact(delivery_package_bytes, resource_budget, guard=guard)
         guard.check()
         return evaluate_dataset(
             validation_contract, dataset, resource_budget=resource_budget, guard=guard
         )
-    except ContractValidationError, TechnicalFailure:
+    except TechnicalFailure:
         raise
     except Exception as error:
         raise unexpected_failure(error) from error

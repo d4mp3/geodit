@@ -174,7 +174,7 @@ Every bold decision heading in #18 has a row, in specification order.
 | Decision | Implementation / evidence | Assessment |
 | --- | --- | --- |
 | Domain boundary | `CONTEXT.md`; package-root API; `pyproject.toml` | Inspected; Local Validation has no Formal Validation authority |
-| Public core seam | `validate_delivery_package(bytes, bytes, *, resource_budget, execution_control)`; C | Public behavior covered |
+| Public core seam | `load_validation_contract(bytes)`, then `validate_delivery_package(bytes, ValidationContract, *, resource_budget, execution_control)`; C | Public behavior covered |
 | Public types and failures | Package-root `__all__`; frozen values, enums, tuples, recursive result mapping freezing; public boundary tests | Covered for supported public interfaces |
 | Validation Contract schema v1 | Declared contract schema in `_validation_contract/_schema.py`; contract-loading, contract schema and Boundary tests | Covered |
 | Rule declaration envelope | Strict type-specific declarations; contract-loading/dependency tests | Covered |
@@ -254,7 +254,9 @@ context or CLI service is part of this consumer boundary.
 
 | Public names | Consumer contract / evidence |
 | --- | --- |
-| `validate_delivery_package` | Synchronous `(delivery_package_bytes: bytes, validation_contract_bytes: bytes, *, resource_budget: ResourceBudget, execution_control: ExecutionControl) -> ValidationResult`; public request-boundary tests and every C case |
+| `load_validation_contract` | `(validation_contract_bytes: bytes) -> ValidationContract`; bounded by the contract source limits, takes no Execution Control; public contract-loading tests |
+| `ValidationContract` | Checked, immutable contract exposing `content_sha256`, `contract_id`, `contract_version`, `schema_version`, `expected_crs` and `rule_types`; reusable across Validation Runs; public contract-loading and request-boundary tests |
+| `validate_delivery_package` | Synchronous `(delivery_package_bytes: bytes, validation_contract: ValidationContract, *, resource_budget: ResourceBudget, execution_control: ExecutionControl) -> ValidationResult`; public request-boundary tests and every C case |
 | `serialize_validation_result_json` | `(result: ValidationResult) -> bytes`; complete canonical result, J and C |
 | `write_findings_geopackage` | `(result: ValidationResult, destination: str \| Path, *, replace: bool = False) -> None`; explicit staged/verified atomic projection, G and publication tests |
 | `ValidationResult`, `Finding`, `RuleOutcome`, `ResultProvenance` | Frozen result values with recursively frozen Finding/provenance mappings, tuple collections and read-only summaries; public immutability tests |
@@ -264,11 +266,12 @@ context or CLI service is part of this consumer boundary.
 | `__version__` | Engine release `0.1.0`; source-content build and compatibility fingerprint are separate provenance identities |
 
 Invalid Python requests fail before validation. A structurally or semantically
-invalid Validation Contract fails before package ingestion, subject to an
-already observed deadline/cancellation. Input, engine and interruption failures
-expose no Validation Result. Artifact generation consumes a completed result;
-its failure cannot change the Verdict. CLI exit codes, safe presentation and
-filesystem policies belong to the adapter and are covered separately by A.
+invalid Validation Contract fails while loading, before any validation starts;
+deadline and cancellation are observed from the start of validation. Input,
+engine and interruption failures expose no Validation Result. Artifact
+generation consumes a completed result; its failure cannot change the Verdict.
+CLI exit codes, safe presentation and filesystem policies belong to the adapter
+and are covered separately by A.
 
 ### Certified destination
 

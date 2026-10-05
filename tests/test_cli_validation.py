@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from hashlib import sha256
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 
 import geolint_core
+import geolint_core._validation_contract._loading as loading
 from geolint_cli.main import click_cli as cli
 from support.contracts import contract, rule
 from support.dataset_artifacts import Layer, geopackage
@@ -141,6 +144,32 @@ def test_v_alias_emits_required_layers_fail(tmp_path: Path) -> None:
     )
     assert not result.stdout_bytes.endswith(b"\n")
     assert result.stderr_bytes == b""
+
+
+def test_validate_parses_and_plans_the_contract_exactly_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    delivery_path = tmp_path / "delivery.gpkg"
+    contract_path = tmp_path / "contract.yml"
+    geopackage(delivery_path, _layer("lines"))
+    contract_path.write_bytes(_contract_bytes())
+    calls: list[str] = []
+
+    def counted[**P, R](name: str, function: Callable[P, R]) -> Callable[P, R]:
+        def call(*args: P.args, **kwargs: P.kwargs) -> R:
+            calls.append(name)
+            return function(*args, **kwargs)
+
+        return call
+
+    # Parsing and planning have no public trace, so the loading pipeline is observed directly.
+    for name in ("read_untrusted_yaml", "compile_rule_plan"):
+        monkeypatch.setattr(loading, name, counted(name, getattr(loading, name)))
+
+    result = CliRunner().invoke(cli, ["validate", str(delivery_path), "-c", str(contract_path)])
+
+    assert result.exit_code == 0, result.stderr
+    assert calls == ["read_untrusted_yaml", "compile_rule_plan"]
 
 
 def test_invalid_contract_is_distinct_from_a_completed_fail(tmp_path: Path) -> None:
