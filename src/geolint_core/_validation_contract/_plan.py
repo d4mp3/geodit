@@ -4,7 +4,7 @@ from collections import defaultdict
 from dataclasses import dataclass, replace
 from typing import Any, Final
 
-from geolint_core._diagnostics import _Diagnostic, _raise_contract_error
+from geolint_core._contract_validation_failure import _Diagnostic, _raise_contract_error
 from geolint_core._facts import _Fact, _FactKind, _FactProviders
 from geolint_core._rule_types._rule_type import _DeclaredRule
 from geolint_core._validation_contract._schema import _ValidationContract

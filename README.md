@@ -120,6 +120,18 @@ vocabulary of the format named in provenance, such as `{"name": "OFTString",
 "subtype": "OFSTNone"}` for GeoPackage and Shapefile ZIP. Result schema version 2
 replaced version 1 outright; the engine no longer emits version 1 documents.
 
+Schema version 2 is one deliberate break, shipped with engine release `0.2.0`.
+`result_schema_version`, the Findings GeoPackage `artifact_schema_version` and
+`cli_error_schema_version` are all 2, and none of their version 1 forms is
+produced any more. The public names moved to the Dataset Artifact vocabulary
+without deprecated aliases: `validate_dataset_artifact` with
+`dataset_artifact_bytes`, Result Provenance `dataset_artifact_sha256`, the
+Technical Failure codes `dataset_artifact_unreadable` and
+`unsupported_dataset_artifact_format`, the CLI's `dataset_artifact_access_failed`
+and its `DATASET_ARTIFACT` argument, and `ResourceBudget.max_archive_uncompressed_bytes`.
+Exit codes and the Execution Profile format (`execution_profile_schema_version` 1)
+are unchanged.
+
 The Python `ValidationResult` is typed rather than shaped like the document: a
 Finding's `target` is a `DatasetTarget`, `LayerTarget`, `FieldTarget` or
 `FeatureTarget` (with its feature index), `diagnostic_geometry` is a `Point` or
@@ -227,3 +239,6 @@ and informational native-stack, wall-clock and RSS reports.
 [The Phase 01 acceptance audit](docs/phase01-acceptance.md) maps the accepted
 requirements to implementation and evidence, records release-gate discrepancies,
 and states the compatibility boundary for editable consumers.
+[The Phase 1 acceptance audit](docs/core-phase1-acceptance.md) does the same for the
+format-independent core seams and result schema version 2, and lists what
+Phase 1 left out of scope.

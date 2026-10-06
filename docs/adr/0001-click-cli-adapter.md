@@ -15,7 +15,7 @@ the remaining output and presentation work belonged to
 [#39](https://github.com/d4mp3/geolint/issues/39) and
 [#40](https://github.com/d4mp3/geolint/issues/40).
 
-Those tickets are now implemented: unsupported package content exits 4, as
+Those tickets are now implemented: an unsupported Dataset Artifact format exits 4, as
 specified in the current README and conformance adapter matrix. This historical
 parser decision does not override the completed Phase 01 exit contract.
 

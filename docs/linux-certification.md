@@ -13,6 +13,14 @@ timing, RSS and descriptive stress drift remain informational.
 
 The reviewed certification is `tests/corpus/json_v1/manifest.json`; the
 normative corpus also pins its fingerprint in `tests/conformance/v1/cases.json`.
+The `v1` in those paths is the corpus version: the goldens hold result schema
+version 2, Findings GeoPackage artifact schema version 2 and CLI error schema
+version 2, certified deliberately in
+[#89](https://github.com/d4mp3/geolint/issues/89) and
+[#90](https://github.com/d4mp3/geolint/issues/90)
+([v2 certification](evidence/issue89-linux-certification.json),
+[retired v1 goldens failing the v2 engine](evidence/issue89-retired-v1-certification.json),
+[CLI error recertification](evidence/issue90-linux-certification.json)).
 The supported byte-exact boundary is Linux x86-64, little-endian, CPython
 3.14.5, the exact engine source build, and the locked native stack:
 NumPy 2.5.1, pyogrio 0.13.0 / GDAL 3.12.4, Shapely 2.1.2 / GEOS 3.13.1,

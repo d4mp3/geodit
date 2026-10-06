@@ -133,6 +133,12 @@ rules:
         (b"schema_version: &schema 1\ncopy: *schema\n", "forbidden_yaml_alias"),
         (b"---\nschema_version: 1\n---\nschema_version: 1\n", "multiple_documents"),
         (b"schema_version: 2026-09-24\n", "forbidden_yaml_tag"),
+        # A plain `<<` resolves to the merge tag rather than text, so it is rejected as a
+        # non-string key; only a quoted `<<` reaches the merge-key diagnostic. Both codes
+        # predate the YAML gate, which had to keep them.
+        (b"<<: {schema_version: 1}\n", "invalid_mapping_key"),
+        (b"'<<': {schema_version: 1}\n", "forbidden_yaml_alias"),
+        (b"schema_version: &schema 1\nrules: &schema []\n", "malformed_yaml"),
     ],
 )
 def test_forbidden_yaml_features_are_rejected(

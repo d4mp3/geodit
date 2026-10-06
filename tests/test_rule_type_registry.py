@@ -305,12 +305,13 @@ def test_a_layer_referenced_twice_keeps_both_references_requirements() -> None:
         ),
     ],
 )
-def test_package_import_and_contract_loading_import_no_native_geometry_or_projection_library(
+def test_package_import_and_contract_loading_import_no_native_library(
     contract_bytes: bytes,
 ) -> None:
     probe = (
         "import sys\n"
-        "def native(): return sorted(n for n in ('shapely', 'pyproj') if n in sys.modules)\n"
+        "libraries = ('numpy', 'pyogrio', 'pyproj', 'shapely')\n"
+        "def native(): return [name for name in libraries if name in sys.modules]\n"
         "import geolint_core\n"
         "print('package', native())\n"
         f"geolint_core.load_validation_contract({contract_bytes!r})\n"

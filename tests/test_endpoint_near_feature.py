@@ -19,6 +19,7 @@ from geolint_core import Point as DiagnosticPoint
 from geolint_core._dataset import _Dataset, build_dataset, build_geometry_column, build_layer
 from support.contracts import contract, rule
 from support.validation import evaluate, validate
+from support.workloads import limit_facts, over_limit
 
 
 def _dataset(
@@ -261,7 +262,7 @@ def test_candidate_pair_limits_accept_equality_and_fail_atomically() -> None:
             _contract(),
             resource_budget=replace(budget, max_spatial_candidate_pairs_per_rule=3),
         )
-    assert error.value.code == "validation_work_limit_exceeded"
+    assert limit_facts(error.value) == over_limit("max_spatial_candidate_pairs_per_rule", 3)
 
 
 def test_total_candidate_limit_accumulates_across_rules() -> None:
@@ -286,7 +287,7 @@ def test_total_candidate_limit_accumulates_across_rules() -> None:
             _contract(reverse_rule=True),
             resource_budget=replace(budget, max_total_spatial_candidate_pairs=3),
         )
-    assert error.value.code == "validation_work_limit_exceeded"
+    assert limit_facts(error.value) == over_limit("max_total_spatial_candidate_pairs", 3)
 
 
 def test_endpoint_batches_preserve_sorted_findings_and_exact_pair_count() -> None:
@@ -315,4 +316,4 @@ def test_endpoint_batches_preserve_sorted_findings_and_exact_pair_count() -> Non
             _contract(),
             resource_budget=replace(budget, max_spatial_candidate_pairs_per_rule=79),
         )
-    assert error.value.code == "validation_work_limit_exceeded"
+    assert limit_facts(error.value) == over_limit("max_spatial_candidate_pairs_per_rule", 79)

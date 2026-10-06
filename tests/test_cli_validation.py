@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
 from hashlib import sha256
 from pathlib import Path
 
@@ -9,8 +8,8 @@ import pytest
 from click.testing import CliRunner
 
 import geolint_core
-import geolint_core._validation_contract._loading as loading
 from geolint_cli.main import click_cli as cli
+from geolint_core import load_validation_contract, validate_dataset_artifact
 from support.contracts import contract, rule
 from support.dataset_artifacts import Layer, geopackage
 from support.validation import validate
@@ -153,23 +152,38 @@ def test_validate_parses_and_plans_the_contract_exactly_once(
     contract_path = tmp_path / "contract.yml"
     geopackage(delivery_path, _layer("lines"))
     contract_path.write_bytes(_contract_bytes())
-    calls: list[str] = []
+    loaded: list[geolint_core.ValidationContract] = []
+    validated: list[geolint_core.ValidationContract] = []
 
-    def counted[**P, R](name: str, function: Callable[P, R]) -> Callable[P, R]:
-        def call(*args: P.args, **kwargs: P.kwargs) -> R:
-            calls.append(name)
-            return function(*args, **kwargs)
+    def load(contract_bytes: bytes) -> geolint_core.ValidationContract:
+        loaded.append(load_validation_contract(contract_bytes))
+        return loaded[-1]
 
-        return call
+    def validate_against(
+        dataset_artifact_bytes: bytes,
+        validation_contract: geolint_core.ValidationContract,
+        *,
+        resource_budget: geolint_core.ResourceBudget,
+        execution_control: geolint_core.ExecutionControl,
+    ) -> geolint_core.ValidationResult:
+        validated.append(validation_contract)
+        return validate_dataset_artifact(
+            dataset_artifact_bytes,
+            validation_contract,
+            resource_budget=resource_budget,
+            execution_control=execution_control,
+        )
 
-    # Parsing and planning have no public trace, so the loading pipeline is observed directly.
-    for name in ("read_untrusted_yaml", "compile_rule_plan"):
-        monkeypatch.setattr(loading, name, counted(name, getattr(loading, name)))
+    # Validation accepts only a checked contract and never parses or plans, so one public
+    # load whose contract reaches validation proves the contract was read exactly once.
+    monkeypatch.setattr(geolint_core, "load_validation_contract", load)
+    monkeypatch.setattr(geolint_core, "validate_dataset_artifact", validate_against)
 
     result = CliRunner().invoke(cli, ["validate", str(delivery_path), "-c", str(contract_path)])
 
     assert result.exit_code == 0, result.stderr
-    assert calls == ["read_untrusted_yaml", "compile_rule_plan"]
+    assert len(loaded) == len(validated) == 1
+    assert validated[0] is loaded[0]
 
 
 def test_invalid_contract_is_distinct_from_a_completed_fail(tmp_path: Path) -> None:

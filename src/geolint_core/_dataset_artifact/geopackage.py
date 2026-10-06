@@ -119,9 +119,10 @@ class _OpenedGeoPackage:
                 "SELECT srs_id FROM gpkg_geometry_columns WHERE table_name = ? AND column_name = ?",
                 (layer_name, geometry_column),
             ).fetchall()
-            if len(registered_srs_rows) != 1:
+            # SQLite column affinity does not stop a non-integer srs_id.
+            if len(registered_srs_rows) != 1 or not isinstance(registered_srs_rows[0][0], int):
                 raise _DatasetArtifactReadingError()
-            registered_srs_id = int(registered_srs_rows[0][0])
+            registered_srs_id = registered_srs_rows[0][0]
             source_geometry_by_fid: dict[int, tuple[bytes | None, int | None]] = {}
             for fid, value in connection.execute(query):
                 self._meter.charge_work()

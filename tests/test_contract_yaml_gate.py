@@ -32,6 +32,10 @@ def _block_sequences(depth: int) -> bytes:
     return _with_rules("rules:\n" + "- " * (depth - 2) + "x\n")
 
 
+def _flow_mappings(depth: int) -> bytes:
+    return _with_rules("rules: " + "{a: " * (depth - 2) + "x" + "}" * (depth - 2) + "\n")
+
+
 def _block_mappings(depth: int) -> bytes:
     keys = "".join("  " * level + "a:\n" for level in range(1, depth - 1))
     return _with_rules("rules:\n" + keys + "  " * (depth - 1) + "x\n")
@@ -83,6 +87,7 @@ _NESTING = {
     "block-sequences": _Nesting(
         _block_sequences, _INVALID_RULE, _SEQUENCE_TOO_DEEP, (600, 100_000)
     ),
+    "flow-mappings": _Nesting(_flow_mappings, _MISSING_RULES, _MAPPING_TOO_DEEP, (600, 1_000)),
     "block-mappings": _Nesting(_block_mappings, _MISSING_RULES, _MAPPING_TOO_DEEP, (600, 900)),
 }
 

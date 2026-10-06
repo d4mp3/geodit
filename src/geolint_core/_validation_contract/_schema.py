@@ -8,7 +8,7 @@ from math import isfinite
 from re import fullmatch
 from typing import Any, Final, cast
 
-from geolint_core._diagnostics import _Diagnostic, _MappingKey, _SourcePath
+from geolint_core._contract_validation_failure import _Diagnostic, _MappingKey, _SourcePath
 from geolint_core._rule_types import REGISTRY
 from geolint_core._rule_types._rule_type import _DeclaredRule, _RuleHeader
 from geolint_core._severity import Severity

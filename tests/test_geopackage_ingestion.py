@@ -404,6 +404,27 @@ def test_public_validation_rejects_a_conflicting_geometry_srs_id(
     assert error.value.code == "dataset_artifact_unreadable"
 
 
+def test_public_validation_rejects_a_geometry_column_registered_with_a_text_srs_id(
+    tmp_path: Path,
+    valid_contract_bytes: bytes,
+) -> None:
+    dataset_artifact_path = tmp_path / "source.gpkg"
+    _geometry_state_geopackage_bytes(dataset_artifact_path)
+    with sqlite3.connect(dataset_artifact_path) as connection:
+        connection.execute(
+            "UPDATE gpkg_geometry_columns SET srs_id = 'not an srs' "
+            "WHERE table_name = 'Geometry States'"
+        )
+
+    with pytest.raises(TechnicalFailure) as error:
+        validate_through_core_and_cli(
+            dataset_artifact_path.read_bytes(),
+            valid_contract_bytes,
+        )
+
+    assert error.value.code == "dataset_artifact_unreadable"
+
+
 def test_public_validation_rejects_reserved_geometry_header_flags(
     tmp_path: Path,
     valid_contract_bytes: bytes,

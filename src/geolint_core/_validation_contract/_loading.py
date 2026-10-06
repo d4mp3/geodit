@@ -3,7 +3,7 @@ from __future__ import annotations
 from hashlib import sha256
 from typing import cast
 
-from geolint_core._diagnostics import _Diagnostic, _raise_contract_error
+from geolint_core._contract_validation_failure import _Diagnostic, _raise_contract_error
 from geolint_core._rule_types import REGISTRY
 from geolint_core._untrusted_yaml import _YamlRejection, read_untrusted_yaml
 from geolint_core._validation_contract import ValidationContract

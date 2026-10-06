@@ -12,7 +12,7 @@ every Rule case across every CLI option.
 The accepted `geolint-phase01-reference` Validation Contract uses generic
 `lines` and `points` layers and a non-rectangular EPSG:2180 WKT Boundary. It
 declares all eleven built-in Rules. The two
-baseline packages contain semantically equivalent features in GeoPackage and
+baseline Dataset Artifacts contain semantically equivalent features in GeoPackage and
 Shapefile ZIP form. Focused variants change one fact at a time; contract
 variants are derived from the reference. All committed inputs are immutable
 test data. The generators have `--check` modes and are never run as test setup.
@@ -43,7 +43,7 @@ reviewed inputs; generation in `--check` mode only compares bytes.
 The regression runs on Linux x86-64 even when the engine compatibility
 fingerprint changes: producer drift must fail, never silently skip. A missing
 producer also fails with the setup command. macOS/Windows smoke jobs consume
-the reviewed packages without claiming byte-exact regeneration. See the
+the reviewed Dataset Artifacts without claiming byte-exact regeneration. See the
 [producer diagnosis](../../../docs/phase01-package-producer.md) for the original
 failure, archive comparison, compatibility assumptions, and verification.
 
@@ -61,7 +61,7 @@ host-sensitive inputs stay outside the small committed normative binaries.
 Rule Type cases evaluate in-memory Datasets, without Dataset Artifacts or the
 CLI; how an adapter reads a format is proven at Dataset Artifact reading, by
 `test_adapter_conformance.py` and the per-adapter ingestion tests.
-Generated package and Resource Budget cases use `support/validation.py` to
+Generated Dataset Artifact and Resource Budget cases use `support/validation.py` to
 exercise the same inputs through the public core and CLI, comparing canonical
 results or typed failure families. Generated contract cases run through public
 contract loading; a smaller parity set proves that the core and the CLI report

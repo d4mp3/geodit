@@ -19,7 +19,7 @@ from yaml.events import (
 from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 from yaml.resolver import Resolver
 
-from geolint_core._diagnostics import _MappingKey, _SourcePath
+from geolint_core._contract_validation_failure import _MappingKey, _SourcePath
 
 # Explicit defensive limits guarding against memory exhaustion from untrusted contracts.
 SOURCE_BYTE_LIMIT = 1_048_576

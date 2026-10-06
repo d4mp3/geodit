@@ -8,7 +8,7 @@ corpus inputs, certified manifest or reviewed goldens.
 `tests/test_validation_isolation.py` establishes sequential references for
 three distinct input/contract pairs: Shapefile ZIP PASS, invalid-geometry
 GeoPackage FAIL with an eligible spatial peer, and CRS-mismatch GeoPackage
-FAIL with unavailable prerequisites. Contract identities, package bytes,
+FAIL with unavailable prerequisites. Contract identities, Dataset Artifact bytes,
 candidate ceilings, Finding ceilings and cancellation tokens differ per call.
 The spatial candidate ceilings are exactly four and two for the spatial calls,
 and one for the call whose endpoint Rule is not evaluated.
@@ -29,7 +29,7 @@ SQLite logical inspector.
 `tests/test_environmental_determinism.py` tests these perturbations:
 
 - Reverse and rotate actual native nearest-query matches and their aligned
-  distances. A generated package has two exact nearest ties, an excluded null
+  distances. A generated Dataset Artifact has two exact nearest ties, an excluded null
   target at index zero, and eligible targets at indices one and two. Every
   endpoint Finding chooses index one; all Finding identities/order, complete
   results, canonical bytes and logical artifacts remain equal. The exact
