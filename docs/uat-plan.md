@@ -6,7 +6,7 @@
 | Data przygotowania | 2026-10-07 |
 | Badany artefakt | `geolint` 0.2.0 (`pyproject.toml:3`), gałąź `refactor/core-architecture`, HEAD `0f88de3` |
 | Środowisko przebiegu przygotowawczego | Linux x86-64, CPython 3.14.5, GDAL 3.12.4 / GEOS 3.13.1 / PROJ 9.5.1 (wheel `pyogrio`), odcisk zgodności `135e2def…736afb9` zgodny z certyfikowanym (`tests/conformance/v1/cases.json:4`) |
-| Status planu | Polecenia i oczekiwane wyniki poniżej zostały **uruchomione** na tym środowisku: sterownik z Dodatku B (104 scenariusze automatyczne, 0 niezgodności) oraz scenariusze ręczne pojedynczo. **Nie wykonano:** otwarcia Findings GeoPackage w QGIS (OUT-02, krok opcjonalny), GEO-04 w postaci dokładnie takiej jak w tekście (wykonano równoważny wariant ad hoc), niczego na macOS/Windows; GitHub Issues były nieosiągalne (rozdz. 9, O-5). |
+| Status planu | Polecenia i oczekiwane wyniki poniżej zostały **uruchomione** na tym środowisku: sterownik `scripts/uat/run_uat.py` (104 scenariusze automatyczne, 0 niezgodności) oraz scenariusze ręczne pojedynczo. **Nie wykonano:** otwarcia Findings GeoPackage w QGIS (OUT-02, krok opcjonalny), GEO-04 w postaci dokładnie takiej jak w tekście (wykonano równoważny wariant ad hoc), niczego na macOS/Windows; GitHub Issues były nieosiągalne (rozdz. 9, O-5). |
 
 **Konwencja źródeł.** Każde twierdzenie ma źródło w postaci `ścieżka:linia` (lub numeru issue).
 Oznaczenia: **(odczyt)** – wprost z kodu lub dokumentu; **(obs.)** – zaobserwowane w przebiegu
@@ -85,6 +85,8 @@ git rev-parse --short HEAD                                       # zapisz w arku
 uv sync --locked                                                 # README używa: uv sync --group dev
 export REPO="$PWD"
 export GL="$REPO/.venv/bin/geolint"                              # równoważnie: uv run geolint
+export PY="$REPO/.venv/bin/python"                               # interpreter projektu (pyogrio, shapely, numpy)
+export SCRIPTS="$REPO/scripts/uat"                               # skrypty UAT śledzone w repozytorium
 "$GL" --version                                                  # oczekiwane: geolint, version 0.2.0
 ```
 
@@ -97,10 +99,11 @@ i gwarantuje wersje z `uv.lock`. Polecenie `geolint` pochodzi z `[project.script
 export UAT="$HOME/uat-geolint/pkg"      # paczka danych i kontraktów (rozdz. 3)
 export WORK="$HOME/uat-geolint/out"     # wyniki przebiegu (nigdy w repozytorium)
 mkdir -p "$WORK"
-"$REPO/.venv/bin/python" build_uat_package.py "$UAT" --repo "$REPO"     # Dodatek A, ok. 12 s
+"$PY" "$SCRIPTS/build_uat_package.py" "$UAT" --repo "$REPO"     # ok. 12 s
 ```
 
-Skrypty z dodatków zapisz jako `build_uat_package.py`, `run_uat.py`, `check_result.py` (poza repozytorium).
+Skrypty UAT są częścią repozytorium (`scripts/uat/`: `build_uat_package.py`, `run_uat.py`, `check_result.py`; opis w Dodatkach A–C) i przychodzą z `git clone` – nie trzeba ich nigdzie kopiować ani generować.
+Paczkę i wyniki zapisują poza repozytorium. `build_uat_package.py` wymaga interpretera środowiska projektu (`$PY`: pyogrio, shapely, numpy); `run_uat.py` i `check_result.py` używają tylko biblioteki standardowej, więc wystarcza `python3`.
 Skrypt budujący tylko **czyta** `tests/conformance/v1/{packages,contracts}` i nic w repozytorium nie zapisuje.
 
 ### 2.4 Pomocnicza funkcja powłoki używana w scenariuszach
@@ -117,11 +120,11 @@ v() { local id=$1 data=$2 contract=$3; shift 3
 ### 2.5 Przebieg automatyczny (scenariusze oznaczone [A])
 
 ```bash
-python3 run_uat.py "$UAT" "$WORK" --geolint "$GL" --repo "$REPO" | tee "$WORK/arkusz-auto.md"   # ok. 30 s; kod wyjścia 0 = wszystko zgodne
+python3 "$SCRIPTS/run_uat.py" "$UAT" "$WORK" --geolint "$GL" --repo "$REPO" | tee "$WORK/arkusz-auto.md"   # ok. 30 s; kod wyjścia 0 = wszystko zgodne
 ```
 
-Sterownik (Dodatek B) wypisuje na stdout tabelę Markdown `ID | Dane | Kontrakt | Status | Obserwacja` (gotową do wklejenia w arkusz z rozdz. 7),
-a podsumowanie `RAZEM: N scenariuszy, niezgodnych: K` na stderr. Dla każdego scenariusza zapisuje `$WORK/<ID>.json` i `$WORK/<ID>.gpkg`
+Sterownik `run_uat.py` wypisuje na stdout tabelę Markdown `ID | Data | Contract | Status | Observation` (gotową do wklejenia w arkusz z rozdz. 7),
+a podsumowanie `TOTAL: N scenarios, mismatched: K` na stderr. Dla każdego scenariusza zapisuje `$WORK/<ID>.json` i `$WORK/<ID>.gpkg`
 (w przypadku błędów nie zapisuje nic – i to jest sprawdzane).
 
 ### 2.6 Kontrola wstępna (smoke) przed UAT
@@ -148,7 +151,7 @@ $UAT/
 └── contracts/       # 9 kontraktów skopiowanych z repo (c00_*, c_*) + 48 wygenerowanych (r*, x*, stress_light)
 ```
 
-Paczka jest budowana deterministycznie skryptem z Dodatku A (ziarno generatora losowego stałe; GDAL zapisuje
+Paczka jest budowana deterministycznie skryptem `scripts/uat/build_uat_package.py` (ziarno generatora losowego stałe; GDAL zapisuje
 GeoPackage, więc bajty plików mogą się różnić między wersjami GDAL – UAT nie porównuje bajtów danych wejściowych
 z żadnym wzorcem, tylko wyniki walidacji).
 
@@ -181,7 +184,7 @@ i warstwa `points` (4 punkty `(0 1)`, `(10 1)`, `(0 9)`, `(10 9)`, pole `point_i
 
 Wzorcowy kontrakt: `tests/conformance/v1/contracts/reference.yml:1-81` (treść – patrz 3.4).
 
-### 3.3 Dane wygenerowane (Dodatek A, `build_data`)
+### 3.3 Dane wygenerowane (`build_uat_package.py`, `build_data`)
 
 | Plik | Zawartość | Cel (scenariusze) |
 |---|---|---|
@@ -203,7 +206,7 @@ Wzorcowy kontrakt: `tests/conformance/v1/contracts/reference.yml:1-81` (treść 
 | `truncated.zip` | pierwsze 900 B `baseline.zip` | DAT-05 |
 | `large.gpkg` | 50 000 linii + 50 000 punktów (7,4 MB) | STR-01..04 |
 
-### 3.4 Kontrakty wygenerowane (Dodatek A, `VALID_CONTRACTS` i `INVALID_CONTRACTS`)
+### 3.4 Kontrakty wygenerowane (`build_uat_package.py`, `VALID_CONTRACTS` i `INVALID_CONTRACTS`)
 
 Każdy kontrakt „jednoregułowy” musi zawierać reguły dostarczające fakty wymagane przez testowaną regułę
 (inaczej to kontrakt niepoprawny – patrz CTR-17/18): `required_layers` dostarcza obecność warstwy,
@@ -302,7 +305,7 @@ uprawnienia plików wynikowych (OUT-04, obserwacja 0600), tryb `--status auto` n
 ---
 ## 6. Scenariusze testowe
 
-**Jak czytać.** Scenariusze oznaczone **[A]** są wykonywane automatycznie przez `run_uat.py` (Dodatek B; porównuje kod wyjścia,
+**Jak czytać.** Scenariusze oznaczone **[A]** są wykonywane automatycznie przez `scripts/uat/run_uat.py` (porównuje kod wyjścia,
 werdykt, listę Findings `reguła/severity/target.kind[/details.reason]`, liczbę `not_evaluated` oraz – gdzie podano wzorzec –
 bajty JSON z `tests/conformance/v1/expected-json/`). Ten sam scenariusz można wykonać ręcznie poleceniem `v` z 2.4.
 Scenariusze **[R]** wykonuje się ręcznie według kroków. Kolumna „Źródło” wskazuje, skąd wzięto *oczekiwanie*;
@@ -502,7 +505,7 @@ Cel: błąd danych to **Technical Failure**, nie FAIL; brak wyniku, brak plików
 | DAT-10 | plik nie istnieje (a także katalog zamiast pliku – **obs.** to samo) | `exit=2`, `code":"dataset_artifact_access_failed"`, `message":"Dataset Artifact could not be read."` | `_inputs.py:56-57` |
 
 Reguły rozpoznania formatu (do świadomego testu): GeoPackage = nagłówek SQLite `SQLite format 3\0` i Application ID `GP10|GP11|GPKG`; ZIP = sygnatura `PK\x03\x04|\x05\x06|\x07\x08`
-(`geopackage.py:32-35,45-52`, `shapefile_zip.py:35,83-84`). Surowy plik `.shp` i plik `.geojson` → `exit=4` (**obs.**, Dodatek – krok ręczny: `unzip -p "$UAT/data/baseline.zip" lines.shp > "$WORK/lines_only.shp"`).
+(`geopackage.py:32-35,45-52`, `shapefile_zip.py:35,83-84`). Surowy plik `.shp` i plik `.geojson` → `exit=4` (**obs.**, krok ręczny: `unzip -p "$UAT/data/baseline.zip" lines.shp > "$WORK/lines_only.shp"`).
 Nazwy warstw/pól różniące się tylko wielkością liter są odrzucane jako niejednoznaczne (`_dataset_artifact/__init__.py:109-111`; test `test_public_validation_rejects_ambiguous_layer_names`).
 
 ### 6.10 PRE – kolejność rozstrzygania błędów [R]
@@ -520,19 +523,19 @@ Cel: zgodnie z implementacją najpierw rozstrzygane są: **profil wykonania/opcj
 ### 6.11 OUT – artefakty wyjściowe
 
 **OUT-01 [R/A] – walidacja kształtu kanonicznego JSON (`result_schema_version` 2).**
-W repozytorium **nie ma** pliku JSON Schema wyniku (eksport JSON Schema jest poza zakresem, `docs/core-phase1-acceptance.md:377`); dlatego `check_result.py` (Dodatek C) odtwarza
+W repozytorium **nie ma** pliku JSON Schema wyniku (eksport JSON Schema jest poza zakresem, `docs/core-phase1-acceptance.md:377`); dlatego `scripts/uat/check_result.py` odtwarza
 kształt z kodu `src/geolint_core/_result_schema.py:92-99,138-231` i niezmienniki z `src/geolint_core/_validation_result.py` (`README.md:108-119`).
 ```bash
-for j in "$WORK"/*.json; do g="${j%.json}.gpkg"; [ -f "$g" ] && { echo "$j: $(python3 check_result.py "$j" "$g" | tail -1)"; }; done
+for j in "$WORK"/*.json; do g="${j%.json}.gpkg"; [ -f "$g" ] && { echo "$j: $(python3 "$SCRIPTS/check_result.py" "$j" "$g" | tail -1)"; }; done
 # kontrola negatywna: sfałszowany werdykt musi zostać wykryty
 python3 - <<'PY'
 import json, os
 w = os.environ["WORK"]; d = json.load(open(f"{w}/RT-04f.json")); d["verdict"] = "pass"
 open(f"{w}/neg.json", "w").write(json.dumps(d, separators=(",", ":")))
 PY
-python3 check_result.py "$WORK/neg.json" "$WORK/RT-04f.gpkg"; echo "exit=$?"
+python3 "$SCRIPTS/check_result.py" "$WORK/neg.json" "$WORK/RT-04f.gpkg"; echo "exit=$?"
 ```
-Oczekiwane: każdy plik `WYNIK: ZALICZONO` (**obs.**: 53 z 53 po przebiegu sterownika); kontrola negatywna → `exit=1` i 3 linie `FAIL` (werdykt, werdykt GPKG, `result_sha256`).
+Oczekiwane: każdy plik `RESULT: PASSED` (**obs.**: 53 z 53 po przebiegu sterownika); kontrola negatywna → `exit=1` i 3 linie `FAIL` (werdykt, werdykt GPKG, `result_sha256`).
 Sprawdzane: brak BOM i brak końcowego `\n` (`README.md:42,108-110`, `tests/corpus/json_v1/README.md:17`), klucze każdego poziomu, `result_schema_version==2`, słowniki (`target.kind`, `severity`, `dataset_artifact_format`),
 formaty `sha256:<64 hex>`, sekwencyjne `finding_id`, spójność `summary` z `findings`, `verdict==FAIL ⇔ istnieje finding blokujący`, `rules_completed+rules_not_evaluated==rules_declared`,
 `status:not_evaluated ⇔ niepuste root_blocking_finding_ids`, oraz (przy GPKG) integralność SQLite, `application_id=GPKG`, 1 wiersz `validation_result`, `result_sha256==sha256(plik JSON)`, zgodność liczby i kolejności wierszy `findings`.
@@ -723,7 +726,7 @@ Kryterium: każdy z 8 kodów udokumentowanych w README został **zaobserwowany**
 
 ## 7. Szablon arkusza wyników UAT
 
-Jeden wiersz na scenariusz; scenariusze **[A]** można uzupełnić automatycznie wynikiem `run_uat.py` (kolumny ID/Status/Obserwacja).
+Jeden wiersz na scenariusz; scenariusze **[A]** można uzupełnić automatycznie wynikiem `run_uat.py` (kolumny ID/Status/Observation).
 
 | ID scenariusza | Wykonawca | Data | Wersja (`git rev-parse --short HEAD`) / stos | Status (ZALICZONY / ZALICZONY Z UWAGĄ / NIEZALICZONY / ZABLOKOWANY / POMINIĘTY) | Wynik faktyczny (kod wyjścia, werdykt, Findings) | Uwagi / numer defektu |
 |---|---|---|---|---|---|---|
@@ -773,7 +776,7 @@ Podsumowanie przebiegu (do wypełnienia): liczba scenariuszy zaplanowanych / wyk
 | R7 | D10: brak `fsync` katalogu nadrzędnego po publikacji | Teoretyczna utrata wpisu katalogu po awarii zasilania | `docs/core-phase1-acceptance.md:350-353` |
 | R8 | Limity i terminy są kooperatywne; natywne wywołania (GDAL/GEOS/system plików) nie są przerywalne | Zbiór „patologiczny” może przekroczyć termin | `README.md:204-210` |
 | R9 | Pliki wynikowe mają uprawnienia 600 | Współdzielenie wyników wymaga `chmod` | OUT-04 (**obs.**) |
-| R10 | Brak oficjalnego JSON Schema wyniku/kontraktu; `check_result.py` jest *moim* odtworzeniem z kodu, nie normą | Zmiana kształtu wyniku bez zmiany wersji nie zostanie wykryta przez UAT, jeśli skrypt nie zostanie zaktualizowany | `docs/core-phase1-acceptance.md:377` |
+| R10 | Brak oficjalnego JSON Schema wyniku/kontraktu; `scripts/uat/check_result.py` jest odtworzeniem kształtu z kodu, nie normą | Zmiana kształtu wyniku bez zmiany wersji nie zostanie wykryta przez UAT, jeśli skrypt w repozytorium nie zostanie zaktualizowany razem z kodem | `docs/core-phase1-acceptance.md:377` |
 | R11 | Fixture’y i paczka UAT mają współrzędne „zabawkowe” (0–10 m w EPSG:2180), nie dane rzeczywiste | UAT nie sprawdza zachowania na realnych danych (topologia, duże CRS, kodowania DBF, wielowarstwowe GPKG z indeksami) | `tests/conformance/v1/generators/build_packages.py:25-35` |
 | R12 | Bajtowa zgodność z korpusem tylko na jednym certyfikowanym stosie | Na innym stosie porównanie bajtowe nie ma sensu (kryterium semantyczne) | `docs/linux-certification.md:24-30` |
 | R13 | UAT nie obejmuje macOS/Windows, awarii zapisu (kod 5 po publikacji JSON), awarii silnika (kod 2 `engine_failure`) – wymagają wstrzykiwania błędów | Pokryte tylko testami automatycznymi | `tests/test_cli_outcomes.py:131,225-277` |
@@ -815,684 +818,32 @@ lista i nagłówki `tests/test_*.py` (wybrane: `test_cli_outcomes.py`, `test_cli
 
 ---
 
-## Dodatek A. `build_uat_package.py` – budowa paczki danych i kontraktów
+## Dodatek A. `scripts/uat/build_uat_package.py` – budowa paczki danych i kontraktów
 
-Zapisz jako `build_uat_package.py`. Uruchomienie: `"$REPO/.venv/bin/python" build_uat_package.py "$UAT" --repo "$REPO"` (ok. 12 s). Czyta z `tests/conformance/v1/{packages,contracts}`, nic w repozytorium nie zapisuje.
+Uruchomienie: `"$PY" "$SCRIPTS/build_uat_package.py" "$UAT" --repo "$REPO"` (ok. 12 s). Czyta z `tests/conformance/v1/{packages,contracts}`, nic w repozytorium nie zapisuje.
 
-```python
-#!/usr/bin/env python
-"""Buduje pakiet danych UAT geolint: dane (GeoPackage/ZIP) i kontrakty YAML.
+Kod: [`scripts/uat/build_uat_package.py`](../scripts/uat/build_uat_package.py).
 
-Uzycie: build_uat_package.py KATALOG_DOCELOWY [--repo SCIEZKA_DO_REPO]
-Wymaga interpretera ze srodowiska projektu (pyogrio, shapely, numpy).
-"""
+## Dodatek B. `scripts/uat/run_uat.py` – sterownik scenariuszy automatycznych [A]
 
-from __future__ import annotations
+Uruchomienie: `python3 "$SCRIPTS/run_uat.py" "$UAT" "$WORK" --geolint "$GL" --repo "$REPO"` (szczegóły w 2.5; domyślnie `--geolint "uv run geolint"`, `--repo` = bieżący katalog). Tabela `S` na początku skryptu jest jednocześnie zwięzłą specyfikacją oczekiwań z rozdz. 6.4–6.9, 6.13 (kolumny: ID, dane, kontrakt, opcje, oczekiwany wynik).
 
-import argparse
-import shutil
-import sqlite3
-import zipfile
-from pathlib import Path
+Kod: [`scripts/uat/run_uat.py`](../scripts/uat/run_uat.py).
 
-import numpy as np
-import pyogrio.raw
-from shapely import to_wkb
-from shapely.geometry import LineString, Point, Polygon
+## Dodatek C. `scripts/uat/check_result.py` – kontrola kształtu JSON wyniku v2 i Findings GeoPackage
 
-BOUNDARY_WKT = "POLYGON ((0 0, 10 0, 10 10, 0 10, 0 6, 2 5, 0 4, 0 0))"
+Użycie: `python3 "$SCRIPTS/check_result.py" wynik.json [findings.gpkg]`; kod wyjścia 0 = zaliczono. Odtwarza kształt z `src/geolint_core/_result_schema.py` (to nie jest norma – patrz R10).
 
-# --------------------------------------------------------------------------- dane
-
-
-def _wkb(geometries):
-    return np.asarray([to_wkb(g) if g is not None else None for g in geometries], dtype=object)
-
-
-def _write(path: Path, layer: str, geometries, fields: dict, *, crs="EPSG:2180",
-           geometry_type="Unknown", driver="GPKG") -> None:
-    pyogrio.raw.write(
-        path,
-        _wkb(geometries),
-        [np.asarray(v, dtype=object) for v in fields.values()],
-        list(fields),
-        layer=layer if driver == "GPKG" else None,
-        driver=driver,
-        geometry_type=geometry_type,
-        crs=crs,
-        append=driver == "GPKG" and path.exists(),
-        layer_options={"SPATIAL_INDEX": "NO"} if driver == "GPKG" else None,
-    )
-
-
-LINES_OK = [LineString([(0, 0), (10, 0)]), LineString([(0, 10), (10, 10)])]
-POINTS_OK = [Point(0, 1), Point(10, 1), Point(0, 9), Point(10, 9)]
-
-
-def gpkg(path: Path, *, lines=LINES_OK, line_ids=("A", "B"), points=POINTS_OK,
-         lines_crs="EPSG:2180", points_crs="EPSG:2180", line_geom_type="Unknown",
-         line_id_values=None) -> None:
-    path.unlink(missing_ok=True)
-    ids = list(line_id_values) if line_id_values is not None else list(line_ids)
-    _write(path, "lines", lines, {"line_id": ids}, crs=lines_crs, geometry_type=line_geom_type)
-    _write(path, "points", points, {"point_id": [f"P{i + 1}" for i in range(len(points))]},
-           crs=points_crs, geometry_type="Point")
-
-
-def shapefile_zip(path: Path, work: Path, *, extra_members=(), bad_prj=False) -> None:
-    work.mkdir(parents=True, exist_ok=True)
-    members: list[Path] = []
-    for layer, geoms, field, values in (
-        ("lines", LINES_OK, "line_id", ["A", "B"]),
-        ("points", POINTS_OK, "point_id", ["P1", "P2", "P3", "P4"]),
-    ):
-        shp = work / f"{layer}.shp"
-        _write(shp, layer, geoms, {field: values}, geometry_type="LineString" if layer == "lines" else "Point",
-               driver="ESRI Shapefile")
-        members += sorted(work.glob(f"{layer}.*"))
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
-        for member in members:
-            if bad_prj and member.name == "lines.prj":
-                archive.writestr("lines.prj", "NOT A WKT")
-            else:
-                archive.write(member, member.name)
-        for name, payload in extra_members:
-            archive.writestr(name, payload)
-
-
-def build_data(out: Path, repo: Path) -> None:
-    data = out / "data"
-    data.mkdir(parents=True, exist_ok=True)
-    fixtures = repo / "tests/conformance/v1/packages"
-    for name in ("baseline.gpkg", "baseline.zip", "duplicate_id.gpkg", "null_line.gpkg",
-                 "invalid_line.gpkg", "mismatched_crs.gpkg", "missing_line_crs.zip",
-                 "malformed.gpkg", "incomplete.zip", "unsafe.zip", "unsupported.bin"):
-        shutil.copyfile(fixtures / name, data / name)
-
-    gpkg(data / "empty_geometry.gpkg",
-         lines=[LineString([(0, 0), (10, 0)]), LineString()])
-    gpkg(data / "null_line_id.gpkg", line_id_values=["A", None])
-    gpkg(data / "closed_and_polygon_lines.gpkg",
-         lines=[LineString([(1, 1), (5, 1), (5, 5), (1, 1)]),
-                Polygon([(1, 1), (4, 1), (4, 4), (1, 1)])])
-    gpkg(data / "z_geometry.gpkg",
-         lines=[LineString([(0, 0, 5), (10, 0, 5)]), LineString([(0, 10, 5), (10, 10, 5)])])
-    gpkg(data / "outside_boundary.gpkg",
-         lines=[LineString([(0, 0), (10, 0)]), LineString([(0, 10), (12, 10)])])
-    gpkg(data / "far_endpoints.gpkg",
-         points=[Point(0, 1), Point(10, 1), Point(0, 9), Point(10, 5)])
-    gpkg(data / "wgs84_lines.gpkg", lines_crs="EPSG:4326",
-         lines=[LineString([(19, 52), (19.1, 52)]), LineString([(19, 52.1), (19.1, 52.1)])])
-    path = data / "int_line_id.gpkg"  # line_id jako integer
-    path.unlink(missing_ok=True)
-    pyogrio.raw.write(path, _wkb(LINES_OK), [np.asarray([1, 2], dtype=np.int64)], ["line_id"],
-                      layer="lines", driver="GPKG", geometry_type="LineString", crs="EPSG:2180",
-                      layer_options={"SPATIAL_INDEX": "NO"})
-    _write(path, "points", POINTS_OK, {"point_id": ["P1", "P2", "P3", "P4"]}, geometry_type="Point")
-
-    # warstwa 'points' nieobecna
-    only_lines = data / "only_lines.gpkg"
-    only_lines.unlink(missing_ok=True)
-    _write(only_lines, "lines", LINES_OK, {"line_id": ["A", "B"]}, geometry_type="LineString")
-
-    # puste warstwy (0 obiektow)
-    empty = data / "empty_features.gpkg"
-    empty.unlink(missing_ok=True)
-    _write(empty, "lines", [], {"line_id": []}, geometry_type="LineString")
-    _write(empty, "points", [], {"point_id": []}, geometry_type="Point")
-
-    work = out / "_work"
-    shapefile_zip(data / "zip_extra_member.zip", work / "a", extra_members=[("README.txt", b"hi")])
-    shapefile_zip(data / "zip_bad_prj.zip", work / "b", bad_prj=True)
-    shutil.rmtree(work, ignore_errors=True)
-
-    # SQLite, ale nie GeoPackage (Application ID != GPKG) -> nieobslugiwany format
-    plain = data / "plain_sqlite.db"
-    plain.unlink(missing_ok=True)
-    with sqlite3.connect(plain) as db:
-        db.execute("CREATE TABLE t(x)")
-    (data / "not_a_dataset.txt").write_text("to nie jest zbior danych\n", encoding="utf-8")
-    (data / "empty_file.gpkg").write_bytes(b"")
-    (data / "truncated.zip").write_bytes((fixtures / "baseline.zip").read_bytes()[:900])
-
-    # duzy zbior do testu "sanity" wydajnosci/limitow
-    n = 50_000
-    rng = np.random.default_rng(20260101)
-    xs = rng.uniform(0, 9.0, n)
-    big = data / "large.gpkg"
-    big.unlink(missing_ok=True)
-    _write(big, "lines", [LineString([(float(x), 0.0), (float(x) + 0.5, 0.5)]) for x in xs],
-           {"line_id": [f"L{i:06d}" for i in range(n)]}, geometry_type="LineString")
-    _write(big, "points", [Point(float(x), 1.0) for x in xs],
-           {"point_id": [f"P{i:06d}" for i in range(n)]}, geometry_type="Point")
-
-
-# ----------------------------------------------------------------------- kontrakty
-
-HEADER = """schema_version: 1
-contract_id: uat-{cid}
-contract_version: 1.0.0
-expected_crs: {crs}
-"""
-
-
-def rule(rule_id, rtype, config, severity="error", action="Napraw dane."):
-    return (f"  - rule_id: {rule_id}\n    type: {rtype}\n    severity: {severity}\n"
-            f"    suggested_action: {action}\n    config: {config}\n")
-
-
-def contract(cid, rules, *, crs="EPSG:2180", boundary=None):
-    text = HEADER.format(cid=cid, crs=crs)
-    if boundary:
-        text += f"boundary: {boundary}\n"
-    return text + "rules:\n" + "".join(rules)
-
-
-LAYERS = rule("required_layers", "required_layers", "{layers: [lines, points]}")
-COLS = rule("line_id_required", "required_columns", "{layer: lines, columns: [line_id]}")
-CRS_P = rule("lines_crs_present", "crs_present", "{layer: lines}")
-CRS_M = rule("lines_crs_matches", "crs_matches", "{layer: lines}")
-NOT_EMPTY = rule("lines_geometry_not_empty", "geometry_not_empty", "{layer: lines}")
-VALID = rule("lines_geometry_valid", "geometry_valid", "{layer: lines}")
-BBOX = "{bbox: [0, 0, 10, 10]}"
-WKT = "{wkt: '%s'}" % BOUNDARY_WKT
-
-# kontrakt jednoregulowy musi zawierac dostawcow faktow, ktorych regula wymaga
-VALID_CONTRACTS: dict[str, str] = {
-    "r01_required_layers.yml": contract("r01", [LAYERS]),
-    "r02_required_columns.yml": contract("r02", [LAYERS, COLS]),
-    "r03_field_types_string.yml": contract("r03", [LAYERS, COLS,
-        rule("line_id_type", "field_types", "{layer: lines, field: line_id, expected_type: string}")]),
-    "r03b_field_types_integer.yml": contract("r03b", [LAYERS, COLS,
-        rule("line_id_type", "field_types", "{layer: lines, field: line_id, expected_type: integer}")]),
-    "r04_unique_reject.yml": contract("r04", [LAYERS, COLS,
-        rule("line_ids_unique", "unique_values", "{layer: lines, field: line_id, null_policy: reject}")]),
-    "r04b_unique_ignore.yml": contract("r04b", [LAYERS, COLS,
-        rule("line_ids_unique", "unique_values", "{layer: lines, field: line_id, null_policy: ignore}")]),
-    "r05_crs_present.yml": contract("r05", [LAYERS, CRS_P]),
-    "r06_crs_matches.yml": contract("r06", [LAYERS, CRS_P, CRS_M]),
-    "r07_geometry_not_empty.yml": contract("r07", [LAYERS, NOT_EMPTY]),
-    "r08_geometry_valid.yml": contract("r08", [LAYERS, NOT_EMPTY, VALID]),
-    "r09_coordinate_range.yml": contract("r09", [LAYERS, CRS_P, CRS_M, NOT_EMPTY, VALID,
-        rule("lines_coordinate_range", "coordinate_range", "{layer: lines}")], boundary=BBOX),
-    "r10_within_boundary.yml": contract("r10", [LAYERS, CRS_P, CRS_M, NOT_EMPTY, VALID,
-        rule("lines_within_boundary", "within_boundary", "{layer: lines}")], boundary=WKT),
-    "r11_endpoint_near_feature.yml": contract("r11", [LAYERS, CRS_P, CRS_M, NOT_EMPTY, VALID,
-        rule("points_crs_present", "crs_present", "{layer: points}"),
-        rule("points_crs_matches", "crs_matches", "{layer: points}"),
-        rule("points_geometry_not_empty", "geometry_not_empty", "{layer: points}"),
-        rule("points_geometry_valid", "geometry_valid", "{layer: points}"),
-        rule("endpoints_near_points", "endpoint_near_feature",
-             "{line_layer: lines, target_layer: points, max_distance_m: 1}")]),
-    "r11b_endpoint_loose.yml": contract("r11b", [LAYERS, CRS_P, CRS_M, NOT_EMPTY, VALID,
-        rule("points_crs_present", "crs_present", "{layer: points}"),
-        rule("points_crs_matches", "crs_matches", "{layer: points}"),
-        rule("points_geometry_not_empty", "geometry_not_empty", "{layer: points}"),
-        rule("points_geometry_valid", "geometry_valid", "{layer: points}"),
-        rule("endpoints_near_points", "endpoint_near_feature",
-             "{line_layer: lines, target_layer: points, max_distance_m: 5}")]),
-    "r12_severity_warning_only.yml": contract("r12", [
-        rule("required_layers", "required_layers", "{layers: [lines]}"),
-        rule("optional_extra_layer", "required_layers", "{layers: [extra]}", severity="warning")]),
-    "r12b_severity_critical.yml": contract("r12b", [
-        rule("required_layers", "required_layers", "{layers: [lines]}"),
-        rule("optional_extra_layer", "required_layers", "{layers: [extra]}", severity="critical")]),
-    "r13_wgs84_crs.yml": contract("r13", [LAYERS, CRS_P, CRS_M], crs="EPSG:4326"),
-    "stress_light.yml": contract("stress", [LAYERS, COLS,
-        rule("line_ids_unique", "unique_values", "{layer: lines, field: line_id, null_policy: reject}"),
-        rule("points_geometry_not_empty", "geometry_not_empty", "{layer: points}"),
-        rule("points_geometry_valid", "geometry_valid", "{layer: points}"),
-        NOT_EMPTY, VALID]),
-}
-
-# kazdy niepoprawny kontrakt: nazwa -> (tresc, oczekiwany kod diagnostyczny)
-_MIN_RULE = rule("required_layers", "required_layers", "{layers: [lines]}")
-_OK = contract("bad", [_MIN_RULE])
-INVALID_CONTRACTS: dict[str, tuple[bytes, str]] = {
-    "x01_malformed_yaml.yml": (b"schema_version: 1\nrules: [unclosed\n", "malformed_yaml"),
-    "x02_alias.yml": (_OK.replace("schema_version: 1", "schema_version: &a 1").replace(
-        "contract_version: 1.0.0", "contract_version: 1.0.0\nx: *a").encode(), "forbidden_yaml_alias"),
-    "x03_forbidden_tag.yml": (_OK.replace("expected_crs: EPSG:2180",
-        "expected_crs: !!python/object/apply:os.getcwd []").encode(), "forbidden_yaml_tag"),
-    "x04_unknown_field.yml": (_OK.replace("rules:", "extra: 1\nrules:").encode(), "unknown_field"),
-    "x05_schema_version_2.yml": (_OK.replace("schema_version: 1", "schema_version: 2").encode(),
-                                 "unsupported_schema_version"),
-    "x06_missing_expected_crs.yml": (_OK.replace("expected_crs: EPSG:2180\n", "").encode(),
-                                     "missing_required_field"),
-    "x07_lowercase_epsg.yml": (_OK.replace("EPSG:2180", "epsg:2180").encode(), "invalid_expected_crs"),
-    "x08_version_not_semver.yml": (_OK.replace("1.0.0", "1.0").encode(), "invalid_contract_version"),
-    "x09_unknown_rule_type.yml": (_OK.replace("type: required_layers", "type: no_such_rule").encode(),
-                                  "unknown_rule_type"),
-    "x10_bad_severity.yml": (_OK.replace("severity: error", "severity: fatal").encode(),
-                             "invalid_rule_severity"),
-    "x11_duplicate_rule_id.yml": (contract("bad", [_MIN_RULE, rule("required_layers", "required_columns",
-        "{layer: lines, columns: [line_id]}")]).encode(), "duplicate_rule_id"),
-    "x12_empty_rules.yml": ((HEADER.format(cid="bad", crs="EPSG:2180") + "rules: []\n").encode(),
-                            "missing_rules"),
-    "x13_missing_boundary.yml": (contract("bad", [LAYERS, CRS_P, CRS_M, NOT_EMPTY, VALID,
-        rule("lines_within_boundary", "within_boundary", "{layer: lines}")]).encode(), "missing_boundary"),
-    "x14_bad_bbox.yml": (contract("bad", [_MIN_RULE], boundary="{bbox: [10, 0, 0, 10]}").encode(),
-                         "invalid_boundary"),
-    "x15_wkt_not_polygon.yml": (contract("bad", [_MIN_RULE], boundary="{wkt: 'POINT (1 1)'}").encode(),
-                                "invalid_boundary"),
-    "x16_endpoint_geographic_crs.yml": (contract("bad", [LAYERS, CRS_P, CRS_M, NOT_EMPTY, VALID,
-        rule("points_crs_present", "crs_present", "{layer: points}"),
-        rule("points_crs_matches", "crs_matches", "{layer: points}"),
-        rule("points_geometry_not_empty", "geometry_not_empty", "{layer: points}"),
-        rule("points_geometry_valid", "geometry_valid", "{layer: points}"),
-        rule("e", "endpoint_near_feature", "{line_layer: lines, target_layer: points, max_distance_m: 1}")],
-        crs="EPSG:4326").encode(), "invalid_endpoint_crs"),
-    "x17_non_blocking_provider.yml": (contract("bad", [
-        rule("required_layers", "required_layers", "{layers: [lines]}", severity="warning"),
-        rule("line_id_required", "required_columns", "{layer: lines, columns: [line_id]}")]).encode(),
-        "non_blocking_prerequisite_provider"),
-    "x18_missing_provider.yml": (contract("bad", [LAYERS,
-        rule("line_id_type", "field_types", "{layer: lines, field: line_id, expected_type: string}")]
-        ).encode(), "missing_prerequisite_provider"),
-    "x19_repeated_selector.yml": (contract("bad", [LAYERS, COLS, CRS_P,
-        rule("lines_crs_present_2", "crs_present", "{layer: lines}")]).encode(), "repeated_rule_selector"),
-    "x20_max_distance_zero.yml": (contract("bad", [LAYERS, CRS_P, CRS_M, NOT_EMPTY, VALID,
-        rule("points_crs_present", "crs_present", "{layer: points}"),
-        rule("points_crs_matches", "crs_matches", "{layer: points}"),
-        rule("points_geometry_not_empty", "geometry_not_empty", "{layer: points}"),
-        rule("points_geometry_valid", "geometry_valid", "{layer: points}"),
-        rule("e", "endpoint_near_feature", "{line_layer: lines, target_layer: points, max_distance_m: 0}")]
-        ).encode(), "invalid_max_distance"),
-    "x21_bad_expected_type.yml": (contract("bad", [LAYERS, COLS,
-        rule("t", "field_types", "{layer: lines, field: line_id, expected_type: number}")]).encode(),
-        "invalid_expected_type"),
-    "x22_bad_null_policy.yml": (contract("bad", [LAYERS, COLS,
-        rule("u", "unique_values", "{layer: lines, field: line_id, null_policy: maybe}")]).encode(),
-        "invalid_null_policy"),
-    "x23_duplicate_key.yml": (_OK.replace("contract_id: uat-bad",
-                                          "contract_id: uat-bad\ncontract_id: uat-bad2").encode(),
-                              "duplicate_key"),
-    "x24_two_documents.yml": ((_OK + "---\nfoo: bar\n").encode(), "multiple_documents"),
-    "x25_invalid_utf8.yml": (_OK.encode() + b"# \xff\xfe\n", "invalid_utf8"),
-    "x26_unknown_rule_config_key.yml": (contract("bad", [rule("required_layers", "required_layers",
-        "{layers: [lines], strict: x}")]).encode(), "unknown_field"),
-    "x30_boolean_scalar.yml": (contract("bad", [rule("required_layers", "required_layers",
-        "{layers: [lines], strict: true}")]).encode(), "forbidden_yaml_tag"),
-    "x27_bad_contract_id.yml": (_OK.replace("uat-bad", "UAT_BAD").encode(), "invalid_contract_id"),
-    "x28_missing_suggested_action.yml": (_OK.replace("    suggested_action: Napraw dane.\n", "").encode(),
-                                         "missing_required_field"),
-}
-
-
-def build_contracts(out: Path, repo: Path) -> None:
-    contracts = out / "contracts"
-    contracts.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(repo / "tests/conformance/v1/contracts/reference.yml", contracts / "c00_reference.yml")
-    for name in ("endpoint_strict", "boundary_narrow", "boundary_wkt", "field_type_mismatch",
-                 "missing_column", "missing_layer_info", "missing_layer_warning", "missing_layer_critical"):
-        shutil.copyfile(repo / f"tests/conformance/v1/contracts/{name}.yml", contracts / f"c_{name}.yml")
-    for name, text in VALID_CONTRACTS.items():
-        (contracts / name).write_text(text, encoding="utf-8")
-    for name, (payload, _code) in INVALID_CONTRACTS.items():
-        (contracts / name).write_bytes(payload)
-    (contracts / "x29_empty_file.yml").write_bytes(b"")
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("out", type=Path)
-    parser.add_argument("--repo", type=Path, default=Path.cwd())
-    args = parser.parse_args()
-    args.out.mkdir(parents=True, exist_ok=True)
-    build_data(args.out, args.repo)
-    build_contracts(args.out, args.repo)
-    print(f"UAT package written to {args.out}")
-
-
-if __name__ == "__main__":
-    main()
-```
-
-## Dodatek B. `run_uat.py` – sterownik scenariuszy automatycznych [A]
-
-Uruchomienie: patrz 2.5. Tabela `S` na początku skryptu jest jednocześnie zwięzłą specyfikacją oczekiwań z rozdz. 6.4–6.9, 6.13 (kolumny: ID, dane, kontrakt, opcje, oczekiwany wynik).
-
-```python
-#!/usr/bin/env python3
-"""Automatyczny sterownik scenariuszy UAT geolint (czesc deterministyczna).
-
-Uzycie:
-  run_uat.py KATALOG_PAKIETU KATALOG_WYNIKOW [--geolint "uv run geolint"] [--repo SCIEZKA]
-Dla kazdego scenariusza uruchamia CLI, porownuje kod wyjscia i kluczowe pola wyniku,
-zapisuje JSON/GPKG do KATALOG_WYNIKOW i drukuje tabele w formacie Markdown
-(gotowa do wklejenia w arkusz wynikow). Kod wyjscia sterownika: 0 gdy wszystko zgodne.
-"""
-from __future__ import annotations
-
-import argparse
-import filecmp
-import json
-import shlex
-import subprocess
-import sys
-from pathlib import Path
-
-ap = argparse.ArgumentParser()
-ap.add_argument("pkg", type=Path)
-ap.add_argument("out", type=Path)
-ap.add_argument("--geolint", default="uv run geolint")
-ap.add_argument("--repo", type=Path, default=Path.cwd())
-args = ap.parse_args()
-D, C, OUT = args.pkg / "data", args.pkg / "contracts", args.out
-OUT.mkdir(parents=True, exist_ok=True)
-GOLD = args.repo / "tests/conformance/v1/expected-json"
-GL = shlex.split(args.geolint)
-
-# wynik: (exit, verdict, [(rule_id, severity, target.kind, details.reason|None)], not_evaluated[, golden])
-R = lambda e, v, f=(), ne=0, g=None: ("result", e, v, list(f), ne, g)  # noqa: E731
-# blad: (exit, kind, code, category|None, {klucz: wartosc w details})
-E = lambda e, k, c, cat=None, d=None: ("error", e, k, c, cat, d or {})  # noqa: E731
-F = lambda rule, sev, kind, reason=None: (rule, sev, kind, reason)  # noqa: E731
-
-# id, dane, kontrakt, dodatkowe argumenty, oczekiwanie
-S = [
-    # --- happy path
-    ("HP-01", "baseline.gpkg", "c00_reference.yml", [], R(0, "pass", g="baseline_gpkg.json")),
-    ("HP-02", "baseline.zip", "c00_reference.yml", [], R(0, "pass", g="baseline_zip.json")),
-    ("HP-05a", "baseline.gpkg", "c_missing_layer_info.yml", [], R(0, "pass", [F("absent_layer", "info", "layer")], g="missing_layer_info.json")),
-    ("HP-05b", "baseline.gpkg", "c_missing_layer_warning.yml", [], R(0, "pass", [F("absent_layer", "warning", "layer")], g="missing_layer_warning.json")),
-    # --- typy regul: pass / fail
-    ("RT-01p", "baseline.gpkg", "r01_required_layers.yml", [], R(0, "pass")),
-    ("RT-01f", "only_lines.gpkg", "r01_required_layers.yml", [], R(1, "fail", [F("required_layers", "error", "layer")])),
-    ("RT-02p", "baseline.gpkg", "r02_required_columns.yml", [], R(0, "pass")),
-    ("RT-02f", "baseline.gpkg", "c_missing_column.yml", [], R(1, "fail", [F("absent_column", "error", "field")], g="missing_column.json")),
-    ("RT-03p", "baseline.gpkg", "r03_field_types_string.yml", [], R(0, "pass")),
-    ("RT-03f", "baseline.gpkg", "r03b_field_types_integer.yml", [], R(1, "fail", [F("line_id_type", "error", "field")])),
-    ("RT-03g", "int_line_id.gpkg", "r03_field_types_string.yml", [], R(1, "fail", [F("line_id_type", "error", "field")])),
-    ("RT-03i", "int_line_id.gpkg", "r03b_field_types_integer.yml", [], R(0, "pass")),
-    ("RT-04p", "baseline.gpkg", "r04_unique_reject.yml", [], R(0, "pass")),
-    ("RT-04f", "duplicate_id.gpkg", "r04_unique_reject.yml", [], R(1, "fail", [F("line_ids_unique", "error", "feature")] * 2)),
-    ("RT-04n", "null_line_id.gpkg", "r04_unique_reject.yml", [], R(1, "fail", [F("line_ids_unique", "error", "feature")])),
-    ("RT-04i", "null_line_id.gpkg", "r04b_unique_ignore.yml", [], R(0, "pass")),
-    ("RT-05p", "baseline.gpkg", "r05_crs_present.yml", [], R(0, "pass")),
-    ("RT-05f", "missing_line_crs.zip", "r05_crs_present.yml", [], R(1, "fail", [F("lines_crs_present", "error", "layer", "missing")])),
-    ("RT-05u", "zip_bad_prj.zip", "r05_crs_present.yml", [], R(1, "fail", [F("lines_crs_present", "error", "layer", "unusable")])),
-    ("RT-06p", "baseline.gpkg", "r06_crs_matches.yml", [], R(0, "pass")),
-    ("RT-06f", "mismatched_crs.gpkg", "r06_crs_matches.yml", [], R(1, "fail", [F("lines_crs_matches", "error", "layer")])),
-    ("RT-06w", "wgs84_lines.gpkg", "r13_wgs84_crs.yml", [], R(0, "pass")),
-    ("RT-07p", "baseline.gpkg", "r07_geometry_not_empty.yml", [], R(0, "pass")),
-    ("RT-07n", "null_line.gpkg", "r07_geometry_not_empty.yml", [], R(1, "fail", [F("lines_geometry_not_empty", "error", "feature", "null")])),
-    ("RT-07e", "empty_geometry.gpkg", "r07_geometry_not_empty.yml", [], R(1, "fail", [F("lines_geometry_not_empty", "error", "feature", "empty")])),
-    ("RT-08p", "baseline.gpkg", "r08_geometry_valid.yml", [], R(0, "pass")),
-    ("RT-08f", "invalid_line.gpkg", "r08_geometry_valid.yml", [], R(1, "fail", [F("lines_geometry_valid", "error", "feature", "invalid")])),
-    ("RT-08z", "z_geometry.gpkg", "r08_geometry_valid.yml", [], R(0, "pass")),
-    ("RT-09p", "baseline.gpkg", "r09_coordinate_range.yml", [], R(0, "pass")),
-    ("RT-09f", "outside_boundary.gpkg", "r09_coordinate_range.yml", [], R(1, "fail", [F("lines_coordinate_range", "error", "feature", "out_of_range")])),
-    ("RT-09g", "baseline.gpkg", "c_boundary_narrow.yml", [], R(1, "fail", [F("lines_coordinate_range", "error", "feature", "out_of_range")] * 2, g="boundary_narrow.json")),
-    ("RT-10p", "baseline.gpkg", "r10_within_boundary.yml", [], R(0, "pass")),
-    ("RT-10f", "outside_boundary.gpkg", "r10_within_boundary.yml", [], R(1, "fail", [F("lines_within_boundary", "error", "feature", "outside_boundary")])),
-    ("RT-10g", "baseline.gpkg", "c_boundary_wkt.yml", [], R(1, "fail", [F("lines_within_boundary", "error", "feature", "outside_boundary")], g="boundary_wkt.json")),
-    ("RT-11p", "baseline.gpkg", "r11_endpoint_near_feature.yml", [], R(0, "pass")),
-    ("RT-11f", "far_endpoints.gpkg", "r11_endpoint_near_feature.yml", [], R(1, "fail", [F("endpoints_near_points", "error", "feature")])),
-    ("RT-11e", "far_endpoints.gpkg", "r11b_endpoint_loose.yml", [], R(0, "pass")),
-    ("RT-11s", "baseline.gpkg", "c_endpoint_strict.yml", [], R(1, "fail", [F("endpoints_near_points", "error", "feature")] * 4, g="endpoint_strict.json")),
-    ("RT-11c", "closed_and_polygon_lines.gpkg", "r11_endpoint_near_feature.yml", [], R(1, "fail", [F("endpoints_near_points", "error", "feature", "closed_line"), F("endpoints_near_points", "error", "feature", "nonlinear_geometry")])),
-    # --- severity
-    ("SEV-01", "baseline.gpkg", "r12_severity_warning_only.yml", [], R(0, "pass", [F("optional_extra_layer", "warning", "layer")])),
-    ("SEV-02", "baseline.gpkg", "r12b_severity_critical.yml", [], R(1, "fail", [F("optional_extra_layer", "critical", "layer")])),
-    ("SEV-03", "baseline.gpkg", "c_missing_layer_critical.yml", [], R(1, "fail", [F("absent_layer", "critical", "layer")], g="missing_layer_critical.json")),
-    # --- zaleznosci / not_evaluated
-    ("DEP-01", "mismatched_crs.gpkg", "c00_reference.yml", [], R(1, "fail", [F("lines_crs_matches", "error", "layer")], 3, "mismatched_crs.json")),
-    ("DEP-02", "missing_line_crs.zip", "c00_reference.yml", [], R(1, "fail", [F("lines_crs_present", "error", "layer", "missing")], 4, "missing_line_crs.json")),
-    ("DEP-03", "only_lines.gpkg", "c00_reference.yml", [], R(1, "fail", [F("required_layers", "error", "layer")], 5)),
-    ("DEP-04", "null_line.gpkg", "c00_reference.yml", [], R(1, "fail", [F("lines_geometry_not_empty", "error", "feature", "null")], 0, "null_line.json")),
-    ("DEP-05", "invalid_line.gpkg", "c00_reference.yml", [], R(1, "fail", [F("lines_geometry_valid", "error", "feature", "invalid")], 0, "invalid_line.json")),
-    ("DEP-06", "duplicate_id.gpkg", "c00_reference.yml", [], R(1, "fail", [F("line_ids_unique", "error", "feature")] * 2, 0, "duplicate_id.json")),
-    # --- dane: specyficzne zbiory
-    ("GEO-01", "empty_features.gpkg", "c00_reference.yml", [], R(0, "pass")),
-    ("GEO-02", "z_geometry.gpkg", "c00_reference.yml", [], R(0, "pass")),
-    ("GEO-03", "empty_geometry.gpkg", "c00_reference.yml", [], R(1, "fail", [F("lines_geometry_not_empty", "error", "feature", "empty")])),
-    # --- bledy techniczne danych
-    ("DAT-01", "plain_sqlite.db", "c00_reference.yml", [], E(4, "technical_failure", "unsupported_dataset_artifact_format", "unsupported_format")),
-    ("DAT-02", "not_a_dataset.txt", "c00_reference.yml", [], E(4, "technical_failure", "unsupported_dataset_artifact_format", "unsupported_format")),
-    ("DAT-03", "unsupported.bin", "c00_reference.yml", [], E(4, "technical_failure", "unsupported_dataset_artifact_format", "unsupported_format")),
-    ("DAT-04", "malformed.gpkg", "c00_reference.yml", [], E(2, "technical_failure", "dataset_artifact_unreadable", "unreadable_input", {"format": "geopackage"})),
-    ("DAT-05", "truncated.zip", "c00_reference.yml", [], E(2, "technical_failure", "dataset_artifact_unreadable", "unreadable_input", {"format": "shapefile_zip"})),
-    ("DAT-06", "incomplete.zip", "c00_reference.yml", [], E(2, "technical_failure", "dataset_artifact_unreadable", "unreadable_input", {"reason": "incomplete_shapefile"})),
-    ("DAT-07", "unsafe.zip", "c00_reference.yml", [], E(2, "technical_failure", "dataset_artifact_unreadable", "unreadable_input", {"reason": "unsafe_archive_member"})),
-    ("DAT-08", "zip_extra_member.zip", "c00_reference.yml", [], E(2, "technical_failure", "dataset_artifact_unreadable", "unreadable_input", {"reason": "unsupported_archive_member"})),
-    ("DAT-09", "empty_file.gpkg", "c00_reference.yml", [], E(2, "dataset_artifact_access_failure", "dataset_artifact_access_failed")),
-    ("DAT-10", "nie_istnieje.gpkg", "c00_reference.yml", [], E(2, "dataset_artifact_access_failure", "dataset_artifact_access_failed")),
-    # --- limity
-    ("LIM-01", "duplicate_id.gpkg", "c00_reference.yml", ["--limit", "max_findings=1"], E(2, "technical_failure", "validation_work_limit_exceeded", "limit_exceeded", {"limit": "max_findings", "configured_value": 1})),
-    ("LIM-02", "duplicate_id.gpkg", "c00_reference.yml", ["--limit", "max_findings=2"], R(1, "fail", [F("line_ids_unique", "error", "feature")] * 2)),
-    ("LIM-03", "baseline.gpkg", "c00_reference.yml", ["--limit", "max_layers=1"], E(2, "technical_failure", "validation_work_limit_exceeded", "limit_exceeded", {"limit": "max_layers"})),
-    ("LIM-04", "baseline.gpkg", "c00_reference.yml", ["--limit", "max_source_bytes=77823"], E(2, "technical_failure", "validation_work_limit_exceeded", "limit_exceeded", {"limit": "max_source_bytes"})),
-    ("LIM-05", "baseline.gpkg", "c00_reference.yml", ["--limit", "max_source_bytes=77824"], R(0, "pass")),
-    ("LIM-06", "baseline.gpkg", "c00_reference.yml", ["--max-elapsed-seconds", "0.000001"], E(2, "technical_failure", "validation_deadline_exceeded", "limit_exceeded", {"limit": "max_elapsed_seconds"})),
-    ("LIM-07", "baseline.gpkg", "c00_reference.yml", ["--limit", "foo=1"], E(64, "cli_configuration_error", "invalid_execution_profile")),
-    ("LIM-08", "baseline.gpkg", "c00_reference.yml", ["--limit", "max_findings=0"], E(64, "cli_configuration_error", "invalid_execution_profile")),
-    ("LIM-09", "baseline.gpkg", "c00_reference.yml", ["--max-elapsed-seconds", "0"], E(64, "cli_configuration_error", "invalid_execution_profile")),
-    ("LIM-10", "baseline.gpkg", "c00_reference.yml", ["--limit", "max_features_per_layer=10", "--limit", "max_total_features=5"], E(64, "cli_configuration_error", "invalid_execution_profile")),
-    ("LIM-11", "baseline.gpkg", "c00_reference.yml", ["--execution-profile", str(OUT / "nie_istnieje.json")], E(64, "cli_configuration_error", "invalid_execution_profile")),
-]
-
-# niepoprawne kontrakty: plik -> kody diagnostyczne, ktore MUSZA wystapic (reszta dozwolona)
-CONTRACT_CODES = {
-    "x01_malformed_yaml.yml": ["malformed_yaml"],
-    "x02_alias.yml": ["forbidden_yaml_alias"],
-    "x03_forbidden_tag.yml": ["forbidden_yaml_tag"],
-    "x04_unknown_field.yml": ["unknown_field"],
-    "x05_schema_version_2.yml": ["unsupported_schema_version"],
-    "x06_missing_expected_crs.yml": ["missing_required_field"],
-    "x07_lowercase_epsg.yml": ["invalid_expected_crs"],
-    "x08_version_not_semver.yml": ["invalid_contract_version"],
-    "x09_unknown_rule_type.yml": ["unknown_rule_type"],
-    "x10_bad_severity.yml": ["invalid_rule_severity"],
-    "x11_duplicate_rule_id.yml": ["duplicate_rule_id"],
-    "x12_empty_rules.yml": ["missing_rules"],
-    "x13_missing_boundary.yml": ["missing_boundary"],
-    "x14_bad_bbox.yml": ["invalid_boundary"],
-    "x15_wkt_not_polygon.yml": ["invalid_boundary"],
-    "x16_endpoint_geographic_crs.yml": ["invalid_endpoint_crs"],
-    "x17_non_blocking_provider.yml": ["non_blocking_prerequisite_provider"],
-    "x18_missing_provider.yml": ["missing_prerequisite_provider"],
-    "x19_repeated_selector.yml": ["repeated_rule_selector"],
-    "x20_max_distance_zero.yml": ["invalid_max_distance"],
-    "x21_bad_expected_type.yml": ["invalid_expected_type"],
-    "x22_bad_null_policy.yml": ["invalid_null_policy"],
-    "x23_duplicate_key.yml": ["duplicate_key"],
-    "x24_two_documents.yml": ["multiple_documents"],
-    "x25_invalid_utf8.yml": ["invalid_utf8"],
-    "x26_unknown_rule_config_key.yml": ["unknown_field"],
-    "x27_bad_contract_id.yml": ["invalid_contract_id"],
-    "x28_missing_suggested_action.yml": ["missing_required_field"],
-    "x30_boolean_scalar.yml": ["forbidden_yaml_tag"],
-}
-for i, (name, codes) in enumerate(CONTRACT_CODES.items(), 1):
-    S.append((f"CTR-{i:02d}", "baseline.gpkg", name, [], ("contract", codes)))
-S.append(("CTR-30", "baseline.gpkg", "x29_empty_file.yml", [], E(3, "contract_access_failure", "contract_access_failed")))
-S.append(("CTR-31", "baseline.gpkg", "nie_istnieje.yml", [], E(3, "contract_access_failure", "contract_access_failed")))
-S.append(("CTR-32", "unsupported.bin", "x10_bad_severity.yml", [], ("contract", ["invalid_rule_severity"])))
-
-
-def run(sid, data, contract, extra, expect):
-    json_path, gpkg_path = OUT / f"{sid}.json", OUT / f"{sid}.gpkg"
-    for p in (json_path, gpkg_path):
-        p.unlink(missing_ok=True)
-    cmd = [*GL, "validate", str(D / data), "-c", str(C / contract), "--json", str(json_path),
-           "--findings", str(gpkg_path), "--status", "never", "--error-format", "json", *extra]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
-    family = expect[0]
-    problems: list[str] = []
-    note = ""
-    if family == "result":
-        _, exit_code, verdict, findings, ne, golden = expect
-        if proc.returncode != exit_code:
-            problems.append(f"exit {proc.returncode} != {exit_code}: {proc.stderr[:120]}")
-        else:
-            doc = json.loads(json_path.read_bytes())
-            got = [(f["rule_id"], f["severity"], f["target"]["kind"], f["details"].get("reason"))
-                   for f in doc["findings"]]
-            if doc["verdict"] != verdict:
-                problems.append(f"verdict {doc['verdict']}")
-            if got != findings:
-                problems.append(f"findings {got}")
-            if doc["summary"]["rules_not_evaluated"] != ne:
-                problems.append(f"not_evaluated {doc['summary']['rules_not_evaluated']} != {ne}")
-            if golden and not filecmp.cmp(json_path, GOLD / golden, shallow=False):
-                problems.append(f"JSON rozni sie od {golden} (poza certyfikowanym stosem to dozwolone)")
-            if not gpkg_path.exists():
-                problems.append("brak findings.gpkg")
-            note = f"{doc['summary']['findings_total']} findings, NE={ne}"
-    else:
-        diag = json.loads(proc.stderr.strip().splitlines()[-1]) if proc.stderr.strip() else {}
-        if json_path.exists() or gpkg_path.exists():
-            problems.append("powstal artefakt mimo bledu")
-        if family == "contract":
-            codes = {d["code"] for d in diag.get("details", {}).get("diagnostics", [])}
-            if proc.returncode != 3 or diag.get("kind") != "contract_validation_failure":
-                problems.append(f"exit {proc.returncode}, kind {diag.get('kind')}")
-            missing = [c for c in expect[1] if c not in codes]
-            if missing:
-                problems.append(f"brak kodow {missing}, sa {sorted(codes)}")
-            note = ",".join(sorted(codes))
-        else:
-            _, exit_code, kind, code, category, details = expect
-            if proc.returncode != exit_code:
-                problems.append(f"exit {proc.returncode} != {exit_code}: {proc.stderr[:120]}")
-            if diag.get("kind") != kind or diag.get("code") != code:
-                problems.append(f"kind/code {diag.get('kind')}/{diag.get('code')}")
-            if category and diag.get("category") != category:
-                problems.append(f"category {diag.get('category')}")
-            for key, value in details.items():
-                if diag.get("details", {}).get(key) != value:
-                    problems.append(f"details.{key}={diag.get('details', {}).get(key)}")
-            note = f"{kind}/{code}" + (f"/{diag.get('details')}" if diag.get("details") else "")
-    return not problems, note, "; ".join(problems)
-
-
-print("| ID | Dane | Kontrakt | Status | Obserwacja |\n|---|---|---|---|---|")
-bad = 0
-for sid, data, contract, extra, expect in S:
-    ok, note, problem = run(sid, data, contract, extra, expect)
-    bad += not ok
-    print(f"| {sid} | `{data}` | `{contract}` | {'PASS' if ok else 'FAIL'} | {problem or note} |")
-print(f"\nRAZEM: {len(S)} scenariuszy, niezgodnych: {bad}", file=sys.stderr)
-sys.exit(1 if bad else 0)
-```
-
-## Dodatek C. `check_result.py` – kontrola kształtu JSON wyniku v2 i Findings GeoPackage
-
-Użycie: `python3 check_result.py wynik.json [findings.gpkg]`; kod wyjścia 0 = zaliczono. Odtwarza kształt z `src/geolint_core/_result_schema.py` (to nie jest norma – patrz R10).
-
-```python
-#!/usr/bin/env python3
-"""Sprawdza JSON wyniku (result_schema_version 2) i opcjonalnie Findings GeoPackage.
-
-Uzycie: check_result.py wynik.json [findings.gpkg]
-Kod wyjscia 0 = wszystkie kontrole OK, 1 = co najmniej jedna kontrola niezaliczona.
-Kontrole wynikaja z src/geolint_core/_result_schema.py (kształt dokumentu) oraz
-z niezmienników w src/geolint_core/_validation_result.py (spójność wyniku).
-"""
-import hashlib
-import json
-import sqlite3
-import sys
-
-TOP = ["findings", "provenance", "result_schema_version", "rule_outcomes", "summary", "verdict"]
-PROV = ["compatibility_fingerprint", "compatibility_manifest", "dataset_artifact_sha256", "details",
-        "engine_build_sha256", "engine_name", "engine_version", "validation_contract_sha256"]
-DETAILS = ["dataset_artifact_format", "geometry_crs", "validation_contract_id",
-           "validation_contract_schema_version", "validation_contract_version"]
-OUTCOME = ["finding_count", "root_blocking_finding_ids", "rule_id", "status"]
-FINDING = ["details", "diagnostic_geometry", "finding_id", "message", "rule_id", "severity",
-           "suggested_action", "target"]
-SUMMARY = ["findings_blocking", "findings_critical", "findings_error", "findings_info",
-           "findings_total", "findings_warning", "rules_completed", "rules_declared",
-           "rules_not_evaluated"]
-BLOCKING = {"error", "critical"}
-failures: list[str] = []
-
-
-def check(condition: bool, message: str) -> None:
-    print(("OK    " if condition else "FAIL  ") + message)
-    if not condition:
-        failures.append(message)
-
-
-raw = open(sys.argv[1], "rb").read()
-check(not raw.startswith(b"\xef\xbb\xbf"), "brak BOM")
-check(not raw.endswith(b"\n"), "brak konczacego znaku nowej linii")
-doc = json.loads(raw)
-check(sorted(doc) == TOP, "klucze najwyzszego poziomu")
-check(doc["result_schema_version"] == 2, "result_schema_version == 2")
-check(doc["verdict"] in ("pass", "fail"), "verdict in {pass, fail}")
-check(sorted(doc["provenance"]) == PROV, "klucze provenance")
-check(sorted(doc["provenance"]["details"]) == DETAILS, "klucze provenance.details")
-check(doc["provenance"]["details"]["dataset_artifact_format"] in ("geopackage", "shapefile_zip"),
-      "dataset_artifact_format in {geopackage, shapefile_zip}")
-for key in ("dataset_artifact_sha256", "validation_contract_sha256", "engine_build_sha256"):
-    value = doc["provenance"][key]
-    check(value.startswith("sha256:") and len(value) == 71, f"provenance.{key} ma postac sha256:<64 hex>")
-check(all(sorted(o) == OUTCOME for o in doc["rule_outcomes"]), "klucze rule_outcomes[]")
-check(all(sorted(f) == FINDING for f in doc["findings"]), "klucze findings[]")
-check(sorted(doc["summary"]) == SUMMARY, "klucze summary")
-
-findings, summary = doc["findings"], doc["summary"]
-check([f["finding_id"] for f in findings] == [f"F{i:06d}" for i in range(1, len(findings) + 1)],
-      "finding_id sekwencyjne F000001...")
-check(all(f["target"]["kind"] in ("dataset", "layer", "field", "feature") for f in findings),
-      "target.kind w slowniku")
-check(all(f["severity"] in ("info", "warning", "error", "critical") for f in findings),
-      "severity w slowniku")
-blocking = sum(f["severity"] in BLOCKING for f in findings)
-check(summary["findings_total"] == len(findings), "summary.findings_total == liczba findings")
-check(summary["findings_blocking"] == blocking, "summary.findings_blocking == liczba blokujacych")
-for sev in ("info", "warning", "error", "critical"):
-    check(summary[f"findings_{sev}"] == sum(f["severity"] == sev for f in findings),
-          f"summary.findings_{sev}")
-check(doc["verdict"] == ("fail" if blocking else "pass"), "verdict == FAIL <=> istnieje finding blokujacy")
-outcomes = doc["rule_outcomes"]
-check(summary["rules_declared"] == len(outcomes), "summary.rules_declared == liczba rule_outcomes")
-check(summary["rules_completed"] + summary["rules_not_evaluated"] == len(outcomes),
-      "completed + not_evaluated == declared")
-check(all(o["finding_count"] == sum(f["rule_id"] == o["rule_id"] for f in findings) for o in outcomes),
-      "rule_outcomes[].finding_count zgodne z findings")
-ids = {f["finding_id"] for f in findings if f["severity"] in BLOCKING}
-check(all(set(o["root_blocking_finding_ids"]) <= ids for o in outcomes),
-      "root_blocking_finding_ids wskazuja findings blokujace")
-check(all((o["status"] == "not_evaluated") == bool(o["root_blocking_finding_ids"]) for o in outcomes),
-      "status not_evaluated <=> niepuste root_blocking_finding_ids")
-
-if len(sys.argv) > 2:
-    db = sqlite3.connect(f"file:{sys.argv[2]}?mode=ro", uri=True)
-    check(db.execute("PRAGMA integrity_check").fetchone() == ("ok",), "GPKG: PRAGMA integrity_check")
-    check(db.execute("PRAGMA application_id").fetchone() == (1196437808,), "GPKG: application_id == GPKG")
-    row = db.execute("SELECT artifact_schema_version, result_schema_version, verdict, result_sha256, "
-                     "dataset_artifact_sha256, validation_contract_sha256 FROM validation_result").fetchall()
-    check(len(row) == 1, "GPKG: validation_result ma dokladnie 1 wiersz")
-    art, res, verdict, rsha, dsha, csha = row[0]
-    check((art, res) == (2, 2), "GPKG: artifact_schema_version == 2 i result_schema_version == 2")
-    check(verdict == doc["verdict"], "GPKG: verdict zgodny z JSON")
-    check(rsha == "sha256:" + hashlib.sha256(raw).hexdigest(), "GPKG: result_sha256 == sha256 pliku JSON")
-    check(dsha == doc["provenance"]["dataset_artifact_sha256"], "GPKG: dataset_artifact_sha256 zgodny z JSON")
-    check(csha == doc["provenance"]["validation_contract_sha256"], "GPKG: validation_contract_sha256 zgodny")
-    rows = db.execute("SELECT finding_id, rule_id, severity, target_kind, layer_name, field_name, "
-                      "feature_index, geom IS NOT NULL FROM findings ORDER BY fid").fetchall()
-    check(len(rows) == len(findings), "GPKG: liczba wierszy findings == liczba findings w JSON")
-    check([r[0] for r in rows] == [f["finding_id"] for f in findings], "GPKG: kolejnosc finding_id jak w JSON")
-    check([r[3] for r in rows] == [f["target"]["kind"] for f in findings], "GPKG: target_kind jak w JSON")
-    check([bool(r[7]) for r in rows] == [f["diagnostic_geometry"] is not None for f in findings],
-          "GPKG: geom NOT NULL <=> diagnostic_geometry != null")
-
-print("\nWYNIK:", "ZALICZONO" if not failures else f"NIEZALICZONO ({len(failures)} kontroli)")
-sys.exit(1 if failures else 0)
-```
+Kod: [`scripts/uat/check_result.py`](../scripts/uat/check_result.py).
 
 ## Dodatek D. Wynik referencyjny przebiegu przygotowawczego (2026-10-07)
 
-Środowisko: Linux x86-64, CPython 3.14.5, stos jak w nagłówku; paczka zbudowana od zera (Dodatek A), sterownik z Dodatku B. **104 scenariusze automatyczne, 0 niezgodności.**
+Środowisko: Linux x86-64, CPython 3.14.5, stos jak w nagłówku; paczka zbudowana od zera skryptem `build_uat_package.py`, sterownik `run_uat.py`. **104 scenariusze automatyczne, 0 niezgodności.**
 Wyniki scenariuszy ręcznych (ENV, USE, HP-03/04, PRE, OUT, DET, LIM-12..14, STR, KG-01) są podane w rozdz. 6 jako (**obs.**). To jest wynik *referencyjny planu*, a nie wykonanie UAT – arkusz z rozdz. 7 pozostaje do wypełnienia przez testera.
 
 <details><summary>Tabela wyjściowa sterownika (104 wiersze)</summary>
 
-| ID | Dane | Kontrakt | Status | Obserwacja |
+| ID | Data | Contract | Status | Observation |
 |---|---|---|---|---|
 | HP-01 | `baseline.gpkg` | `c00_reference.yml` | PASS | 0 findings, NE=0 |
 | HP-02 | `baseline.zip` | `c00_reference.yml` | PASS | 0 findings, NE=0 |
