@@ -1,8 +1,13 @@
+# Generated understand-anything graph output; hook fixers would rewrite it.
+exclude: ^\.ua/
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
       - id: check-added-large-files
+        # Rendered architecture diagrams in docs/architecture/ run up to ~2.3 MB.
+        args: [--maxkb=3000]
       - id: check-case-conflict
       - id: check-merge-conflict
       - id: check-toml
