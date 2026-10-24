@@ -40,6 +40,12 @@ jobs:
         env:
           PYTEST_ADDOPTS: --require-linux-certification --junitxml=reports/compact.xml
         run: uv run --locked pre-commit run --all-files
+      # `pre-commit run` skips the pre-push pytest hook, and that hook filters out
+      # slow and ci_only tests anyway, so CI runs the unfiltered suite itself.
+      - name: Full test suite including slow and CI-only tests
+        run: >-
+          uv run --locked pytest -q -n auto
+          --require-linux-certification --junitxml=reports/full.xml
       - uses: actions/upload-artifact@v4
         if: always()
         with:

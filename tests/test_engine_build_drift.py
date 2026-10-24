@@ -16,6 +16,8 @@ import pytest
 ROOT = Path(__file__).parent
 CHECKER = ROOT / "check_linux_certification.py"
 
+pytestmark = pytest.mark.ci_only
+
 
 @pytest.fixture
 def workspace(tmp_path: Path) -> Path:

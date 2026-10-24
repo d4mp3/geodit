@@ -11,6 +11,8 @@ import pytest
 
 ROOT = Path(__file__).parent
 
+pytestmark = pytest.mark.ci_only
+
 
 @pytest.mark.parametrize("drift", ["manifest", "canonical_fingerprint", "conformance_fingerprint"])
 def test_certification_rejects_drift_and_retains_observed_evidence(

@@ -13,6 +13,7 @@ import pytest
 import stress_runner
 
 
+@pytest.mark.ci_only
 def test_compact_stress_command_emits_blocking_evidence_and_informational_measurements(
     tmp_path: Path,
 ) -> None:
@@ -40,6 +41,7 @@ def test_compact_stress_command_emits_blocking_evidence_and_informational_measur
         assert case["peak_rss_bytes"] is None or case["peak_rss_bytes"] > 0
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("mismatch", ["budget", "deadline"])
 def test_stress_command_blocks_an_immutable_profile_mismatch(
     tmp_path: Path,

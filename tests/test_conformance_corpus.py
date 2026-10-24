@@ -250,6 +250,7 @@ def test_normative_case_through_public_core_and_real_cli(
         assert _hash((ROOT / expected["diagnostic"]).read_bytes()) == expected["diagnostic_sha256"]
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize(
     "case_id", ["baseline_gpkg", "baseline_zip", "endpoint_strict", "mismatched_crs"]
 )

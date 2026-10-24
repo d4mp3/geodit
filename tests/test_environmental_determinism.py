@@ -116,6 +116,7 @@ def test_temporary_paths_and_native_layer_enumeration_preserve_completed_results
         assert sorted(p.name for p in root.iterdir()) == sorted(names)
 
 
+@pytest.mark.ci_only
 @pytest.mark.skipif(sys.platform != "linux", reason="Required locale/hash-seed evidence is Linux")
 @pytest.mark.parametrize("package_name", ["baseline.zip", "invalid_line.gpkg"])
 def test_installed_cli_is_identical_across_hash_seeds_locales_and_filesystem_creation_order(
