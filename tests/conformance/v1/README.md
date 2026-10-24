@@ -43,9 +43,7 @@ reviewed inputs; generation in `--check` mode only compares bytes.
 The regression runs on Linux x86-64 even when the engine compatibility
 fingerprint changes: producer drift must fail, never silently skip. A missing
 producer also fails with the setup command. macOS/Windows smoke jobs consume
-the reviewed Dataset Artifacts without claiming byte-exact regeneration. See the
-[producer diagnosis](../../../docs/phase01-package-producer.md) for the original
-failure, archive comparison, compatibility assumptions, and verification.
+the reviewed Dataset Artifacts without claiming byte-exact regeneration.
 
 On the certified Linux fingerprint, the suite compares exact canonical JSON
 bytes and hashes. On other supported stacks, it verifies Verdicts, Findings,

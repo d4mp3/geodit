@@ -17,10 +17,7 @@ The `v1` in those paths is the corpus version: the goldens hold result schema
 version 2, Findings GeoPackage artifact schema version 2 and CLI error schema
 version 2, certified deliberately in
 [#89](https://github.com/d4mp3/geolint/issues/89) and
-[#90](https://github.com/d4mp3/geolint/issues/90)
-([v2 certification](evidence/issue89-linux-certification.json),
-[retired v1 goldens failing the v2 engine](evidence/issue89-retired-v1-certification.json),
-[CLI error recertification](evidence/issue90-linux-certification.json)).
+[#90](https://github.com/d4mp3/geolint/issues/90).
 The supported byte-exact boundary is Linux x86-64, little-endian, CPython
 3.14.5, the exact engine source build, and the locked native stack:
 NumPy 2.5.1, pyogrio 0.13.0 / GDAL 3.12.4, Shapely 2.1.2 / GEOS 3.13.1,
@@ -167,16 +164,13 @@ report the field, and leave every file unchanged, including with `--write`.
 The downloaded Linux report's complete observed manifest equals the reviewed
 manifest, and both corpus fingerprints equal
 `ed2f4eab8d3888dcb04e2b6c2e5c8240ec1d03084602cce068d2a81b8d448570`.
-An exact copy is retained in
-[the certification evidence](evidence/issue48-linux-certification.json).
 The commit hook independently passed the same 412-test suite with required
 certification, and separate standards/spec reviews each found zero findings.
 
 Live GitHub API inspection verified that `main` requires all three named checks
 from GitHub Actions (app ID 15368), requires pull requests and enforces the
 protection for administrators. The existing non-strict up-to-date setting is
-preserved. The inspected response fields and verification time are retained in
-[the protection evidence](evidence/issue48-branch-protection.json). Hosted
+preserved. Hosted
 artifacts expire after 30 days; the report, run identities and inspected JUnit
 counts above remain in the repository. This PR evidence does not claim a new
 scheduled/RC execution or complete Phase 01 release acceptance.

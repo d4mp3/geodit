@@ -225,7 +225,7 @@ skills-lock.json
 geolint-web
 docs/specs/phase01
 
-# Local certification and drift reports; durable evidence goes to docs/evidence/
+# Local certification and drift reports
 reports/
 
 # understand-anything scratch left over from graph runs

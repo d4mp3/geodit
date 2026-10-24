@@ -235,10 +235,3 @@ uv run pytest
 [Scheduled stress and calibration](docs/stress-calibration.md) documents the
 weekly and release-candidate CI, full generated ceilings, local reproduction,
 and informational native-stack, wall-clock and RSS reports.
-
-[The Phase 01 acceptance audit](docs/phase01-acceptance.md) maps the accepted
-requirements to implementation and evidence, records release-gate discrepancies,
-and states the compatibility boundary for editable consumers.
-[The Phase 1 acceptance audit](docs/core-phase1-acceptance.md) does the same for the
-format-independent core seams and result schema version 2, and lists what
-Phase 1 left out of scope.
