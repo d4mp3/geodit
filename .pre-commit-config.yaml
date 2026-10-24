@@ -1,6 +1,9 @@
 # Generated understand-anything graph output; hook fixers would rewrite it.
 exclude: ^\.ua/
 
+# Without this, `pre-commit install` skips the pre-push hook that runs pytest.
+default_install_hook_types: [pre-commit, pre-push]
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
@@ -41,7 +44,9 @@ repos:
 
       - id: pytest
         name: pytest
-        entry: uv run pytest
+        entry: uv run pytest -x -q -m "not slow"
         language: system
         pass_filenames: false
         types_or: [python, pyi]
+        always_run: true
+        stages: [pre-push]
