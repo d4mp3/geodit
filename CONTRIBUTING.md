@@ -86,7 +86,7 @@ and informational native-stack, wall-clock and RSS reports.
 The documentation site is built with MkDocs and Material for MkDocs from
 `user-docs/`. Only that directory is published; everything under `docs/` stays
 internal. The docs tooling is a separate dependency group and is not part of the
-pre-commit hook. Preview or build the site with:
+Git hooks. Preview or build the site with:
 
 ```bash
 uv run --only-group docs mkdocs serve
