@@ -12,6 +12,10 @@ Use the default triage labels: `needs-triage`, `needs-info`, `ready-for-agent`, 
 
 This is a single-context repo: read root `CONTEXT.md` and relevant ADRs under `docs/adr/`. See `docs/agents/domain.md`.
 
+### User documentation
+
+The published user docs live in `user-docs/`; everything under `docs/` is internal and never published. Changes to CLI flags, Rule Types, exit codes or result/error schemas update `user-docs/` in the same PR. When touching the docs, check them with `uv run --only-group docs mkdocs build --strict`; the docs build is not part of the pre-commit hook.
+
 ### Code comments
 
 Comment strictly on *why*, not *what*. Explain non-obvious invariants, workarounds, format/binary quirks, or boundary guarantees. Never narrate standard control flow or restate types. If the code is clear on its own, leave it uncommented.

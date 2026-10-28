@@ -1,237 +1,41 @@
-# Geolint CLI & Core Engine
+# GeoLint
 
 ![Status](https://img.shields.io/badge/Status-Active-green.svg)
 ![Python](https://img.shields.io/badge/Python-3.14-blue.svg)
 ![Click](https://img.shields.io/badge/Click-8.4.1-lightgrey.svg)
 
-**Geolint** is a Python package for automated quality control of spatial data. This repository contains the core validation engine (`geolint_core`) and the offline Command Line Interface (`geolint_cli`).
+**GeoLint** checks whether a spatial Dataset conforms to a declarative Validation
+Contract. It validates a GeoPackage or a ZIP of Shapefiles against the schema, CRS,
+Boundary and geometry rules you declare in YAML, and reports a PASS or FAIL Verdict
+with Findings you can open in QGIS.
 
-## Architecture Overview
+**Documentation: <https://d4mp3.github.io/geolint/>**
 
-* **`geolint_core`**: The validation engine. It contains rules, schemas, geometries, and algorithms. It has no user interface and is meant to be imported programmatically (e.g., inside other systems or a web backend).
-* **`geolint_cli`**: The CLI wrapper. It uses Click to parse command-line arguments, read file inputs, and output reports and logs.
+## Installation
 
-## Tech Stack
-
-* **Language:** Python 3.14
-* **CLI Framework:** Click 8.4.1
-* **Certified Linux GIS stack:** GDAL/OGR 3.12.4 (`pyogrio` 0.13.0), GEOS 3.13.1 (`Shapely` 2.1.2), PROJ 9.5.1 (`pyproj` 3.7.2). Other environments report their actual stack in Result Provenance.
-* **Package Manager & Build:** `uv` 0.11.23
-* **Linting & Type Checking:** Ruff 0.15.18, Mypy 2.1.0 (Strict mode)
-* **Testing:** Pytest 9.1.1
-
-## Getting Started
-
-### Prerequisites
-
-For most standard platforms (Linux, macOS, Windows), dependencies like `pyogrio`, `shapely`, and `pyproj` are installed automatically using pre-compiled **binary wheels** that bundle their own compiled C libraries (GDAL, GEOS, PROJ).
-
-System-level GIS libraries are only strictly required as a **fallback** if your platform/architecture does not support binary wheels and you need to compile the packages from source.
-
-### Installation
-
-Use `uv` to quickly initialize your environment and install dependencies:
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then install
+GeoLint as a command-line tool. uv provides Python 3.14 if your machine does not
+have it. The repository is private, so Git needs credentials with read access
+to it.
 
 ```bash
-# Sync dependencies and create a virtual environment
-uv sync --group dev
+uv tool install git+https://github.com/d4mp3/geolint
 ```
 
-### CLI Validation
-
-Validate a local GeoPackage or ZIP containing Shapefiles against an explicitly supplied YAML Validation Contract. Use `-` to read the Dataset Artifact from stdin. A completed validation writes canonical JSON to standard output without prose or a trailing newline.
+## Example
 
 ```bash
-uv run geolint validate <path_to_geopackage> --contract <path_to_yaml>
-
-# Short form for interactive use
-uv run geolint v <path_to_geopackage> -c <path_to_yaml>
-
-# Read the Dataset Artifact from stdin
-cat dataset.gpkg | uv run geolint validate - -c contract.yml
-
-# Request a GIS-readable Findings artifact, including for a clean PASS
-uv run geolint validate <path_to_geopackage> --contract <path_to_yaml> \
-  --findings findings.gpkg
-
-# Publish canonical JSON to a file and the optional Findings GeoPackage
-uv run geolint validate <path_to_geopackage> --contract <path_to_yaml> \
-  --json result.json --findings findings.gpkg
+geolint validate roads.gpkg --contract contract.yml --findings findings.gpkg
 ```
 
-`--json -` is the default. `--json PATH` leaves stdout empty. Both output files
-are staged beside their destinations, synced to disk, verified and published
-atomically. Their parent
-directories must exist, and the destinations must be distinct regular-file
-targets that do not alias an input. Existing files are protected unless
-`--replace` is supplied. Canonical JSON is published before `findings.gpkg`;
-a later GeoPackage failure leaves the published JSON available.
-`--findings` is optional.
-The GeoPackage (`artifact_schema_version` 2) contains a one-row result/provenance
-table, with the `dataset_artifact_sha256` column, and a Point-or-null Findings
-table in the contract's expected CRS whose target kinds match the canonical JSON.
-Its result hash identifies the canonical JSON written to the selected destination.
-Artifact generation happens after validation and cannot change the completed
-Verdict. A writer failure exits with code `5` and reports the completed Verdict
-on standard error.
+GeoLint writes the canonical JSON Validation Result to standard output and the
+Findings GeoPackage to `findings.gpkg`. It exits with `0` for PASS, `1` for FAIL,
+and other codes for failures that stopped the run.
 
-Human status goes to stderr. `--status auto` (the default) displays a start line
-and a bounded final report when stderr is a terminal. Use `--status always` to
-show it with redirected stderr, or `--status never` to suppress non-error status.
-The report shows totals and at most ten Findings, with a pointer to the complete
-canonical JSON. Errors always appear on stderr. `--error-format json` emits one
-newline-terminated typed diagnostic for runtime and configuration failures;
-parser-level usage errors remain plain text. The diagnostic is a
-`cli_error_schema_version` 2 document with `exit_code`, `kind`, `code`, `message`,
-`suggested_action` and `details`. A Technical Failure diagnostic (kind
-`technical_failure` or `interrupted`) also carries its `category`
-(`unreadable_input`, `unsupported_format`, `limit_exceeded`, `cancelled` or
-`engine_failure`), and its `details` are the core's display-safe facts. A Dataset
-Artifact that cannot be read from its path or stdin is kind
-`dataset_artifact_access_failure`, code `dataset_artifact_access_failed`.
+See the [documentation](https://d4mp3.github.io/geolint/) for writing contracts,
+the Rule Types, the CLI reference and CI usage.
 
-#### Exit Codes:
-* `0` - **PASS**: The completed Validation Result has no blocking Findings.
-* `1` - **FAIL**: The completed Validation Result has at least one blocking Finding.
-* `2` - **Technical Failure**: The Dataset Artifact could not be read or validation could not complete.
-* `3` - **Contract Validation Failure**: The Validation Contract could not be read or is invalid.
-* `4` - **Unsupported Format**: The Dataset Artifact content is not a supported format.
-* `5` - **Artifact Failure**: Canonical JSON or the requested Findings GeoPackage could not be published.
-* `64` - **Usage Error**: Command-line arguments are missing or invalid.
-* `130` - **Cancellation**: An interrupt was observed before validation completed.
+## Contributing
 
-### Canonical Validation Result JSON
-
-Call `geolint_core.serialize_validation_result_json(result)` after a successful
-`validate_dataset_artifact(dataset_artifact_bytes, validation_contract, ...)` call to
-obtain the same UTF-8 bytes written by the CLI.
-The complete `result_schema_version` 2 document uses RFC 8785 number and string
-encoding, controlled ASCII object keys in canonical order, and no BOM, whitespace,
-or trailing newline. Diagnostic geometry is Point-or-null in the current Rule catalog.
-
-Result Provenance identifies the Dataset Artifact by `dataset_artifact_sha256` and
-names its format in `details.dataset_artifact_format` (`geopackage` or
-`shapefile_zip`; the vocabulary stays open for formats such as `geoparquet`). A
-Finding's `target.kind` is `dataset`, `layer`, `field` or `feature`. `field_types`
-Finding details are format-neutral: `expected_type` and `actual_type` are logical
-types (`actual_type` is `null` when the source type has no logical type), and
-`actual_source_type` is an object with `name` and a nullable `subtype` in the
-vocabulary of the format named in provenance, such as `{"name": "OFTString",
-"subtype": "OFSTNone"}` for GeoPackage and Shapefile ZIP. Result schema version 2
-replaced version 1 outright; the engine no longer emits version 1 documents.
-
-Schema version 2 is one deliberate break, shipped with engine release `0.2.0`.
-`result_schema_version`, the Findings GeoPackage `artifact_schema_version` and
-`cli_error_schema_version` are all 2, and none of their version 1 forms is
-produced any more. The public names moved to the Dataset Artifact vocabulary
-without deprecated aliases: `validate_dataset_artifact` with
-`dataset_artifact_bytes`, Result Provenance `dataset_artifact_sha256`, the
-Technical Failure codes `dataset_artifact_unreadable` and
-`unsupported_dataset_artifact_format`, the CLI's `dataset_artifact_access_failed`
-and its `DATASET_ARTIFACT` argument, and `ResourceBudget.max_archive_uncompressed_bytes`.
-Exit codes and the Execution Profile format (`execution_profile_schema_version` 1)
-are unchanged.
-
-The Python `ValidationResult` is typed rather than shaped like the document: a
-Finding's `target` is a `DatasetTarget`, `LayerTarget`, `FieldTarget` or
-`FeatureTarget` (with its feature index), `diagnostic_geometry` is a `Point` or
-`None`, `summary` is a `ResultSummary` of counts, and `ResultProvenance` names its
-contract identity and Dataset Artifact format as attributes. A field's source type
-in Finding details stays a `SourceType` until projection. One result-schema module
-projects the typed result into canonical JSON and the Findings GeoPackage.
-
-A `ValidationResult` cannot contradict itself: its constructor raises
-`InvalidValidationRequestError` unless the Verdict is FAIL exactly when a Finding is
-blocking, the summary counts and each Rule Outcome's `finding_count` match the
-Findings, every root-blocking Finding ID names a blocking Finding, and the Rule
-Outcomes name each Rule once with every Finding following its Rule's declaration order.
-
-The result schema version is independent of the Validation Contract schema, the
-engine release and compatibility fingerprint, the conformance corpus version, and
-the Execution Profile. The result schema governs the JSON representation; there
-is no separate JSON artifact version. Exact Linux x86-64 examples and their
-certified engine fingerprint live in [the JSON corpus](tests/corpus/json_v1/README.md).
-
-Pull requests and pushes to `main` run the required `linux-certified-quality`
-check alongside macOS and Windows portability checks. Linux PR and scheduled/RC
-quality jobs block on the reviewed manifest/fingerprint and exact JSON goldens;
-see the [certification and recertification procedure](docs/linux-certification.md).
-The [Phase 01 conformance corpus](tests/conformance/v1/README.md) adds the
-industry-neutral lines-and-points contract, both Dataset Artifact formats,
-Rule and failure cases, CLI adapter matrix, and reviewed artifact expectations.
-
-Publish both artifacts from Python in two steps, as the CLI does:
-
-```python
-plan = geolint_core.plan_publication(
-    "result.json",  # or a binary stream such as sys.stdout.buffer
-    findings_destination="findings.gpkg",  # optional
-    replace=False,
-    inputs=[contract_path],  # destinations must not alias these
-)
-# ... load the contract, read the Dataset Artifact and validate ...
-commit_state = geolint_core.publish_validation_result(plan, result)
-```
-
-`plan_publication` checks the destinations before any input is read and raises
-`ArtifactGenerationError` code `invalid_artifact_destination` for an unsafe,
-existing (without `replace`), aliasing or duplicate destination.
-`publish_validation_result` serialises the result once, publishes canonical JSON
-and then the Findings GeoPackage, and checks each destination again just before
-committing it. A file commit is a hard link without `replace` and an atomic
-replacement with it. It returns a `CommitState`. A failure raises
-`ArtifactGenerationError` whose `commit_state` and `details` state the Verdict and
-which artifacts were committed. The independent test inspector and versioned logical
-manifest are in `tests/gpkg_inspector.py` and `tests/corpus/gpkg_v2.json`.
-
-### Execution controls
-
-The public core API requires a positive finite `ExecutionControl.max_elapsed_seconds` and accepts
-an optional cancellation token with `is_cancelled()`. `ResourceBudget` rejects a per-item limit
-larger than its total with `InvalidValidationRequestError` code `inconsistent_resource_budget`.
-`ExecutionProfile.default()` provides the default Execution Profile: the immutable
-`phase01-local-v1` budget and a 600-second deadline, which the CLI uses unless told otherwise.
-A complete custom JSON profile
-can be selected with `--execution-profile profile.json`. It must contain exactly
-`execution_profile_schema_version: 1`, a `resource_budget` object with every limit, and an
-`execution_control` object with `max_elapsed_seconds`. Profile field names are the core
-`ResourceBudget` field names. Use repeatable `--limit FIELD=POSITIVE_INTEGER` and
-`--max-elapsed-seconds NUMBER` to override the selected baseline. Invalid or duplicate fields,
-incomplete profiles, non-positive values, and inconsistent per-item and total limits exit with
-code `64` before reading the Validation Contract or Dataset Artifact. A run that exceeds a limit
-or the deadline exits with code `2` and names the core field and its configured value, for
-example `[limit=max_findings, configured_value=1]`, or `limit` and `configured_value` in the
-`details` of `--error-format json`. The CLI treats
-Ctrl+C as cooperative cancellation. Deadline expiry takes precedence if both signals are observed
-at one check. Either condition before completion raises a typed Technical Failure and produces no
-Validation Result or CLI JSON. Checks run between bounded Python work and after native calls;
-they cannot stop a GDAL, GEOS, or filesystem call while it is executing. After the final check and
-result commit, a later interrupt cannot change the completed result. Hard time and resource limits
-for a process must be enforced by its supervisor.
-
-## Running Tests
-
-Linux compact tests require the `C` and `en_US.UTF-8` locales. On Ubuntu,
-provision the latter once with `sudo locale-gen en_US.UTF-8`. Missing locale
-setup fails the required environmental determinism probe. See
-[bounded isolation and determinism evidence](docs/determinism-evidence.md)
-for the tested perturbations and limitations.
-
-On Linux x86-64, first build the pinned corpus ZIP producer (requires a C
-compiler, make, curl, tar, and SHA-256 utilities):
-
-```bash
-bash tests/conformance/v1/generators/setup_zip_producer.sh
-```
-
-This is development tooling for byte-exact fixture regeneration. See the
-[producer requirements](tests/conformance/v1/README.md). You can then run the
-test suite using `pytest`:
-
-```bash
-uv run pytest
-```
-
-[Scheduled stress and calibration](docs/stress-calibration.md) documents the
-weekly and release-candidate CI, full generated ceilings, local reproduction,
-and informational native-stack, wall-clock and RSS reports.
+Development setup, tests, certification and engine internals are described in
+[CONTRIBUTING.md](CONTRIBUTING.md).
