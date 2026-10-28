@@ -32,5 +32,4 @@ Write Conventional Commits as one subject line: `type(scope): imperative lowerca
 
 - Types: `feat`, `fix`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`. Scopes follow the area touched: `core`, `cli`, `conformance`, `stress`.
 - The subject line is the whole message; details belong in the issue or pull request. A body earns its place only for a non-obvious why, kept to one or two lines.
-- Leave out `Co-Authored-By` and any other attribution trailer.
 - Examples from history: `feat(core): generate findings GeoPackage (#37)`, `refactor(cli): isolate validation invocation (#45)`, `ci(stress): add scheduled ceiling and calibration evidence (#42)`.
