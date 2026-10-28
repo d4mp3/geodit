@@ -6,7 +6,7 @@ as the documentation site; see [User documentation](#user-documentation).
 
 ## Architecture overview
 
-* **`geolint_core`**: The validation engine. It contains rules, schemas, geometries, and algorithms. It has no user interface and is meant to be imported programmatically (e.g., inside other systems or a web backend).
+* **`geolint_core`**: The validation engine. It contains rules, schemas, geometries, and algorithms. It has no user interface and is meant to be imported programmatically (e.g., inside other systems).
 * **`geolint_cli`**: The CLI wrapper. It uses Click to parse command-line arguments, read file inputs, and output reports and logs.
 
 ## Tech stack

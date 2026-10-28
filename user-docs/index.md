@@ -41,8 +41,3 @@ The documentation assumes you know GIS. It does not teach YAML or the terminal.
 
 This documentation describes GeoLint **0.2.0**: Validation Result schema
 version 2, Findings GeoPackage schema version 2 and CLI error schema version 2.
-
-!!! info "Local Validation"
-    GeoLint performs Local Validation against a contract you supply. A PASS
-    tells you the Dataset meets that contract; it does not carry the authority
-    of a formal delivery acceptance.

@@ -1,6 +1,6 @@
 # GeoLint Validation
 
-GeoLint determines whether a spatial Dataset, wherever it is stored, conforms to a declarative Validation Contract. Delivery acceptance is a separate web product built on this engine.
+GeoLint determines whether a spatial Dataset, wherever it is stored, conforms to a declarative Validation Contract.
 
 ## Language
 
@@ -46,10 +46,6 @@ _Avoid_: Check type, Validator, Rule kind
 
 ### Running a validation
 
-**Local Validation**:
-A validation performed outside the formal delivery-acceptance workflow using an explicitly supplied Validation Contract. It has no acceptance authority.
-_Avoid_: Formal validation
-
 **Validation Run**:
 One attempt to validate a Dataset against a Validation Contract. It ends in either a Validation Result or a Technical Failure.
 _Avoid_: Job, Execution
@@ -85,25 +81,5 @@ The binary compliance conclusion in a Validation Result: PASS when there are no 
 _Avoid_: Status, Technical Failure
 
 **Result Provenance**:
-The deterministic evidence carried by a Validation Result that identifies the exact Dataset Artifact bytes (or, for a Live Dataset, describes its source and marks the result as not reproducible), Validation Contract bytes and identity, and compatible engine build that produced it. It excludes run-specific audit context such as the Delivery, project, actor, time, host, paths, and resource budgets, and it does not attest that an input is authentic.
+The deterministic evidence carried by a Validation Result that identifies the exact Dataset Artifact bytes (or, for a Live Dataset, describes its source and marks the result as not reproducible), Validation Contract bytes and identity, and compatible engine build that produced it. It excludes run-specific audit context such as the project, actor, time, host, paths, and resource budgets, and it does not attest that an input is authentic.
 _Avoid_: Run metadata, Audit record
-
-## Delivery acceptance (separate web product, not built here)
-
-These terms belong to the future web product and move to its repository when it is created.
-
-**Delivery**:
-A distinct submission in the formal delivery-acceptance workflow. Each submission is a new Delivery, even when it contains the same bytes as an earlier submission.
-_Avoid_: Dataset Artifact
-
-**Contract Draft**:
-A mutable candidate definition being prepared for possible publication. It is not authorized for Formal Validation.
-_Avoid_: Validation Contract, Contract Publication, Ruleset
-
-**Contract Publication**:
-A controlled authorization of exactly one Validation Contract version for use in Formal Validation. It is either published or archived, and projects are assigned to the publication rather than directly to the Validation Contract.
-_Avoid_: Validation Contract
-
-**Formal Validation**:
-A validation of a Delivery performed within the delivery-acceptance workflow using the active Contract Publication assigned to the project. Unlike Local Validation, its result has acceptance authority.
-_Avoid_: Local validation

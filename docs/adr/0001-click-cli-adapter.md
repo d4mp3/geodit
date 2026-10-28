@@ -1,4 +1,4 @@
-# ADR 0001: Use Click directly for Local Validation CLI parsing
+# ADR 0001: Use Click directly for CLI parsing
 
 Status: accepted
 
@@ -9,7 +9,7 @@ entry point is the `geolint` executable with `validate` and `v`, not the Python
 identity of a prior Typer object.
 
 The other command, output, and exit decisions in #6 remain in force. This
-migration preserved the Local Validation behavior available at that point. At
+migration preserved the validation behavior available at that point. At
 that point, unsupported package content exited 2; exit 4 and
 the remaining output and presentation work belonged to
 [#39](https://github.com/d4mp3/geolint/issues/39) and
