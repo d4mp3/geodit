@@ -132,14 +132,14 @@ def test_findings_are_accepted_at_equality_and_never_truncated(
 
 
 def test_cli_reports_a_default_profile_work_limit_without_partial_output(tmp_path: Path) -> None:
-    delivery_path = tmp_path / "too-many-entries.zip"
+    dataset_artifact_path = tmp_path / "too-many-entries.zip"
     contract_path = tmp_path / "contract.yml"
-    delivery_path.write_bytes(zip_archive({f"entry-{index}/": b"" for index in range(257)}))
+    dataset_artifact_path.write_bytes(zip_archive({f"entry-{index}/": b"" for index in range(257)}))
     contract_path.write_bytes(_contract_bytes())
 
     result = CliRunner().invoke(
         cli,
-        ["validate", str(delivery_path), "--contract", str(contract_path)],
+        ["validate", str(dataset_artifact_path), "--contract", str(contract_path)],
     )
 
     assert result.exit_code == 2

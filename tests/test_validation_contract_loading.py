@@ -33,7 +33,7 @@ def test_valid_schema_v1_contract_loads_before_dataset_artifact_ingestion() -> N
     assert error.value.code == "unsupported_dataset_artifact_format"
 
 
-def test_contract_failure_takes_precedence_over_invalid_delivery_content() -> None:
+def test_contract_failure_takes_precedence_over_invalid_dataset_artifact_content() -> None:
     with pytest.raises(ContractValidationError) as error:
         validate(_UNSUPPORTED_PACKAGE, b"schema_version: 2\n")
 

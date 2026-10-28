@@ -13,7 +13,7 @@ from support.dataset_artifacts import Layer, geopackage
 
 
 def _inputs(tmp_path: Path) -> tuple[Path, Path]:
-    package = tmp_path / "delivery.gpkg"
+    package = tmp_path / "dataset.gpkg"
     contract_path = tmp_path / "contract.yml"
     geopackage(package, Layer("lines", {"value": ["a"]}))
     contract_path.write_bytes(

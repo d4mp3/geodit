@@ -62,7 +62,7 @@ def test_pre_cancelled_call_exposes_no_validation_result(
 ) -> None:
     with pytest.raises(TechnicalFailure) as error:
         validate(
-            geopackage(tmp_path / "delivery.gpkg", _LINES),
+            geopackage(tmp_path / "dataset.gpkg", _LINES),
             valid_contract_bytes,
             execution_control=ExecutionControl(60, _CancellationSignal(cancelled=True)),
         )
@@ -80,7 +80,7 @@ def test_deadline_precedes_simultaneous_cancellation(
     monkeypatch.setattr("geolint_core._metering._clock", lambda: next(times))
     with pytest.raises(TechnicalFailure) as error:
         validate(
-            geopackage(tmp_path / "delivery.gpkg", _LINES),
+            geopackage(tmp_path / "dataset.gpkg", _LINES),
             valid_contract_bytes,
             execution_control=ExecutionControl(1, _CancellationSignal(cancelled=True)),
         )
@@ -155,7 +155,7 @@ def test_every_interruption_check_of_rule_evaluation_observes_cancellation() -> 
 def test_deadline_expiring_during_native_read_exposes_no_result(
     tmp_path: Path, valid_contract_bytes: bytes, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    package = geopackage(tmp_path / "delivery.gpkg", _LINES)
+    package = geopackage(tmp_path / "dataset.gpkg", _LINES)
     elapsed = 0.0
     monkeypatch.setattr("geolint_core._metering._clock", lambda: elapsed)
     original_read = pyogrio.raw.read
@@ -175,7 +175,7 @@ def test_deadline_expiring_during_native_read_exposes_no_result(
 def test_cancellation_observed_after_native_read_exposes_no_result(
     tmp_path: Path, valid_contract_bytes: bytes, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    package = geopackage(tmp_path / "delivery.gpkg", _LINES)
+    package = geopackage(tmp_path / "dataset.gpkg", _LINES)
     token = _CancellationSignal()
     original_read = pyogrio.raw.read
 
@@ -194,7 +194,7 @@ def test_cancellation_after_completion_cannot_change_result(
     tmp_path: Path, valid_contract_bytes: bytes
 ) -> None:
     token = _CancellationSignal()
-    package = geopackage(tmp_path / "delivery.gpkg", _LINES)
+    package = geopackage(tmp_path / "dataset.gpkg", _LINES)
     completed = validate(
         package, valid_contract_bytes, execution_control=ExecutionControl(60, token)
     ).verdict
@@ -206,7 +206,7 @@ def test_cancellation_after_completion_cannot_change_result(
 
 
 def test_cli_interrupt_exits_without_json(tmp_path: Path, valid_contract_bytes: bytes) -> None:
-    package_path = tmp_path / "delivery.gpkg"
+    package_path = tmp_path / "dataset.gpkg"
     contract_path = tmp_path / "contract.yml"
     geopackage(package_path, _LINES)
     contract_path.write_bytes(valid_contract_bytes)
@@ -251,7 +251,7 @@ def test_cli_reports_an_exceeded_deadline_with_its_configured_value(
 def test_cli_interrupt_after_completion_preserves_json(
     tmp_path: Path, valid_contract_bytes: bytes, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    package_path = tmp_path / "delivery.gpkg"
+    package_path = tmp_path / "dataset.gpkg"
     contract_path = tmp_path / "contract.yml"
     geopackage(package_path, _LINES)
     contract_path.write_bytes(valid_contract_bytes)

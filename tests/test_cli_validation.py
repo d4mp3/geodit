@@ -31,17 +31,18 @@ def _contract_bytes() -> bytes:
 
 
 def test_validate_emits_canonical_json_for_pass(tmp_path: Path) -> None:
-    delivery_path = tmp_path / "delivery.gpkg"
+    dataset_artifact_path = tmp_path / "dataset.gpkg"
     contract_path = tmp_path / "contract.yml"
-    geopackage(delivery_path, _layer("lines"))
+    geopackage(dataset_artifact_path, _layer("lines"))
     contract_bytes = _contract_bytes()
     contract_path.write_bytes(contract_bytes)
 
     result = CliRunner().invoke(
         cli,
-        ["validate", str(delivery_path), "-c", str(contract_path)],
+        ["validate", str(dataset_artifact_path), "-c", str(contract_path)],
     )
-    provenance = validate(delivery_path.read_bytes(), contract_bytes).provenance
+    dataset_artifact_bytes = dataset_artifact_path.read_bytes()
+    provenance = validate(dataset_artifact_bytes, contract_bytes).provenance
 
     expected_document = {
         "findings": [],
@@ -50,7 +51,7 @@ def test_validate_emits_canonical_json_for_pass(tmp_path: Path) -> None:
             "compatibility_manifest": json.loads(
                 json.dumps(dict(provenance.compatibility_manifest), default=dict)
             ),
-            "dataset_artifact_sha256": f"sha256:{sha256(delivery_path.read_bytes()).hexdigest()}",
+            "dataset_artifact_sha256": f"sha256:{sha256(dataset_artifact_bytes).hexdigest()}",
             "details": {
                 "dataset_artifact_format": "geopackage",
                 "geometry_crs": "EPSG:2180",
@@ -98,14 +99,14 @@ def test_validate_emits_canonical_json_for_pass(tmp_path: Path) -> None:
 
 
 def test_v_alias_emits_required_layers_fail(tmp_path: Path) -> None:
-    delivery_path = tmp_path / "delivery.gpkg"
+    dataset_artifact_path = tmp_path / "dataset.gpkg"
     contract_path = tmp_path / "contract.yml"
-    geopackage(delivery_path, _layer("points"))
+    geopackage(dataset_artifact_path, _layer("points"))
     contract_path.write_bytes(_contract_bytes())
 
     result = CliRunner().invoke(
         cli,
-        ["v", str(delivery_path), "--contract", str(contract_path)],
+        ["v", str(dataset_artifact_path), "--contract", str(contract_path)],
     )
 
     document = json.loads(result.stdout_bytes)
@@ -148,9 +149,9 @@ def test_v_alias_emits_required_layers_fail(tmp_path: Path) -> None:
 def test_validate_parses_and_plans_the_contract_exactly_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    delivery_path = tmp_path / "delivery.gpkg"
+    dataset_artifact_path = tmp_path / "dataset.gpkg"
     contract_path = tmp_path / "contract.yml"
-    geopackage(delivery_path, _layer("lines"))
+    geopackage(dataset_artifact_path, _layer("lines"))
     contract_path.write_bytes(_contract_bytes())
     loaded: list[geolint_core.ValidationContract] = []
     validated: list[geolint_core.ValidationContract] = []
@@ -179,7 +180,9 @@ def test_validate_parses_and_plans_the_contract_exactly_once(
     monkeypatch.setattr(geolint_core, "load_validation_contract", load)
     monkeypatch.setattr(geolint_core, "validate_dataset_artifact", validate_against)
 
-    result = CliRunner().invoke(cli, ["validate", str(delivery_path), "-c", str(contract_path)])
+    result = CliRunner().invoke(
+        cli, ["validate", str(dataset_artifact_path), "-c", str(contract_path)]
+    )
 
     assert result.exit_code == 0, result.stderr
     assert len(loaded) == len(validated) == 1
@@ -187,14 +190,14 @@ def test_validate_parses_and_plans_the_contract_exactly_once(
 
 
 def test_invalid_contract_is_distinct_from_a_completed_fail(tmp_path: Path) -> None:
-    delivery_path = tmp_path / "delivery.gpkg"
+    dataset_artifact_path = tmp_path / "dataset.gpkg"
     contract_path = tmp_path / "contract.yml"
-    geopackage(delivery_path, _layer("lines"))
+    geopackage(dataset_artifact_path, _layer("lines"))
     contract_path.write_bytes(b"not: a validation contract\n")
 
     result = CliRunner().invoke(
         cli,
-        ["validate", str(delivery_path), "-c", str(contract_path)],
+        ["validate", str(dataset_artifact_path), "-c", str(contract_path)],
     )
 
     assert result.exit_code == 3
@@ -205,12 +208,12 @@ def test_invalid_contract_is_distinct_from_a_completed_fail(tmp_path: Path) -> N
 
 
 def test_unreadable_contract_uses_contract_exit_category(tmp_path: Path) -> None:
-    delivery_path = tmp_path / "delivery.gpkg"
-    geopackage(delivery_path, _layer("lines"))
+    dataset_artifact_path = tmp_path / "dataset.gpkg"
+    geopackage(dataset_artifact_path, _layer("lines"))
 
     result = CliRunner().invoke(
         cli,
-        ["validate", str(delivery_path), "-c", str(tmp_path / "missing.yml")],
+        ["validate", str(dataset_artifact_path), "-c", str(tmp_path / "missing.yml")],
     )
 
     assert result.exit_code == 3
@@ -219,14 +222,14 @@ def test_unreadable_contract_uses_contract_exit_category(tmp_path: Path) -> None
 
 
 def test_empty_contract_uses_contract_exit_category(tmp_path: Path) -> None:
-    delivery_path = tmp_path / "delivery.gpkg"
+    dataset_artifact_path = tmp_path / "dataset.gpkg"
     contract_path = tmp_path / "contract.yml"
-    geopackage(delivery_path, _layer("lines"))
+    geopackage(dataset_artifact_path, _layer("lines"))
     contract_path.write_bytes(b"")
 
     result = CliRunner().invoke(
         cli,
-        ["validate", str(delivery_path), "-c", str(contract_path)],
+        ["validate", str(dataset_artifact_path), "-c", str(contract_path)],
     )
 
     assert result.exit_code == 3
@@ -249,14 +252,14 @@ def test_unreadable_dataset_artifact_uses_technical_exit_category(tmp_path: Path
 
 
 def test_empty_dataset_artifact_uses_technical_exit_category(tmp_path: Path) -> None:
-    delivery_path = tmp_path / "delivery.gpkg"
+    dataset_artifact_path = tmp_path / "dataset.gpkg"
     contract_path = tmp_path / "contract.yml"
-    delivery_path.write_bytes(b"")
+    dataset_artifact_path.write_bytes(b"")
     contract_path.write_bytes(_contract_bytes())
 
     result = CliRunner().invoke(
         cli,
-        ["validate", str(delivery_path), "-c", str(contract_path)],
+        ["validate", str(dataset_artifact_path), "-c", str(contract_path)],
     )
 
     assert result.exit_code == 2
@@ -265,14 +268,14 @@ def test_empty_dataset_artifact_uses_technical_exit_category(tmp_path: Path) -> 
 
 
 def test_unsupported_dataset_artifact_format_produces_no_validation_result(tmp_path: Path) -> None:
-    delivery_path = tmp_path / "delivery.bin"
+    dataset_artifact_path = tmp_path / "dataset.bin"
     contract_path = tmp_path / "contract.yml"
-    delivery_path.write_bytes(b"unsupported package content")
+    dataset_artifact_path.write_bytes(b"unsupported package content")
     contract_path.write_bytes(_contract_bytes())
 
     result = CliRunner().invoke(
         cli,
-        ["validate", str(delivery_path), "-c", str(contract_path)],
+        ["validate", str(dataset_artifact_path), "-c", str(contract_path)],
     )
 
     assert result.exit_code == 4
@@ -289,9 +292,9 @@ def test_missing_required_arguments_is_a_usage_error() -> None:
 
 
 def test_cli_exposes_transitive_root_blocking_outcomes(tmp_path: Path) -> None:
-    delivery_path = tmp_path / "source.gpkg"
+    dataset_artifact_path = tmp_path / "source.gpkg"
     contract_path = tmp_path / "contract.yml"
-    geopackage(delivery_path, Layer("points", {"point_id": ["P-1"]}))
+    geopackage(dataset_artifact_path, Layer("points", {"point_id": ["P-1"]}))
     contract_path.write_bytes(
         contract(
             *(
@@ -319,7 +322,7 @@ def test_cli_exposes_transitive_root_blocking_outcomes(tmp_path: Path) -> None:
 
     cli_result = CliRunner().invoke(
         cli,
-        ["validate", str(delivery_path), "--contract", str(contract_path)],
+        ["validate", str(dataset_artifact_path), "--contract", str(contract_path)],
     )
 
     document = json.loads(cli_result.stdout_bytes)

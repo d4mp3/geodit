@@ -325,14 +325,14 @@ def test_cli_detects_shapefile_zip_content_after_renaming(
     shapefile_members: dict[str, bytes],
     valid_contract_bytes: bytes,
 ) -> None:
-    delivery_path = tmp_path / "renamed.gpkg"
+    dataset_artifact_path = tmp_path / "renamed.gpkg"
     contract_path = tmp_path / "contract.yml"
-    delivery_path.write_bytes(zip_archive(shapefile_members))
+    dataset_artifact_path.write_bytes(zip_archive(shapefile_members))
     contract_path.write_bytes(valid_contract_bytes)
 
     result = CliRunner().invoke(
         cli,
-        ["validate", str(delivery_path), "--contract", str(contract_path)],
+        ["validate", str(dataset_artifact_path), "--contract", str(contract_path)],
     )
 
     assert result.exit_code == 0
@@ -345,15 +345,15 @@ def test_cli_detects_geopackage_content_after_renaming(
     valid_contract_bytes: bytes,
 ) -> None:
     source_path = tmp_path / "source.gpkg"
-    delivery_path = tmp_path / "renamed.zip"
+    dataset_artifact_path = tmp_path / "renamed.zip"
     contract_path = tmp_path / "contract.yml"
     geopackage(source_path, _layer())
-    source_path.rename(delivery_path)
+    source_path.rename(dataset_artifact_path)
     contract_path.write_bytes(valid_contract_bytes)
 
     result = CliRunner().invoke(
         cli,
-        ["validate", str(delivery_path), "--contract", str(contract_path)],
+        ["validate", str(dataset_artifact_path), "--contract", str(contract_path)],
     )
 
     assert result.exit_code == 0

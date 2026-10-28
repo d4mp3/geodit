@@ -162,7 +162,7 @@ def _expected_point(point: DiagnosticPoint | None) -> tuple[int, float, float] |
 
 def test_point_and_null_geometry_survive_in_canonical_order(tmp_path: Path) -> None:
     package = geopackage(
-        tmp_path / "delivery.gpkg",
+        tmp_path / "dataset.gpkg",
         Layer("features", {"sequence": [1]}, [Point(11, 5)], geometry_type="Point"),
         spatial_index=False,
     )

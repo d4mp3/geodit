@@ -58,9 +58,9 @@ def test_cli_aliases_have_the_same_validation_help(command: str) -> None:
         ["--unknown"],
         ["validate", "--unknown"],
         ["validate"],
-        ["validate", "delivery.gpkg"],
-        ["validate", "delivery.gpkg", "-c", "contract.yml", "extra"],
-        ["validate", "delivery.gpkg", "-c"],
+        ["validate", "dataset.gpkg"],
+        ["validate", "dataset.gpkg", "-c", "contract.yml", "extra"],
+        ["validate", "dataset.gpkg", "-c"],
     ],
 )
 def test_cli_parser_errors_exit_with_usage_status(args: list[str]) -> None:

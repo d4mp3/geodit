@@ -51,7 +51,7 @@ def test_real_cli_adapter_matrix(scenario: dict[str, Any], tmp_path: Path) -> No
         package_arg = "-"
         stdin = package
     elif transport == "renamed":
-        disguised = tmp_path / "delivery.gpkg"
+        disguised = tmp_path / "dataset.gpkg"
         disguised.write_bytes(package)
         package_arg = str(disguised)
 
