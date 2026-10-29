@@ -57,7 +57,19 @@ nav:
   - Home: index.md
   - Getting started: getting-started/index.md
   - Writing contracts: writing-contracts/index.md
-  - Rule Types: rule-types/index.md
+  - Rule Types:
+      - rule-types/index.md
+      - required_layers: rule-types/required_layers.md
+      - required_columns: rule-types/required_columns.md
+      - field_types: rule-types/field_types.md
+      - unique_values: rule-types/unique_values.md
+      - crs_present: rule-types/crs_present.md
+      - crs_matches: rule-types/crs_matches.md
+      - geometry_not_empty: rule-types/geometry_not_empty.md
+      - geometry_valid: rule-types/geometry_valid.md
+      - coordinate_range: rule-types/coordinate_range.md
+      - within_boundary: rule-types/within_boundary.md
+      - endpoint_near_feature: rule-types/endpoint_near_feature.md
   - Running validations: running-validations/index.md
   - Understanding results: understanding-results/index.md
   - CLI reference: cli-reference/index.md

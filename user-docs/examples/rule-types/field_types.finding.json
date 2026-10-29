@@ -1,0 +1,23 @@
+{
+  "details": {
+    "actual_source_type": {
+      "name": "OFTString",
+      "subtype": "OFSTNone"
+    },
+    "actual_type": "string",
+    "expected_type": "integer",
+    "field": "line_id",
+    "layer": "lines"
+  },
+  "diagnostic_geometry": null,
+  "finding_id": "F000001",
+  "message": "Field 'line_id' in layer 'lines' has source type 'OFTString/OFSTNone', not expected logical type 'integer'.",
+  "rule_id": "line_id_type",
+  "severity": "error",
+  "suggested_action": "Store line IDs as integers.",
+  "target": {
+    "field": "line_id",
+    "kind": "field",
+    "layer": "lines"
+  }
+}

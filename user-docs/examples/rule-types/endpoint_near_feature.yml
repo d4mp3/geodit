@@ -1,0 +1,67 @@
+schema_version: 1
+contract_id: endpoint-near-feature-example
+contract_version: 1.0.0
+expected_crs: EPSG:2180
+rules:
+  - rule_id: required_layers
+    type: required_layers
+    severity: error
+    suggested_action: Add the required lines and points layers.
+    config:
+      layers: [lines, points]
+  - rule_id: lines_crs_present
+    type: crs_present
+    severity: error
+    suggested_action: Assign a CRS to lines.
+    config:
+      layer: lines
+  - rule_id: lines_crs_matches
+    type: crs_matches
+    severity: error
+    suggested_action: Reproject lines to EPSG:2180.
+    config:
+      layer: lines
+  - rule_id: lines_geometry_not_empty
+    type: geometry_not_empty
+    severity: error
+    suggested_action: Add line geometry.
+    config:
+      layer: lines
+  - rule_id: lines_geometry_valid
+    type: geometry_valid
+    severity: error
+    suggested_action: Repair invalid line geometry.
+    config:
+      layer: lines
+  - rule_id: points_crs_present
+    type: crs_present
+    severity: error
+    suggested_action: Assign a CRS to points.
+    config:
+      layer: points
+  - rule_id: points_crs_matches
+    type: crs_matches
+    severity: error
+    suggested_action: Reproject points to EPSG:2180.
+    config:
+      layer: points
+  - rule_id: points_geometry_not_empty
+    type: geometry_not_empty
+    severity: error
+    suggested_action: Add point geometry.
+    config:
+      layer: points
+  - rule_id: points_geometry_valid
+    type: geometry_valid
+    severity: error
+    suggested_action: Repair invalid point geometry.
+    config:
+      layer: points
+  - rule_id: endpoints_near_points
+    type: endpoint_near_feature
+    severity: error
+    suggested_action: Move each line endpoint within half a metre of a point.
+    config:
+      line_layer: lines
+      target_layer: points
+      max_distance_m: 0.5

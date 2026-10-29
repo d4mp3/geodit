@@ -1,0 +1,25 @@
+{
+  "details": {
+    "layer": "lines",
+    "reason": "out_of_range"
+  },
+  "diagnostic_geometry": {
+    "coordinates": [
+      0,
+      10
+    ],
+    "type": "Point"
+  },
+  "finding_id": "F000001",
+  "message": "Feature 1 in layer 'lines' has coordinates outside the Boundary BBOX.",
+  "rule_id": "lines_coordinate_range",
+  "severity": "error",
+  "suggested_action": "Correct line coordinates.",
+  "target": {
+    "feature_ref": {
+      "index": 1
+    },
+    "kind": "feature",
+    "layer": "lines"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "details": {
+    "distance_m": 1,
+    "endpoint": [
+      0,
+      0
+    ],
+    "max_distance_m": 0.5,
+    "nearest_target_feature_ref": {
+      "index": 0
+    }
+  },
+  "diagnostic_geometry": {
+    "coordinates": [
+      0,
+      0
+    ],
+    "type": "Point"
+  },
+  "finding_id": "F000001",
+  "message": "Endpoint 0 of feature 0 in layer 'lines' is not within 0.5 metres of an eligible feature in layer 'points'.",
+  "rule_id": "endpoints_near_points",
+  "severity": "error",
+  "suggested_action": "Move each line endpoint within half a metre of a point.",
+  "target": {
+    "feature_ref": {
+      "index": 0
+    },
+    "kind": "feature",
+    "layer": "lines"
+  }
+}

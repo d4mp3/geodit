@@ -1,0 +1,25 @@
+{
+  "details": {
+    "layer": "lines",
+    "reason": "outside_boundary"
+  },
+  "diagnostic_geometry": {
+    "coordinates": [
+      0,
+      10
+    ],
+    "type": "Point"
+  },
+  "finding_id": "F000001",
+  "message": "Feature 1 in layer 'lines' extends outside the Boundary.",
+  "rule_id": "lines_within_boundary",
+  "severity": "error",
+  "suggested_action": "Move lines inside the Boundary.",
+  "target": {
+    "feature_ref": {
+      "index": 1
+    },
+    "kind": "feature",
+    "layer": "lines"
+  }
+}

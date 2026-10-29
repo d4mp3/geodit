@@ -1,0 +1,26 @@
+schema_version: 1
+contract_id: field-types-example
+contract_version: 1.0.0
+expected_crs: EPSG:2180
+rules:
+  - rule_id: required_layers
+    type: required_layers
+    severity: error
+    suggested_action: Add the required lines layer.
+    config:
+      layers: [lines]
+  - rule_id: line_id_required
+    type: required_columns
+    severity: error
+    suggested_action: Add the line_id field.
+    config:
+      layer: lines
+      columns: [line_id]
+  - rule_id: line_id_type
+    type: field_types
+    severity: error
+    suggested_action: Store line IDs as integers.
+    config:
+      layer: lines
+      field: line_id
+      expected_type: integer

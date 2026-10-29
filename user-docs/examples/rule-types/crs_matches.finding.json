@@ -1,0 +1,17 @@
+{
+  "details": {
+    "actual_crs": "EPSG:2180",
+    "expected_crs": "EPSG:2177",
+    "layer": "points"
+  },
+  "diagnostic_geometry": null,
+  "finding_id": "F000001",
+  "message": "Layer 'points' uses coordinate reference system 'EPSG:2180', not expected 'EPSG:2177'.",
+  "rule_id": "points_crs_matches",
+  "severity": "error",
+  "suggested_action": "Reproject points to EPSG:2177.",
+  "target": {
+    "kind": "layer",
+    "layer": "points"
+  }
+}

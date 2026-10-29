@@ -1,0 +1,18 @@
+schema_version: 1
+contract_id: required-columns-example
+contract_version: 1.0.0
+expected_crs: EPSG:2180
+rules:
+  - rule_id: required_layers
+    type: required_layers
+    severity: error
+    suggested_action: Add the required lines layer.
+    config:
+      layers: [lines]
+  - rule_id: line_fields_required
+    type: required_columns
+    severity: error
+    suggested_action: Add the line_id and owner fields.
+    config:
+      layer: lines
+      columns: [line_id, owner]

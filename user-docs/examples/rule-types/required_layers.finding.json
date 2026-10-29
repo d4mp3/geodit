@@ -1,0 +1,15 @@
+{
+  "details": {
+    "layer": "junctions"
+  },
+  "diagnostic_geometry": null,
+  "finding_id": "F000001",
+  "message": "Required layer 'junctions' is missing.",
+  "rule_id": "required_layers",
+  "severity": "error",
+  "suggested_action": "Add the required lines, points and junctions layers.",
+  "target": {
+    "kind": "layer",
+    "layer": "junctions"
+  }
+}

@@ -1,0 +1,26 @@
+schema_version: 1
+contract_id: unique-values-example
+contract_version: 1.0.0
+expected_crs: EPSG:2180
+rules:
+  - rule_id: required_layers
+    type: required_layers
+    severity: error
+    suggested_action: Add the required points layer.
+    config:
+      layers: [points]
+  - rule_id: point_id_required
+    type: required_columns
+    severity: error
+    suggested_action: Add the point_id field.
+    config:
+      layer: points
+      columns: [point_id]
+  - rule_id: point_ids_unique
+    type: unique_values
+    severity: error
+    suggested_action: Give each point a unique ID.
+    config:
+      layer: points
+      field: point_id
+      null_policy: reject

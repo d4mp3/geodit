@@ -1,0 +1,17 @@
+schema_version: 1
+contract_id: crs-present-example
+contract_version: 1.0.0
+expected_crs: EPSG:2180
+rules:
+  - rule_id: required_layers
+    type: required_layers
+    severity: error
+    suggested_action: Add the required points layer.
+    config:
+      layers: [points]
+  - rule_id: points_crs_present
+    type: crs_present
+    severity: error
+    suggested_action: Assign a CRS to points.
+    config:
+      layer: points

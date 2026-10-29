@@ -1,0 +1,43 @@
+schema_version: 1
+contract_id: coordinate-range-example
+contract_version: 1.0.0
+expected_crs: EPSG:2180
+boundary:
+  bbox: [0, 0, 10, 5]
+rules:
+  - rule_id: required_layers
+    type: required_layers
+    severity: error
+    suggested_action: Add the required lines layer.
+    config:
+      layers: [lines]
+  - rule_id: lines_crs_present
+    type: crs_present
+    severity: error
+    suggested_action: Assign a CRS to lines.
+    config:
+      layer: lines
+  - rule_id: lines_crs_matches
+    type: crs_matches
+    severity: error
+    suggested_action: Reproject lines to EPSG:2180.
+    config:
+      layer: lines
+  - rule_id: lines_geometry_not_empty
+    type: geometry_not_empty
+    severity: error
+    suggested_action: Add line geometry.
+    config:
+      layer: lines
+  - rule_id: lines_geometry_valid
+    type: geometry_valid
+    severity: error
+    suggested_action: Repair invalid line geometry.
+    config:
+      layer: lines
+  - rule_id: lines_coordinate_range
+    type: coordinate_range
+    severity: error
+    suggested_action: Correct line coordinates.
+    config:
+      layer: lines

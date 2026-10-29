@@ -1,0 +1,11 @@
+schema_version: 1
+contract_id: required-layers-example
+contract_version: 1.0.0
+expected_crs: EPSG:2180
+rules:
+  - rule_id: required_layers
+    type: required_layers
+    severity: error
+    suggested_action: Add the required lines, points and junctions layers.
+    config:
+      layers: [lines, points, junctions]
