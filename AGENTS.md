@@ -14,7 +14,7 @@ This is a single-context repo: read root `CONTEXT.md` and relevant ADRs under `d
 
 ### User documentation
 
-The published user docs live in `user-docs/`; everything under `docs/` is internal and never published. Changes to CLI flags, Rule Types, exit codes or result/error schemas update `user-docs/` in the same PR. When touching the docs, check them with `uv run --only-group docs mkdocs build --strict`; the docs build is not part of the Git hooks.
+The published user docs live in `user-docs/`; everything under `docs/` is internal and never published. Changes to CLI flags, Rule Types, exit codes or result/error schemas update `user-docs/` in the same PR. When touching the docs, check them with `uv run --no-dev --group docs mkdocs build --strict`; the docs build is not part of the Git hooks.
 
 ### Quality checks
 

@@ -1,0 +1,17 @@
+schema_version: 1
+contract_id: not-evaluated
+contract_version: 1.0.0
+expected_crs: EPSG:2180
+rules:
+  - rule_id: required_layers
+    type: required_layers
+    severity: error
+    suggested_action: Add the required lines and junctions layers.
+    config:
+      layers: [lines, junctions]
+  - rule_id: junctions_crs_present
+    type: crs_present
+    severity: error
+    suggested_action: Give the junctions layer a CRS.
+    config:
+      layer: junctions

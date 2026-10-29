@@ -30,7 +30,7 @@ jobs:
           python-version: '3.14.5'
           enable-cache: true
       - name: Build the site in strict mode
-        run: uv run --locked --only-group docs mkdocs build --strict
+        run: uv run --locked --no-dev --group docs mkdocs build --strict
       - uses: actions/upload-pages-artifact@v4
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:

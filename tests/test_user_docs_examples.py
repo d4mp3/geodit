@@ -1,13 +1,19 @@
 from __future__ import annotations
 
 import json
+import sqlite3
+from collections.abc import Callable
+from contextlib import closing
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
+import click
 import pytest
 from click.testing import CliRunner, Result
 
+from geolint_cli._outcomes import ExitCode
 from geolint_cli.main import click_cli
+from geolint_core import TechnicalFailureCategory
 from geolint_core._rule_types import REGISTRY
 
 REPOSITORY = Path(__file__).parents[1]
@@ -15,6 +21,8 @@ USER_DOCS = REPOSITORY / "user-docs"
 EXAMPLES = USER_DOCS / "examples"
 RULE_TYPE_EXAMPLES = EXAMPLES / "rule-types"
 RULE_TYPE_PAGES = USER_DOCS / "rule-types"
+CLI_REFERENCE = USER_DOCS / "cli-reference" / "index.md"
+UNDERSTANDING_RESULTS = USER_DOCS / "understanding-results" / "index.md"
 SAMPLE_DATASET_ARTIFACTS = ("lines-and-points.gpkg", "lines-and-points.zip")
 
 
@@ -31,6 +39,7 @@ DOCUMENTED_OUTCOMES = {
     "minimal.yml": DocumentedOutcome("pass", 0, 0),
     "boundary.yml": DocumentedOutcome("fail", 1, 1),
     "crs.yml": DocumentedOutcome("pass", 0, 0),
+    "not-evaluated.yml": DocumentedOutcome("fail", 1, 1),
     "rule-types/required_layers.yml": DocumentedOutcome("fail", 1, 1),
     "rule-types/required_columns.yml": DocumentedOutcome("fail", 1, 1),
     "rule-types/field_types.yml": DocumentedOutcome("fail", 1, 1),
@@ -44,6 +53,23 @@ DOCUMENTED_OUTCOMES = {
     "rule-types/endpoint_near_feature.yml": DocumentedOutcome("fail", 1, 4),
 }
 REJECTED_CONTRACTS = ("missing-prerequisite.yml",)
+
+
+def _table_rows(page: Path, heading: str) -> list[list[str]]:
+    """Table body cells under a heading; a page's tables never contain escaped pipes."""
+
+    lines = page.read_text().splitlines()
+    rows = []
+    for line in lines[lines.index(heading) + 1 :]:
+        if line.startswith("#"):
+            break
+        if line.startswith("|") and not line.startswith("| ---"):
+            rows.append([cell.strip().strip("`") for cell in line.strip("|").split("|")])
+    return rows[1:]
+
+
+def _documented_names(page: Path, heading: str) -> set[str]:
+    return {row[0] for row in _table_rows(page, heading)}
 
 
 def _validate(contract: str, dataset_artifact: str) -> Result:
@@ -106,3 +132,138 @@ def test_every_built_in_rule_type_has_a_page_embedding_its_example(rule_type: st
 
     assert f"type: {rule_type}\n" in example.read_text()
     assert f'--8<-- "{example.relative_to(REPOSITORY).as_posix()}"' in page.read_text()
+
+
+# The CLI reference is generated from Click, so an option without help text has no description.
+@pytest.mark.parametrize(
+    "option",
+    [param for param in click_cli.commands["validate"].params if isinstance(param, click.Option)],
+    ids=lambda option: option.opts[0],
+)
+def test_every_validate_option_documents_itself(option: click.Option) -> None:
+    assert option.help
+
+
+def test_cli_reference_is_generated_from_the_click_commands() -> None:
+    # The group would render `validate` twice, once for its `v` alias.
+    directive = "::: mkdocs-click\n    :module: geolint_cli.main\n    :command: click_validate\n"
+
+    assert "- mkdocs-click\n" in (REPOSITORY / "mkdocs.yml").read_text()
+    assert directive in CLI_REFERENCE.read_text()
+
+
+def test_every_exit_code_is_documented() -> None:
+    assert _documented_names(UNDERSTANDING_RESULTS, "## Exit codes") == {
+        str(int(code)) for code in ExitCode
+    }
+
+
+class PublishedOutputs(NamedTuple):
+    canonical_json: dict[str, Any]
+    findings_geopackage: Path
+
+
+@pytest.fixture(scope="module")
+def failing_first_validation(tmp_path_factory: pytest.TempPathFactory) -> PublishedOutputs:
+
+    directory = tmp_path_factory.mktemp("published")
+    result = CliRunner().invoke(
+        click_cli,
+        [
+            "validate",
+            str(EXAMPLES / SAMPLE_DATASET_ARTIFACTS[0]),
+            "--contract",
+            str(EXAMPLES / "lines-and-points-strict.yml"),
+            "--json",
+            str(directory / "result.json"),
+            "--findings",
+            str(directory / "findings.gpkg"),
+        ],
+    )
+    assert result.exit_code == 1
+    return PublishedOutputs(
+        json.loads((directory / "result.json").read_text()), directory / "findings.gpkg"
+    )
+
+
+@pytest.fixture(scope="module")
+def unsupported_format_diagnostic(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+    dataset_artifact = tmp_path_factory.mktemp("unsupported") / "not-a-dataset.gpkg"
+    dataset_artifact.write_bytes(b"not a dataset")
+    result = CliRunner().invoke(
+        click_cli,
+        [
+            "validate",
+            str(dataset_artifact),
+            "--contract",
+            str(EXAMPLES / "lines-and-points.yml"),
+            "--error-format",
+            "json",
+        ],
+    )
+    assert result.exit_code == 4
+    diagnostic: dict[str, Any] = json.loads(result.stderr)
+    return diagnostic
+
+
+@pytest.mark.parametrize(
+    ("heading", "section"),
+    [
+        ("### Result fields", lambda document: document),
+        ("### Finding fields", lambda document: document["findings"][0]),
+        ("### Rule Outcome fields", lambda document: document["rule_outcomes"][0]),
+        ("### Summary fields", lambda document: document["summary"]),
+        ("### Provenance fields", lambda document: document["provenance"]),
+    ],
+)
+def test_documented_canonical_json_fields_match_the_result(
+    failing_first_validation: PublishedOutputs,
+    heading: str,
+    section: Callable[[dict[str, Any]], dict[str, Any]],
+) -> None:
+    assert _documented_names(UNDERSTANDING_RESULTS, heading) == set(
+        section(failing_first_validation.canonical_json)
+    )
+
+
+@pytest.mark.parametrize("table", ["findings", "validation_result"])
+def test_documented_findings_geopackage_columns_match_the_artifact(
+    failing_first_validation: PublishedOutputs, table: str
+) -> None:
+    with closing(sqlite3.connect(failing_first_validation.findings_geopackage)) as database:
+        columns = {row[1] for row in database.execute(f"PRAGMA table_info({table})")}
+
+    assert _documented_names(UNDERSTANDING_RESULTS, f"### `{table}` table") == columns
+
+
+def test_documented_diagnostic_fields_match_a_technical_failure_diagnostic(
+    unsupported_format_diagnostic: dict[str, Any],
+) -> None:
+    assert _documented_names(UNDERSTANDING_RESULTS, "### Diagnostic fields") == set(
+        unsupported_format_diagnostic
+    )
+
+
+def test_every_technical_failure_category_is_documented() -> None:
+    assert _documented_names(UNDERSTANDING_RESULTS, "### Technical Failure categories") == {
+        category.value for category in TechnicalFailureCategory
+    }
+
+
+def test_documented_schema_versions_match_the_published_outputs(
+    failing_first_validation: PublishedOutputs,
+    unsupported_format_diagnostic: dict[str, Any],
+) -> None:
+    with closing(sqlite3.connect(failing_first_validation.findings_geopackage)) as database:
+        (artifact_schema_version,) = database.execute(
+            "SELECT artifact_schema_version FROM validation_result"
+        ).fetchone()
+
+    assert {
+        field: int(version)
+        for _, field, version in _table_rows(UNDERSTANDING_RESULTS, "## Schema versions")
+    } == {
+        "result_schema_version": failing_first_validation.canonical_json["result_schema_version"],
+        "artifact_schema_version": artifact_schema_version,
+        "cli_error_schema_version": unsupported_format_diagnostic["cli_error_schema_version"],
+    }

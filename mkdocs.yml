@@ -43,6 +43,7 @@ plugins:
 markdown_extensions:
   - admonition
   - attr_list
+  - mkdocs-click
   - tables
   - toc:
       permalink: true

@@ -59,12 +59,35 @@ def click_cli() -> None:
 @click.option(
     "--execution-profile",
     type=click.Path(path_type=Path),
-    help="Complete JSON Execution Profile.",
+    help="Path to a complete JSON Execution Profile.",
 )
-@click.option("--limit", type=str, multiple=True, help="Override one Resource Budget field.")
-@click.option("--max-elapsed-seconds", type=str, help="Override the cooperative deadline.")
-@click.option("--status", type=click.Choice(["auto", "always", "never"]), default="auto")
-@click.option("--error-format", type=click.Choice(["text", "json"]), default="text")
+@click.option(
+    "--limit",
+    type=str,
+    multiple=True,
+    metavar="FIELD=VALUE",
+    help="Override one Resource Budget field. Repeatable.",
+)
+@click.option(
+    "--max-elapsed-seconds",
+    type=str,
+    metavar="SECONDS",
+    help="Override the cooperative deadline.",
+)
+@click.option(
+    "--status",
+    type=click.Choice(["auto", "always", "never"]),
+    default="auto",
+    show_default=True,
+    help="Show human status on stderr: 'auto' only when stderr is a terminal.",
+)
+@click.option(
+    "--error-format",
+    type=click.Choice(["text", "json"]),
+    default="text",
+    show_default=True,
+    help="Report runtime and configuration failures on stderr as text or JSON.",
+)
 def click_validate(
     dataset_artifact_path: Path,
     contract_path: Path,
@@ -79,7 +102,8 @@ def click_validate(
 ) -> None:
     """Validate a local Dataset Artifact.
 
-    DATASET_ARTIFACT is the path to the local Dataset Artifact to validate.
+    DATASET_ARTIFACT is the path to the local Dataset Artifact to validate, or '-' to read
+    it from stdin.
     """
     with cancellation_on_interrupt() as cancellation_token, reported_failures(error_format):
         profile = effective_execution_profile(execution_profile, list(limit), max_elapsed_seconds)

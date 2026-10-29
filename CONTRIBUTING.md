@@ -86,11 +86,13 @@ and informational native-stack, wall-clock and RSS reports.
 The documentation site is built with MkDocs and Material for MkDocs from
 `user-docs/`. Only that directory is published; everything under `docs/` stays
 internal. The docs tooling is a separate dependency group and is not part of the
-Git hooks. Preview or build the site with:
+Git hooks. The CLI reference is generated from the Click commands, so the
+build needs the project installed, not only the docs group. Preview or build
+the site with:
 
 ```bash
-uv run --only-group docs mkdocs serve
-uv run --only-group docs mkdocs build --strict
+uv run --no-dev --group docs mkdocs serve
+uv run --no-dev --group docs mkdocs build --strict
 ```
 
 The `User documentation` workflow builds the site in strict mode on every pull
