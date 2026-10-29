@@ -1,19 +1,26 @@
 from __future__ import annotations
 
 import json
+import os
+import re
 import sqlite3
+import subprocess
+import sys
 from collections.abc import Callable
 from contextlib import closing
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any, NamedTuple
 
 import click
 import pytest
+import yaml
 from click.testing import CliRunner, Result
 
+from geolint_cli._execution_profile import effective_execution_profile
 from geolint_cli._outcomes import ExitCode
 from geolint_cli.main import click_cli
-from geolint_core import TechnicalFailureCategory
+from geolint_core import ExecutionProfile, TechnicalFailureCategory
 from geolint_core._rule_types import REGISTRY
 
 REPOSITORY = Path(__file__).parents[1]
@@ -23,6 +30,11 @@ RULE_TYPE_EXAMPLES = EXAMPLES / "rule-types"
 RULE_TYPE_PAGES = USER_DOCS / "rule-types"
 CLI_REFERENCE = USER_DOCS / "cli-reference" / "index.md"
 UNDERSTANDING_RESULTS = USER_DOCS / "understanding-results" / "index.md"
+EXECUTION_LIMITS = USER_DOCS / "execution-limits" / "index.md"
+EXAMPLE_EXECUTION_PROFILE = EXAMPLES / "execution-profile.json"
+CONCEPTS = USER_DOCS / "concepts" / "index.md"
+TROUBLESHOOTING = USER_DOCS / "troubleshooting" / "index.md"
+CI_WORKFLOW = EXAMPLES / "github-actions" / "validate-dataset.yml"
 SAMPLE_DATASET_ARTIFACTS = ("lines-and-points.gpkg", "lines-and-points.zip")
 
 
@@ -53,6 +65,8 @@ DOCUMENTED_OUTCOMES = {
     "rule-types/endpoint_near_feature.yml": DocumentedOutcome("fail", 1, 4),
 }
 REJECTED_CONTRACTS = ("missing-prerequisite.yml",)
+# The CLI neither reads a Live Dataset nor records a Run Record, so its users never meet them.
+CONCEPTS_LEFT_OUT = {"Live Dataset", "Run Record"}
 
 
 def _table_rows(page: Path, heading: str) -> list[list[str]]:
@@ -80,7 +94,11 @@ def _validate(contract: str, dataset_artifact: str) -> Result:
 
 
 def test_every_example_contract_has_a_documented_outcome() -> None:
-    contracts = {path.relative_to(EXAMPLES).as_posix() for path in EXAMPLES.rglob("*.yml")}
+    contracts = {
+        path.relative_to(EXAMPLES).as_posix()
+        for path in EXAMPLES.rglob("*.yml")
+        if path != CI_WORKFLOW
+    }
 
     assert contracts == {*DOCUMENTED_OUTCOMES, *REJECTED_CONTRACTS}
 
@@ -267,3 +285,65 @@ def test_documented_schema_versions_match_the_published_outputs(
         "artifact_schema_version": artifact_schema_version,
         "cli_error_schema_version": unsupported_format_diagnostic["cli_error_schema_version"],
     }
+
+
+def test_example_execution_profile_is_the_default_profile() -> None:
+    assert effective_execution_profile(EXAMPLE_EXECUTION_PROFILE, [], None) == (
+        ExecutionProfile.default()
+    )
+
+
+def test_every_execution_limit_is_documented() -> None:
+    assert _documented_names(EXECUTION_LIMITS, "## Limits") == {
+        *asdict(ExecutionProfile.default().resource_budget),
+        "max_elapsed_seconds",
+    }
+
+
+@pytest.mark.parametrize(
+    ("contract", "exit_code"),
+    [
+        ("lines-and-points.yml", ExitCode.PASS),
+        ("lines-and-points-strict.yml", ExitCode.FAIL),
+        ("missing-prerequisite.yml", ExitCode.CONTRACT_FAILURE),
+    ],
+)
+def test_ci_example_fails_the_job_unless_the_verdict_is_pass(
+    contract: str, exit_code: ExitCode, tmp_path: Path
+) -> None:
+    job = yaml.safe_load(CI_WORKFLOW.read_text())["jobs"]["validate"]
+    (step,) = [step for step in job["steps"] if step.get("name") == "Validate the Dataset"]
+
+    # The step runs the installed console script from a shell, which Click's test runner
+    # cannot do; `bash -e` is GitHub's default shell, so a failing command ends the step.
+    result = subprocess.run(
+        ["bash", "-e", "-c", step["run"]],
+        cwd=tmp_path,
+        env=os.environ
+        | job["env"]
+        | {
+            "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}",
+            "DATASET_ARTIFACT": str(EXAMPLES / SAMPLE_DATASET_ARTIFACTS[0]),
+            "VALIDATION_CONTRACT": str(EXAMPLES / contract),
+        },
+        capture_output=True,
+        check=False,
+        text=True,
+    )
+
+    assert result.returncode == exit_code
+    assert ("::error::" in result.stdout) is (exit_code is not ExitCode.PASS)
+
+
+def test_troubleshooting_covers_every_documented_diagnostic_kind() -> None:
+    assert _documented_names(TROUBLESHOOTING, "## Find your error") == _documented_names(
+        UNDERSTANDING_RESULTS, "### Diagnostic kinds"
+    )
+
+
+def test_concepts_define_the_glossary_terms_verbatim() -> None:
+    glossary = re.findall(r"^\*\*(.+)\*\*:$", (REPOSITORY / "CONTEXT.md").read_text(), re.M)
+
+    assert set(re.findall(r"^### (.+)$", CONCEPTS.read_text(), re.M)) == (
+        set(glossary) - CONCEPTS_LEFT_OUT
+    )

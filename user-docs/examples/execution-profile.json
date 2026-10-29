@@ -1,0 +1,22 @@
+{
+  "execution_profile_schema_version": 1,
+  "resource_budget": {
+    "max_source_bytes": 157286400,
+    "max_archive_entries": 256,
+    "max_archive_uncompressed_bytes": 629145600,
+    "max_layers": 32,
+    "max_fields_per_layer": 128,
+    "max_features_per_layer": 500000,
+    "max_total_features": 1000000,
+    "max_coordinates_per_feature": 250000,
+    "max_total_coordinates": 10000000,
+    "max_variable_width_value_bytes": 1048576,
+    "max_total_variable_width_bytes": 268435456,
+    "max_findings": 100000,
+    "max_spatial_candidate_pairs_per_rule": 2000000,
+    "max_total_spatial_candidate_pairs": 5000000
+  },
+  "execution_control": {
+    "max_elapsed_seconds": 600
+  }
+}

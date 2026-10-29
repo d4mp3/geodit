@@ -1,0 +1,54 @@
+name: Validate Dataset
+
+on:
+  pull_request:
+    paths:
+      - data/**
+      - contracts/**
+  push:
+    branches:
+      - main
+    paths:
+      - data/**
+      - contracts/**
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      DATASET_ARTIFACT: data/roads.gpkg
+      VALIDATION_CONTRACT: contracts/roads.yml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+      - name: Install GeoLint
+        env:
+          GEOLINT_REPO_TOKEN: ${{ secrets.GEOLINT_REPO_TOKEN }}
+        run: uv tool install "git+https://x-access-token:${GEOLINT_REPO_TOKEN}@github.com/d4mp3/geolint"
+      - name: Validate the Dataset
+        run: |
+          mkdir -p geolint
+          exit_code=0
+          geolint validate "$DATASET_ARTIFACT" --contract "$VALIDATION_CONTRACT" \
+            --json geolint/result.json --findings geolint/findings.gpkg \
+            --max-elapsed-seconds 900 --status always || exit_code=$?
+          case "$exit_code" in
+            0) echo "::notice::PASS: the Dataset conforms to the Validation Contract." ;;
+            1) echo "::error::FAIL: the Dataset has blocking Findings. Open findings.gpkg from the geolint-results artifact in QGIS." ;;
+            3) echo "::error::Contract Validation Failure: fix the Validation Contract." ;;
+            5) echo "::error::GeoLint could not publish an output; its message states the Verdict if validation completed." ;;
+            64) echo "::error::Usage error: check the GeoLint flags and execution limits." ;;
+            *) echo "::error::Technical Failure (exit code $exit_code): there is no Verdict. Fix the input or raise a limit, then rerun." ;;
+          esac
+          exit "$exit_code"
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: geolint-results
+          path: geolint/
+          if-no-files-found: ignore
