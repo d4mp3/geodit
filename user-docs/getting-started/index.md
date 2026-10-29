@@ -16,8 +16,6 @@ Install from the Git repository:
 uv tool install git+https://github.com/d4mp3/geolint
 ```
 
-The repository is private, so Git needs credentials with read access to it.
-
 If you were given a built wheel instead, install it from the file:
 
 ```bash

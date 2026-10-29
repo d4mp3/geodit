@@ -26,9 +26,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
       - name: Install GeoLint
-        env:
-          GEOLINT_REPO_TOKEN: ${{ secrets.GEOLINT_REPO_TOKEN }}
-        run: uv tool install "git+https://x-access-token:${GEOLINT_REPO_TOKEN}@github.com/d4mp3/geolint"
+        run: uv tool install git+https://github.com/d4mp3/geolint
       - name: Validate the Dataset
         run: |
           mkdir -p geolint

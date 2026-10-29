@@ -15,8 +15,7 @@ with Findings you can open in QGIS.
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then install
 GeoLint as a command-line tool. uv provides Python 3.14 if your machine does not
-have it. The repository is private, so Git needs credentials with read access
-to it.
+have it.
 
 ```bash
 uv tool install git+https://github.com/d4mp3/geolint

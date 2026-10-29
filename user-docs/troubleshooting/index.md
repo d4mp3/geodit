@@ -180,11 +180,9 @@ To adapt it:
 
 - Set `DATASET_ARTIFACT` and `VALIDATION_CONTRACT` to your files, and the
   `paths` filters to where they live.
-- GeoLint's repository is private, so the install step needs a token with read
-  access to it. Store a fine-grained personal access token as the
-  `GEOLINT_REPO_TOKEN` secret. GitHub does not pass secrets to pull requests
-  from forks, so on those the install step fails. To pin a version, append `@`
-  and a commit or tag to the URL.
+- The install step installs GeoLint from the latest commit of its repository.
+  To keep results comparable between runs, pin a version by appending `@` and
+  a commit or tag to the URL.
 - `--max-elapsed-seconds 900` keeps GeoLint's own [deadline](../execution-limits/index.md#the-deadline)
   inside the job's `timeout-minutes`, so a slow run ends in a reported
   Technical Failure instead of being killed.
