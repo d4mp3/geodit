@@ -41,3 +41,5 @@ The documentation assumes you know GIS. It does not teach YAML or the terminal.
 
 This documentation describes GeoLint **0.2.0**: Validation Result schema
 version 2, Findings GeoPackage schema version 2 and CLI error schema version 2.
+Validation Contracts are written in Validation Contract schema version 1,
+which is the only version.
