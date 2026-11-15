@@ -2,6 +2,7 @@ name: Claude Dependabot Review
 on:
   pull_request:
     types: [opened, reopened]
+permissions: {}
 jobs:
   review:
     if: github.event.pull_request.user.login == 'dependabot[bot]'
@@ -18,6 +19,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
+          persist-credentials: false
       - if: steps.meta.outputs.update-type == 'version-update:semver-major'
         uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276
         with:

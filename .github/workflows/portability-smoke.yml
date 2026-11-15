@@ -33,6 +33,8 @@ jobs:
             machine: AMD64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: '0.11.23'
@@ -41,11 +43,14 @@ jobs:
       - name: Install the locked environment
         run: uv sync --locked
       - name: Verify runner identity and public imports
+        env:
+          OS_FAMILY: ${{ matrix.os_family }}
+          MACHINE: ${{ matrix.machine }}
         run: >-
           uv run --locked python -c
-          "import platform, sys, geolint_core, geolint_cli;
-          assert platform.system() == '${{ matrix.os_family }}';
-          assert platform.machine() == '${{ matrix.machine }}';
+          "import os, platform, sys, geolint_core, geolint_cli;
+          assert platform.system() == os.environ['OS_FAMILY'];
+          assert platform.machine() == os.environ['MACHINE'];
           assert sys.byteorder == 'little'"
       - name: Prepare report directory
         run: uv run --locked python -c "from pathlib import Path; Path('reports').mkdir(exist_ok=True)"
