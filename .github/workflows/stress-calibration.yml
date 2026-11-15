@@ -22,8 +22,8 @@ jobs:
     env:
       UV_LOCKED: 'true'
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: '0.11.23'
           python-version: '3.14.5'
@@ -39,7 +39,7 @@ jobs:
         env:
           PYTEST_ADDOPTS: --require-linux-certification --junitxml=reports/compact.xml
         run: uv run --locked pre-commit run --all-files
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: compact-public-behavior
@@ -70,8 +70,8 @@ jobs:
           - max_spatial_candidate_pairs_per_rule
           - max_total_spatial_candidate_pairs
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           python-version: '3.14.5'
           enable-cache: true
@@ -82,7 +82,7 @@ jobs:
         run: >-
           uv run python tests/stress_runner.py --tier full --case "$CEILING"
           --output "reports/$CEILING.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: stress-${{ matrix.ceiling }}

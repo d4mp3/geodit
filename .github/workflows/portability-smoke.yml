@@ -32,8 +32,8 @@ jobs:
             os_family: Windows
             machine: AMD64
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: '0.11.23'
           python-version: '3.14.5'
@@ -58,7 +58,7 @@ jobs:
           tests/test_conformance_corpus.py::test_real_cli_publishes_both_artifacts_from_corpus_case
           tests/test_conformance_corpus.py::test_baseline_formats_have_equivalent_rule_outcomes_and_findings
           --basetemp=reports/portability --junitxml=reports/smoke.xml
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: portability-${{ matrix.platform }}
