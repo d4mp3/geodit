@@ -1,11 +1,11 @@
 # Certified Linux quality gate
 
 Every pull request and push to `main` runs the stable required check
-`linux-certified-quality` in `.github/workflows/linux-quality.yml`. Require it
+`linux-certified-quality` in `.github/workflows/linux-quality.yaml`. Require it
 alongside `portability-macos-arm64` and `portability-windows-x86_64` in `main`
 branch protection, with pull requests required and administrator enforcement
 enabled. The scheduled and release-candidate `public-behavior` job in
-`stress-calibration.yml` uses the same blocking certification and full quality
+`stress-calibration.yaml` uses the same blocking certification and full quality
 gate. Large generated ceilings stay in the scheduled/release-candidate tier;
 timing, RSS and descriptive stress drift remain informational.
 
