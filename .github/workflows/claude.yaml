@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
       pull-requests: write
       issues: write
       id-token: write
@@ -29,3 +29,4 @@ jobs:
             --model claude-sonnet-5-5
             --effort medium
             --max-turns 15
+            --disallowedTools "Edit,Write,NotebookEdit,Bash(git commit:*),Bash(git push:*),Bash(git rm:*),mcp__github_file_ops"
