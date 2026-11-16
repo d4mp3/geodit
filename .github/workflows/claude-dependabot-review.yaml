@@ -32,5 +32,7 @@ jobs:
             and a verdict: MERGE / MERGE AFTER FIXES / DO NOT MERGE.
             Post the result in a single comment via gh pr comment. Do not change code.
           claude_args: |
-            --max-turns 15
+            --model claude-sonnet-5-5
+            --effort medium
+            --max-turns 30
             --allowedTools "Read,Grep,Glob,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*)"
