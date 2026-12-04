@@ -59,6 +59,16 @@ build-backend = "hatchling.build"
 [tool.hatch.version]
 path = "src/geodit_core/_version.py"
 
+# The sdist carries what the tests read, so they run from it outside the repository.
+[tool.hatch.build.targets.sdist]
+include = [
+  "src/",
+  "tests/",
+  "user-docs/",
+  "mkdocs.yml",
+  "CONTEXT.md",
+]
+
 [tool.hatch.build.targets.wheel]
 packages = [
   "src/geodit_core",
