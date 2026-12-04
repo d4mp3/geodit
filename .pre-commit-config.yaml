@@ -1,5 +1,3 @@
-# Generated understand-anything graph output; hook fixers would rewrite it.
-exclude: ^\.ua/
 
 # Without this, `pre-commit install` skips the pre-push hook that runs pytest.
 default_install_hook_types: [pre-commit, pre-push]
@@ -9,8 +7,8 @@ repos:
     rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
     hooks:
       - id: check-added-large-files
-        # Rendered architecture diagrams in docs/architecture/ run up to ~2.3 MB.
-        args: [--maxkb=3000]
+        # The largest tracked files (uv.lock, GeoPackage fixtures) stay under ~150 KB.
+        args: [--maxkb=500]
       - id: check-case-conflict
       - id: check-merge-conflict
       - id: check-toml

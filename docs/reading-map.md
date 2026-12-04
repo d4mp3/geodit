@@ -34,9 +34,6 @@ excluded): `src/geodit_core/_validation.py` (37 commits), `src/geodit_core/__ini
 golden JSON files under `tests/conformance/v1/` and `tests/corpus/json_v1/` (37–41 commits each),
 regenerated on every engine build change.
 
-`docs/onboarding-research.md` (Polish) gives a different, complementary order: every module after
-everything it imports. Use it as a dependency index; this map is the execution-path view.
-
 ## Entry points
 
 | Type | Entry point | Registered at | Slice |
@@ -60,7 +57,6 @@ everything it imports. Use it as a dependency index; this map is the execution-p
 | Script | `tests/check_linux_certification.py` | `tests/check_linux_certification.py:149` | 8 |
 | Script | Conformance generators | `tests/conformance/v1/generators/build_packages.py:223`, `build_contracts.py:81`, `setup_zip_producer.sh` | 9 |
 | Script | UAT scripts | `scripts/uat/build_uat_package.py:639`, `run_uat.py:21`, `check_result.py:65` | 10 |
-| Script | `scripts/ralph.sh` | | not traced: agent automation |
 | Test hook | `--require-linux-certification` | `pytest_addoption`, `tests/conftest.py:14` | 8 |
 | Git hooks | pre-commit (Ruff, Mypy), pre-push (pytest) | `.pre-commit-config.yaml:5` | not traced: tooling |
 | HTTP / RPC | none found | searched for Flask, FastAPI, Django, gRPC, aiohttp; ADR 0003 rules out a service | |
@@ -474,5 +470,3 @@ unit is seconds (`ExecutionControl.max_elapsed_seconds`).
 - `.github/workflows/docs.yaml`: MkDocs build and GitHub Pages deploy; the CLI reference is generated from the Click commands by `mkdocs-click` (`user-docs/cli-reference/index.md:11`).
 - `.github/workflows/claude-code-review.yaml`, `claude.yaml`, `claude-dependabot-review.yaml`: run `anthropics/claude-code-action` on PRs and comments; no repository code.
 - `.pre-commit-config.yaml` hooks (Ruff, Mypy, pytest on pre-push): tooling, described in `AGENTS.md`.
-- `scripts/ralph.sh`: a loop that runs `claude -p` per GitHub ticket; developer automation, not product code.
-- `.ua/run_graph.sh`: generated understand-anything tooling.

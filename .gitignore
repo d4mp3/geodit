@@ -227,5 +227,12 @@ docs/specs/phase01
 # Local certification and drift reports
 reports/
 
-# understand-anything scratch left over from graph runs
-.ua/.trash-*/
+# understand-anything graph output, generated locally
+.ua/
+
+# Personal architecture diagrams (draw.io), kept locally
+docs/architecture/
+
+# Personal notes and agent automation, kept locally
+docs/onboarding-research.md
+scripts/ralph.sh

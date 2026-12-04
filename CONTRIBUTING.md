@@ -270,3 +270,23 @@ Validation Result or CLI JSON. Checks run between bounded Python work and after 
 they cannot stop a GDAL, GEOS, or filesystem call while it is executing. After the final check and
 result commit, a later interrupt cannot change the completed result. Hard time and resource limits
 for a process must be enforced by its supervisor.
+
+## Releasing
+
+Releases are published to [PyPI](https://pypi.org/project/geodit/) by
+`.github/workflows/release.yaml` through Trusted Publishing; the repository stores no
+PyPI token.
+
+1. On `main`, `src/geodit_core/_version.py` holds the version to release. The engine
+   version is part of every golden Validation Result (`engine.version`), so a version
+   bump changes the goldens and needs the
+   [certification procedure](docs/linux-certification.md) in the same pull request.
+2. Publish a GitHub Release whose tag is `v` followed by that version, for example
+   `gh release create v0.2.0 --generate-notes`. The workflow fails before uploading
+   anything if the tag and the built version differ.
+3. The workflow builds the sdist and wheel once and uploads them to TestPyPI. Check
+   the [TestPyPI page](https://test.pypi.org/project/geodit/), then approve the
+   waiting `pypi` deployment to upload the same files to PyPI. The files are then
+   attached to the Release.
+
+A published version can never be uploaded again, even after it is deleted from PyPI.
