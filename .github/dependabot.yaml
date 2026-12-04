@@ -19,7 +19,13 @@ updates:
     cooldown:
       default-days: 7
       semver-major-days: 14
+    # Dependabot puts each update in the first group that matches, so the native
+    # stack stays out of minor-and-patch. Its versions are part of the Linux
+    # certification (docs/linux-certification.md): that PR stays red until it is
+    # deliberately recertified, without blocking the other updates.
     groups:
+      native-stack:
+        patterns: ["numpy", "pyogrio", "pyproj", "shapely"]
       minor-and-patch:
         patterns: ["*"]
         update-types: ["minor", "patch"]
