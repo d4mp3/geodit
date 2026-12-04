@@ -4,36 +4,36 @@
     "fail": {
       "contract_sha256": "sha256:d8714450fa88a30aeeac95b8a2d4c8e358c2f9e6fee2fb10baf55fcd5c3b4594",
       "findings_total": 1,
-      "result_sha256": "sha256:88f140ded6632475f985242bd9440e841d8002febb2ee777670febe6441b7d95",
+      "result_sha256": "sha256:a39fdb5c73bc5f7f7ce44776a2f2b6e1433dc47442642775b6cc1b1c6856b560",
       "rules_not_evaluated": 0,
       "verdict": "fail"
     },
     "nonblocking": {
       "contract_sha256": "sha256:32bac9a347559a3b824a4be45bb8e7e9b5fdafd16dc5a1e23b90af5264f10827",
       "findings_total": 1,
-      "result_sha256": "sha256:948268d2c5195320efdff74e674e21d4d964904a743b78b404b98cc0edeae5cc",
+      "result_sha256": "sha256:337290dfd5e2427a8c88c5d46aca6466503a3767ef4fd4accf1cbed2f8e626db",
       "rules_not_evaluated": 0,
       "verdict": "pass"
     },
     "not_evaluated": {
       "contract_sha256": "sha256:d59e5e168325b8d8a6b8df61777e7f4a9c378ec5f9082edc3d78be50b1990630",
       "findings_total": 1,
-      "result_sha256": "sha256:402e53a82991c23b6d1467493d852ca1c7a64714d889f50cc15c46f3caaa2364",
+      "result_sha256": "sha256:ff7699d6c07bb58d048673f0350e781c1c96c798f99173173a3899bf29dd2c4e",
       "rules_not_evaluated": 2,
       "verdict": "fail"
     },
     "pass": {
       "contract_sha256": "sha256:ab9a64b855a29d677d90042c0d9893020adab31dd8810e81f680f770f5701780",
       "findings_total": 0,
-      "result_sha256": "sha256:71e0743287424fb3507a598d054e33ba679bf3e434cf01e8ab685a78454e864e",
+      "result_sha256": "sha256:0e309fd0455e3ed56b1889806d72b52b25227a0df79e0d05cd22b6069349f614",
       "rules_not_evaluated": 0,
       "verdict": "pass"
     }
   },
-  "certified_compatibility_fingerprint": "6d83969a5765f38cf420d41c9f947f52084961573b0c39447a599f1106df0ebb",
+  "certified_compatibility_fingerprint": "e3bc78ac02df1586594d02e74ae6aad9d6a9af636c039f450b8a6855612aafe9",
   "certified_manifest": {
     "engine": {
-      "build_content_sha256": "sha256:68cd0abc7b83b73bb02aed2d6ccd5acf3d2a4cc1bb88fb8b71f776a5f31f174f",
+      "build_content_sha256": "sha256:d146bc7d16898eb3ae1b8787fcaf544fac5a6e8dd03575d6e2a5e93101037100",
       "name": "geodit_core",
       "version": "0.2.0"
     },
