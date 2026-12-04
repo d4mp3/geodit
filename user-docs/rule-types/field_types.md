@@ -1,6 +1,6 @@
 # `field_types`
 
-Checks that a field has the expected logical type. GeoDit maps each source
+Checks that a field has the expected logical type. Geodit maps each source
 field type of a GeoPackage or Shapefile to one logical type, so one contract
 describes both formats.
 
@@ -41,6 +41,6 @@ Finding:
 | --- | --- | --- |
 | field: the checked field | the field's logical type is not `expected_type` | `layer`, `field`, `expected_type`, `actual_type`, `actual_source_type` |
 
-`actual_type` is the field's logical type, or `null` when GeoDit has none for
+`actual_type` is the field's logical type, or `null` when Geodit has none for
 its source type. `actual_source_type` is the type as the source format declares
 it, with its `name` and `subtype`.

@@ -1,11 +1,11 @@
 # Getting started
 
-This page takes you from installing GeoDit to a first validation of a sample
+This page takes you from installing Geodit to a first validation of a sample
 Dataset, once with a PASS and once with a FAIL.
 
-## Install GeoDit
+## Install Geodit
 
-GeoDit is installed as a command-line tool with
+Geodit is installed as a command-line tool with
 [uv](https://docs.astral.sh/uv/getting-started/installation/). Install uv
 first; it provides Python 3.14 if your machine does not have it, so no other
 Python setup is needed.
@@ -72,10 +72,10 @@ $ echo $?
 ```
 
 The Dataset conforms to the Validation Contract: every Rule completed and none
-reported a Finding, so the Verdict is PASS and GeoDit exits with `0`.
+reported a Finding, so the Verdict is PASS and Geodit exits with `0`.
 
 The summary lines go to standard error and appear when it is a terminal. The
-Validation Result itself is the JSON file; without `--json`, GeoDit writes it
+Validation Result itself is the JSON file; without `--json`, Geodit writes it
 to standard output.
 
 ## Run a validation that fails
@@ -143,7 +143,7 @@ canonical JSON and every exit code.
 
 A FAIL is a statement about the data: the Validation Run completed, and the Dataset does
 not conform to the Validation Contract. When the Validation Contract cannot be
-loaded, or the Dataset Artifact cannot be read, GeoDit produces no Verdict at
+loaded, or the Dataset Artifact cannot be read, Geodit produces no Verdict at
 all and exits with a different code.
 
 ## Next steps

@@ -2,9 +2,9 @@
 
 This page explains what a Validation Run produces: the Verdict and its
 Findings, the canonical JSON Validation Result, the Findings GeoPackage, the
-exit code, and the error diagnostic GeoDit prints when a run produces no
+exit code, and the error diagnostic Geodit prints when a run produces no
 Verdict. It describes [the schema versions](#schema-versions) shipped with
-GeoDit 0.2.0.
+Geodit 0.2.0.
 
 ## How a run ends
 
@@ -23,7 +23,7 @@ fault: fix the contract. A Technical Failure says nothing about whether the
 Dataset conforms: fix the input, raise a [limit](../execution-limits/index.md)
 or rerun. Neither failure writes canonical JSON or a Findings GeoPackage.
 
-GeoDit can also stop before a Validation Run starts, without a Verdict: on a
+Geodit can also stop before a Validation Run starts, without a Verdict: on a
 usage error, such as a missing `--contract` or an invalid limit (exit code
 `64`), or on a refused [output
 destination](../running-validations/index.md#output-destinations) (exit code
@@ -94,7 +94,7 @@ Outcome of its result is:
 The Validation Result is written as one canonical JSON document: UTF-8, object
 keys in sorted order, no whitespace between tokens and no trailing newline.
 Numbers and strings follow [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785).
-The same Dataset Artifact and Validation Contract, validated by GeoDit with
+The same Dataset Artifact and Validation Contract, validated by Geodit with
 the same [compatibility fingerprint](#provenance-fields), produce the same
 bytes, so you can compare results with a checksum.
 
@@ -176,7 +176,7 @@ left out:
 ```
 
 The engine build checksum, the compatibility manifest and the fingerprint
-describe the GeoDit build and the machine that ran the validation, so yours
+describe the Geodit build and the machine that ran the validation, so yours
 may differ. The Dataset Artifact and Validation Contract checksums do not.
 
 ### Result fields
@@ -237,7 +237,7 @@ between runs.
 | `dataset_artifact_sha256` | The checksum of the Dataset Artifact bytes, as `sha256:<hex>`. |
 | `validation_contract_sha256` | The checksum of the Validation Contract bytes. |
 | `engine_name` | `geodit_core`. |
-| `engine_version` | The GeoDit version, such as `0.2.0`. |
+| `engine_version` | The Geodit version, such as `0.2.0`. |
 | `engine_build_sha256` | The checksum of the engine build. |
 | `compatibility_manifest` | The engine, native GIS libraries, Python and platform that ran the validation. |
 | `compatibility_fingerprint` | The checksum of the compatibility manifest. Results compare byte for byte only between runs with the same fingerprint. |
@@ -248,7 +248,7 @@ between runs.
 
 ## Findings GeoPackage
 
-With [`--findings`](../running-validations/index.md#outputs), GeoDit also
+With [`--findings`](../running-validations/index.md#outputs), Geodit also
 writes the Validation Result as a GeoPackage. It holds the same Findings as the
 canonical JSON, so you can see them on a map. It is written for a PASS as well,
 with an empty `findings` table, as a record of the check.
@@ -325,7 +325,7 @@ canonical JSON file from the same run equals it.
 | `64` | **Usage error**: missing or invalid arguments, flags or execution limits. | none |
 | `130` | **Cancellation**: Ctrl+C before validation completed. | none |
 
-An exit code of `5` after validation keeps the completed Verdict: GeoDit
+An exit code of `5` after validation keeps the completed Verdict: Geodit
 states it in the error message and in the diagnostic's `details`. [Partial
 publication](../running-validations/index.md#when-publishing-fails) describes
 what was published.
@@ -380,7 +380,7 @@ text for people.
 | `technical_failure` | `2` or `4` | Validation could not complete. `category` says why. |
 | `interrupted` | `130` | Validation was cancelled with Ctrl+C. `category` is `cancelled`. |
 | `artifact_generation_failure` | `5` | An output could not be published. Code `invalid_artifact_destination` for a [refused destination](../running-validations/index.md#output-destinations), `validation_result_json_failed` or `findings_geopackage_failed` when [publishing fails](../running-validations/index.md#when-publishing-fails). |
-| `cli_internal_error` | `2` | An unexpected error in GeoDit itself. Please report it. |
+| `cli_internal_error` | `2` | An unexpected error in Geodit itself. Please report it. |
 
 ### Technical Failure categories
 
@@ -403,11 +403,11 @@ a structure that could break a parser comes with a new version.
 | Findings GeoPackage | `artifact_schema_version` | `2` |
 | Error diagnostic | `cli_error_schema_version` | `2` |
 
-GeoDit 0.2.0 writes only these versions; version 1 of each is no longer
+Geodit 0.2.0 writes only these versions; version 1 of each is no longer
 produced. Validation Contracts use their own `schema_version`, which is `1`,
 and the exit codes are unchanged.
 
-Version 2 of all three outputs shipped together with GeoDit 0.2.0. If you
+Version 2 of all three outputs shipped together with Geodit 0.2.0. If you
 parsed version 1, these names changed:
 
 - Result Provenance identifies the input as `dataset_artifact_sha256` and names

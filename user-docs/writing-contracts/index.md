@@ -52,10 +52,10 @@ recorded in every Validation Result, so give a changed contract a new version.
 
 ### When a contract is rejected
 
-GeoDit checks the whole Validation Contract before it reads any data. Unknown
+Geodit checks the whole Validation Contract before it reads any data. Unknown
 fields, missing fields, invalid values and unmet [prerequisites](#rules-build-on-each-other)
 are a Contract Validation Failure: no Rule runs, no Verdict is produced, and
-GeoDit exits with `3`.
+Geodit exits with `3`.
 [`missing-prerequisite.yml`](../examples/missing-prerequisite.yml) declares a
 `crs_matches` Rule without the `crs_present` Rule it depends on:
 
@@ -84,7 +84,7 @@ field.
 Most Rules can only check data that another Rule has already established. A
 `crs_matches` Rule cannot compare a CRS that may be missing, so it relies on a
 `crs_present` Rule for the same Layer. These prerequisites are part of the
-contract: you declare the Rules that provide them, and GeoDit rejects a
+contract: you declare the Rules that provide them, and Geodit rejects a
 contract where one is missing.
 
 | A Rule of this type | Requires, for each Layer it reads |
@@ -99,7 +99,7 @@ contract where one is missing.
 
 Each prerequisite in the table must be provided by exactly one Rule, and that
 Rule must be blocking (`error` or `critical`): a Dataset that breaks a prerequisite has
-already failed. The order of Rules in the document does not matter; GeoDit
+already failed. The order of Rules in the document does not matter; Geodit
 runs each Rule after the ones it depends on.
 
 When a prerequisite fails for a whole Layer, because the Layer or field is
@@ -112,11 +112,11 @@ dependent Rules skip only those features.
 ## Expected CRS
 
 Every Validation Contract declares `expected_crs`, written as `EPSG:` followed
-by the code, such as `EPSG:2180`. GeoDit does not reproject: data in another
+by the code, such as `EPSG:2180`. Geodit does not reproject: data in another
 CRS does not conform. Two Rule Types check it, one Rule per Layer:
 
 - `crs_present` reports a Layer that has no CRS, for example a Shapefile
-  without a `.prj` file, or a CRS GeoDit cannot use;
+  without a `.prj` file, or a CRS Geodit cannot use;
 - `crs_matches` reports a Layer whose CRS is not the expected CRS. The Finding
   names the CRS the Layer actually uses.
 

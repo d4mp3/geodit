@@ -1,1 +1,1 @@
-"""Offline command-line interface for GeoDit validation."""
+"""Offline command-line interface for Geodit validation."""

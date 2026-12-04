@@ -1,7 +1,7 @@
 # `crs_matches`
 
 Checks that a Layer uses the contract's
-[expected CRS](../writing-contracts/index.md#expected-crs). GeoDit does not
+[expected CRS](../writing-contracts/index.md#expected-crs). Geodit does not
 reproject, so data in any other CRS does not conform.
 
 ## Parameters

@@ -1,6 +1,6 @@
 # CLI reference
 
-GeoDit is one command-line tool, `geodit`, with one command, `validate`. The
+Geodit is one command-line tool, `geodit`, with one command, `validate`. The
 `validate` section below is generated from the installed command, so it is the
 same text `geodit validate --help` prints.
 

@@ -1,6 +1,6 @@
-# Contributing to GeoDit
+# Contributing to Geodit
 
-This guide is for people working on the GeoDit engine (`geodit_core`) and CLI
+This guide is for people working on the Geodit engine (`geodit_core`) and CLI
 (`geodit_cli`). User-facing documentation lives in `user-docs/` and is published
 as the documentation site; see [User documentation](#user-documentation).
 

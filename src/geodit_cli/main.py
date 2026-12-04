@@ -26,7 +26,7 @@ _STDOUT = Path("-")
 @click.group(name="geodit", cls=UsageErrorGroup)
 @click.version_option(version=__version__)
 def click_cli() -> None:
-    """GeoDit spatial data validation tools."""
+    """Geodit spatial data validation tools."""
 
 
 @click.command(name="validate", cls=UsageErrorCommand)

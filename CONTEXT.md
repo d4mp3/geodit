@@ -1,6 +1,6 @@
-# GeoDit Validation
+# Geodit Validation
 
-GeoDit determines whether a spatial Dataset, wherever it is stored, conforms to a declarative Validation Contract.
+Geodit determines whether a spatial Dataset, wherever it is stored, conforms to a declarative Validation Contract.
 
 ## Language
 

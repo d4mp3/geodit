@@ -1,4 +1,4 @@
-"""Deterministic validation engine shared by GeoDit CLI and workers."""
+"""Deterministic validation engine shared by Geodit CLI and workers."""
 
 from __future__ import annotations
 
