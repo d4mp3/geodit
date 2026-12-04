@@ -475,4 +475,3 @@ unit is seconds (`ExecutionControl.max_elapsed_seconds`).
 - `.github/workflows/claude-code-review.yaml`, `claude.yaml`, `claude-dependabot-review.yaml`: run `anthropics/claude-code-action` on PRs and comments; no repository code.
 - `.pre-commit-config.yaml` hooks (Ruff, Mypy, pytest on pre-push): tooling, described in `AGENTS.md`.
 - `scripts/ralph.sh`: a loop that runs `claude -p` per GitHub ticket; developer automation, not product code.
-- `.ua/run_graph.sh`: generated understand-anything tooling.
