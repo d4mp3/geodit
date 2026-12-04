@@ -109,7 +109,7 @@ def _recertify_engine_build(
     certification: Path, conformance: Path, report: Path, *, write: bool
 ) -> int:
     # Imported lazily so the CI certification check stays independent of the CLI adapter.
-    from engine_build_drift import prove_engine_build_drift
+    from identity_drift import prove_engine_build_drift
 
     proof = prove_engine_build_drift(certification, conformance)
     rewritten = proof.write() if write and proof.passed else []

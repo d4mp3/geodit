@@ -271,7 +271,7 @@ def test_write_refuses_a_golden_changed_after_the_proof(workspace: Path) -> None
 import sys
 from pathlib import Path
 
-from engine_build_drift import prove_engine_build_drift
+from identity_drift import prove_engine_build_drift
 
 root = Path(sys.argv[1])
 proof = prove_engine_build_drift(
