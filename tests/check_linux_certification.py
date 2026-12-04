@@ -1,7 +1,8 @@
 """Reject environment drift before accepting reviewed Linux golden evidence.
 
-With --engine-build-drift, instead prove locally that every golden differs from
-current output only in engine build identity; --write then recertifies only it.
+With --engine-build-drift or --native-stack-drift, instead prove locally that every
+golden differs from current output only in engine build identity or only in native
+stack versions; --write then recertifies only that kind of drift.
 """
 
 from __future__ import annotations
@@ -10,14 +11,23 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from geodit_core import ExecutionControl, serialize_validation_result_json
 from support.validation import validate
 
+if TYPE_CHECKING:
+    from identity_drift import DriftKind, DriftProof
+
 ROOT = Path(__file__).resolve().parent
 CERTIFICATION = ROOT / "corpus" / "json_v1" / "manifest.json"
 CONFORMANCE = ROOT / "conformance" / "v1" / "cases.json"
+# Prose and informational references to the certified identity that no proof covers.
+MANUAL_REVIEW = (
+    ROOT.parent / "docs" / "linux-certification.md",
+    ROOT.parent / "user-docs" / "understanding-results" / "index.md",
+    ROOT / "stress_reference.json",
+)
 
 
 def main() -> int:
@@ -27,24 +37,36 @@ def main() -> int:
     parser.add_argument("--certification", type=Path, default=CERTIFICATION)
     parser.add_argument("--conformance", type=Path, default=CONFORMANCE)
     parser.add_argument("--report", type=Path)
-    parser.add_argument(
+    # One kind per proof keeps every recertification down to a single reviewed cause.
+    drift = parser.add_mutually_exclusive_group()
+    drift.add_argument(
         "--engine-build-drift",
-        action="store_true",
+        dest="drift",
+        action="store_const",
+        const="engine_build",
         help="Prove that goldens differ from current output only in engine build identity.",
+    )
+    drift.add_argument(
+        "--native-stack-drift",
+        dest="drift",
+        action="store_const",
+        const="native_stack",
+        help="Prove that goldens differ from current output only in native stack versions.",
     )
     parser.add_argument(
         "--write",
         action="store_true",
-        help="With --engine-build-drift, rewrite only the build-identity fields.",
+        help="With a drift mode, rewrite only that kind of identity field.",
     )
     args = parser.parse_args()
-    if args.write and not args.engine_build_drift:
-        parser.error("--write requires --engine-build-drift")
-    if args.engine_build_drift:
-        return _recertify_engine_build(
+    if args.write and args.drift is None:
+        parser.error("--write requires --engine-build-drift or --native-stack-drift")
+    if args.drift is not None:
+        return _recertify(
+            args.drift,
             args.certification,
             args.conformance,
-            args.report or Path("reports/engine-build-drift.json"),
+            args.report or Path(f"reports/{args.drift.replace('_', '-')}-drift.json"),
             write=args.write,
         )
     args.report = args.report or Path("reports/linux-certification.json")
@@ -105,16 +127,18 @@ def main() -> int:
     return 0
 
 
-def _recertify_engine_build(
-    certification: Path, conformance: Path, report: Path, *, write: bool
+def _recertify(
+    kind: DriftKind, certification: Path, conformance: Path, report: Path, *, write: bool
 ) -> int:
     # Imported lazily so the CI certification check stays independent of the CLI adapter.
-    from identity_drift import prove_engine_build_drift
+    from identity_drift import DRIFT_LABELS, prove_identity_drift
 
-    proof = prove_engine_build_drift(certification, conformance)
+    label = DRIFT_LABELS[kind]
+    scope = {"engine_build": "build-identity-only", "native_stack": "native-stack-only"}[kind]
+    proof = prove_identity_drift(kind, certification, conformance)
     rewritten = proof.write() if write and proof.passed else []
     evidence = {
-        "mode": "engine_build_drift",
+        "mode": f"{kind}_drift",
         "status": "passed" if proof.passed else "failed",
         "write": write,
         "rewritten": [str(path) for path in rewritten],
@@ -124,7 +148,7 @@ def _recertify_engine_build(
     report.write_text(json.dumps(evidence, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     if not proof.passed:
         print(
-            "Engine build drift proof failed; build-identity-only recertification cannot "
+            f"{label.capitalize()} drift proof failed; {scope} recertification cannot "
             "accept these differences:\n" + "\n".join(proof.diagnostics),
             file=sys.stderr,
         )
@@ -137,13 +161,25 @@ def _recertify_engine_build(
         )
         return 1
     if write:
-        print(f"Recertified engine build identity in {len(rewritten)} files; evidence: {report}")
+        print(f"Recertified {label} in {len(rewritten)} files; evidence: {report}")
     else:
         print(
-            f"Engine build drift proof passed: only engine build identity differs in "
+            f"{label.capitalize()} drift proof passed: only {label} differs in "
             f"{len(proof.changes)} fields; evidence: {report}"
         )
+    for path in _stale_references(proof):
+        print(f"Review by hand, it still names the certified identity: {path}")
     return 0
+
+
+def _stale_references(proof: DriftProof) -> list[Path]:
+    certified, observed = proof.certified or {}, proof.observed or {}
+    replaced = [value for name, value in certified.items() if observed.get(name) != value]
+    return [
+        path
+        for path in MANUAL_REVIEW
+        if path.is_file() and any(value in path.read_text(encoding="utf-8") for value in replaced)
+    ]
 
 
 if __name__ == "__main__":

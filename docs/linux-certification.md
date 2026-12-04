@@ -91,8 +91,9 @@ build hash and the compatibility fingerprint. Strict certification then fails
 although no behaviour changed. Use this procedure only for a `geodit_core`
 change that is meant to keep every Verdict, Finding, Rule Outcome, Technical
 Failure and artifact identical, such as a refactor. It never replaces
-deliberate recertification: any intended output, Python, native stack or
-platform change follows the procedure above.
+deliberate recertification: any intended output, Python or platform change
+follows the procedure above, and a new native stack version follows
+[native-stack-only recertification](#native-stack-only-recertification).
 
 1. On the certified Linux stack, prove the drift:
 
@@ -132,7 +133,42 @@ platform change follows the procedure above.
    and new value. Review that only identity fields changed in the golden diff.
    Then run the standard certification command and the commit quality gate.
 
-Both modes are local-only: no workflow runs them, and strict certified
+## Native-stack-only recertification
+
+A new NumPy, pyogrio/GDAL, Shapely/GEOS or pyproj/PROJ version changes the
+certified manifest's `native_stack` and the compatibility fingerprint, so
+strict certification fails. Dependabot proposes these versions in their own
+`native-stack` group, whose pull request stays red until the new stack is
+recertified. Use this procedure only when the new versions keep every Verdict,
+Finding, Rule Outcome, Technical Failure and artifact identical. If an output
+changes, follow deliberate recertification above or keep the old version.
+
+1. Check out the pull request on the certified Linux stack, install its locked
+   environment and prove the drift:
+
+   ```sh
+   uv sync --locked --python 3.14.5 --managed-python
+   uv run --locked python tests/check_linux_certification.py --native-stack-drift
+   ```
+
+   The proof is the build-identity proof with a different set of fields it may
+   rewrite: the seven `native_stack` versions and the compatibility
+   fingerprint, plus the result hashes computed from them. Every golden must
+   also still name the certified versions. The engine build identity must not
+   change: a `geodit_core` change fails this proof, and a native stack change
+   fails the build-identity proof, so recertify one kind of drift at a time.
+   The two flags cannot be combined.
+2. Recertify with `--native-stack-drift --write`, under the same guarantees as
+   the build-identity write.
+3. The command lists the files that still name the old versions or fingerprint
+   but are not part of the proof: this document's certification boundary, the
+   example result in `user-docs/understanding-results/index.md` and the
+   informational `tests/stress_reference.json`. Update them by hand.
+4. Attach `reports/native-stack-drift.json` to the pull request, review that the
+   golden diff changes only versions, fingerprints and result hashes, and run
+   the standard certification command and the commit quality gate.
+
+All drift modes are local-only: no workflow runs them, and strict certified
 conformance stays on in CI for the recertified goldens.
 
 ## Regression evidence
@@ -149,6 +185,12 @@ and `--write` must change only identity values and their result hashes. Changed
 golden JSON, a changed logical Findings GeoPackage row, a changed certified
 manifest, recorded summary, exit code, error document or input hash must fail,
 report the field, and leave every file unchanged, including with `--write`.
+`tests/test_native_stack_drift.py` runs the native-stack-only mode with Shapely
+reporting a new version through `sitecustomize`, so every result stays the same
+while the manifest changes. That drift must pass, and `--write` must change only
+native versions, fingerprints and their result hashes. The same semantic drifts
+must fail. Each mode must reject the other kind of drift, and the two modes
+cannot be combined.
 
 ## Verified PR and protection evidence
 

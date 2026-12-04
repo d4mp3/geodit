@@ -1,15 +1,20 @@
-"""Prove that every golden differs from current output only in engine build identity."""
+"""Prove that every golden differs from current output only in one kind of identity drift.
+
+Engine build drift is a change to `geodit_core` source; native stack drift is a new
+NumPy, pyogrio/GDAL, Shapely/GEOS or pyproj/PROJ version. Each kind may rewrite only
+its own provenance members, so a proof of one rejects the other.
+"""
 
 from __future__ import annotations
 
 import json
 import os
 from copy import deepcopy
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import dataclass, field, replace
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 from click.testing import CliRunner, Result
 
@@ -27,24 +32,34 @@ from gpkg_inspector import inspect_findings
 from support.artifacts import publish_findings_geopackage
 from support.validation import validate
 
-# Every place the build identity appears inside Result Provenance. Rewriting is
-# confined to these members and to the recorded hashes computed from them.
-IDENTITY_FIELDS: tuple[tuple[tuple[str, ...], Literal["build", "fingerprint"]], ...] = (
-    (("compatibility_manifest", "engine", "build_content_sha256"), "build"),
-    (("engine_build_sha256",), "build"),
-    (("compatibility_fingerprint",), "fingerprint"),
-)
+DriftKind = Literal["engine_build", "native_stack"]
+DRIFT_KINDS: tuple[DriftKind, ...] = get_args(DriftKind)
+DRIFT_LABELS: dict[DriftKind, str] = {
+    "engine_build": "engine build identity",
+    "native_stack": "native stack",
+}
+FINGERPRINT = "compatibility_fingerprint"
+NATIVE_STACK = ("numpy", "pyogrio", "gdal", "shapely", "geos", "pyproj", "proj")
+# Every Result Provenance member each kind may rewrite, with the name of the identity
+# value it holds. Rewriting is confined to these members and to the recorded hashes
+# computed from them; the compatibility fingerprint covers the whole manifest.
+IDENTITY_FIELDS: dict[DriftKind, tuple[tuple[tuple[str, ...], str], ...]] = {
+    "engine_build": (
+        (("compatibility_manifest", "engine", "build_content_sha256"), "build_content_sha256"),
+        (("engine_build_sha256",), "build_content_sha256"),
+        ((FINGERPRINT,), FINGERPRINT),
+    ),
+    "native_stack": (
+        *((("compatibility_manifest", "native_stack", member), member) for member in NATIVE_STACK),
+        ((FINGERPRINT,), FINGERPRINT),
+    ),
+}
 # Positions in the inspected `validation_result` row that derive from build identity.
 RESULT_HASH_CELL, FINGERPRINT_CELL, PROVENANCE_CELL = 4, 9, 10
 
 
-@dataclass(frozen=True)
-class Identity:
-    build_content_sha256: str
-    compatibility_fingerprint: str
-
-    def value(self, kind: Literal["build", "fingerprint"]) -> str:
-        return self.build_content_sha256 if kind == "build" else self.compatibility_fingerprint
+# The identity values of one drift kind, by name.
+Identity = dict[str, str]
 
 
 @dataclass(frozen=True)
@@ -90,20 +105,23 @@ class DriftProof:
 
     def evidence(self) -> dict[str, Any]:
         return {
-            "certified_identity": asdict(self.certified) if self.certified else None,
-            "observed_identity": asdict(self.observed) if self.observed else None,
+            "certified_identity": self.certified,
+            "observed_identity": self.observed,
             "changes": self.changes,
             "diagnostics": self.diagnostics,
         }
 
 
-def prove_engine_build_drift(certification_path: Path, conformance_path: Path) -> DriftProof:
+def prove_identity_drift(
+    kind: DriftKind, certification_path: Path, conformance_path: Path
+) -> DriftProof:
     proof = DriftProof()
     try:
-        _Prover(proof, certification_path, conformance_path).prove()
+        _Prover(kind, proof, certification_path, conformance_path).prove()
     except Exception as error:
         proof.diagnostics.append(
-            f"Engine build drift could not be proven: {type(error).__name__}: {error}"
+            f"{DRIFT_LABELS[kind].capitalize()} drift could not be proven: "
+            f"{type(error).__name__}: {error}"
         )
     if not proof.passed:
         proof.rewrites.clear()
@@ -111,7 +129,15 @@ def prove_engine_build_drift(certification_path: Path, conformance_path: Path) -
 
 
 class _Prover:
-    def __init__(self, proof: DriftProof, certification_path: Path, conformance_path: Path) -> None:
+    def __init__(
+        self,
+        kind: DriftKind,
+        proof: DriftProof,
+        certification_path: Path,
+        conformance_path: Path,
+    ) -> None:
+        self.kind = kind
+        self.fields = IDENTITY_FIELDS[kind]
         self.proof = proof
         self.certification_path = certification_path
         self.conformance_path = conformance_path
@@ -121,9 +147,13 @@ class _Prover:
         self.certification = self._load_rewritable(certification_path)
         self.conformance = self._load_rewritable(conformance_path)
         self.gpkg = self._load_rewritable(self.gpkg_path)
-        self.certified = Identity(
-            self.certification["certified_manifest"]["engine"]["build_content_sha256"],
-            self.certification["certified_compatibility_fingerprint"],
+        certified_manifest = self.certification["certified_manifest"]
+        self.certified = self._identity(
+            {
+                "compatibility_manifest": certified_manifest,
+                "engine_build_sha256": certified_manifest["engine"]["build_content_sha256"],
+                FINGERPRINT: self.certification["certified_compatibility_fingerprint"],
+            }
         )
         proof.certified = self.certified
         self.observed: Identity | None = None
@@ -336,17 +366,24 @@ class _Prover:
         golden = golden_path.read_bytes()
         identity = self._observe(observed)
         candidate = json.loads(golden)
-        for members, kind in IDENTITY_FIELDS:
-            container = candidate["provenance"]
-            for member in members[:-1]:
-                container = container[member]
-            if container.get(members[-1]) == self.certified.value(kind):
-                container[members[-1]] = identity.value(kind)
+        for members, name in self.fields:
+            container = _parent(candidate["provenance"], members)
+            if container.get(members[-1]) != self.certified[name]:
+                # A golden off the certified identity cannot be recertified from it.
+                self._diagnose(
+                    golden_path,
+                    f"$.provenance.{'.'.join(members)} is {_brief(container.get(members[-1]))}, "
+                    f"not the certified {self.certified[name]}.",
+                )
+                continue
+            container[members[-1]] = identity[name]
         if self._compare(golden_path, candidate, json.loads(observed), "$"):
             return
         # The structural comparison cannot see formatting; the byte proof can.
-        if _substitute(golden, self.certified, identity) != observed:
-            self._diagnose(golden_path, "bytes differ beyond the build-identity fields.")
+        if self._substitute(golden, identity) != observed:
+            self._diagnose(
+                golden_path, f"bytes differ beyond the {DRIFT_LABELS[self.kind]} fields."
+            )
             return
         self._record_identity(golden_path, "$.provenance", identity)
         self._stage(golden_path, observed)
@@ -363,9 +400,9 @@ class _Prover:
         row = candidate["result"][0]
         if row[RESULT_HASH_CELL] == certified_hash:
             row[RESULT_HASH_CELL] = _hash(observed)
-        if row[FINGERPRINT_CELL] == self.certified.compatibility_fingerprint:
-            row[FINGERPRINT_CELL] = identity.compatibility_fingerprint
-        provenance = _substitute(row[PROVENANCE_CELL].encode("utf-8"), self.certified, identity)
+        if row[FINGERPRINT_CELL] == self.certified[FINGERPRINT]:
+            row[FINGERPRINT_CELL] = identity[FINGERPRINT]
+        provenance = self._substitute(row[PROVENANCE_CELL].encode("utf-8"), identity)
         if provenance is not None:
             row[PROVENANCE_CELL] = provenance.decode("utf-8")
         if self._compare(golden_path, candidate, self._inspect(result), "$"):
@@ -376,8 +413,8 @@ class _Prover:
         self._record(
             golden_path,
             f"$.result[0][{FINGERPRINT_CELL}]",
-            self.certified.compatibility_fingerprint,
-            identity.compatibility_fingerprint,
+            self.certified[FINGERPRINT],
+            identity[FINGERPRINT],
         )
         self._record_identity(golden_path, f"$.result[0][{PROVENANCE_CELL}]", identity)
         self._stage(golden_path, _formatted(candidate))
@@ -388,19 +425,26 @@ class _Prover:
             self._diagnose(self.certification_path, "no certified case produced a result.")
             return
         certified = self.certification["certified_manifest"]
+        manifest_fields = [
+            (members[1:], name)
+            for members, name in self.fields
+            if members[0] == "compatibility_manifest"
+        ]
         candidate = deepcopy(certified)
-        candidate["engine"]["build_content_sha256"] = observed.build_content_sha256
+        for members, name in manifest_fields:
+            _parent(candidate, members)[members[-1]] = observed[name]
         self._compare(
             self.certification_path, candidate, self.observed_manifest, "$.certified_manifest"
         )
-        self._replace_recorded(
-            self.certification_path,
-            certified["engine"],
-            "build_content_sha256",
-            self.certified.build_content_sha256,
-            observed.build_content_sha256,
-            "$.certified_manifest.engine.build_content_sha256",
-        )
+        for members, name in manifest_fields:
+            self._replace_recorded(
+                self.certification_path,
+                _parent(certified, members),
+                members[-1],
+                self.certified[name],
+                observed[name],
+                f"$.certified_manifest.{'.'.join(members)}",
+            )
         for path, document, key in (
             (self.certification_path, self.certification, "certified_compatibility_fingerprint"),
             (self.conformance_path, self.conformance, "certified_fingerprint"),
@@ -409,8 +453,8 @@ class _Prover:
                 path,
                 document,
                 key,
-                self.certified.compatibility_fingerprint,
-                observed.compatibility_fingerprint,
+                self.certified[FINGERPRINT],
+                observed[FINGERPRINT],
                 f"$.{key}",
             )
 
@@ -423,15 +467,31 @@ class _Prover:
 
     def _observe(self, canonical: bytes) -> Identity:
         provenance = json.loads(canonical)["provenance"]
-        identity = Identity(
-            provenance["engine_build_sha256"], provenance["compatibility_fingerprint"]
-        )
+        identity = self._identity(provenance)
         if self.observed is None:
             self.observed = self.proof.observed = identity
             self.observed_manifest = provenance["compatibility_manifest"]
         elif identity != self.observed:
-            raise RuntimeError("Current results disagree about the engine build identity.")
+            raise RuntimeError(f"Current results disagree about the {DRIFT_LABELS[self.kind]}.")
         return identity
+
+    def _identity(self, provenance: dict[str, Any]) -> Identity:
+        identity: Identity = {}
+        for members, name in self.fields:
+            value = _parent(provenance, members)[members[-1]]
+            if identity.setdefault(name, value) != value:
+                raise RuntimeError(f"{'.'.join(members)} disagrees with another {name} member.")
+        return identity
+
+    def _substitute(self, golden: bytes, observed: Identity) -> bytes | None:
+        # Canonical JSON escapes quotes inside strings, so `"key":"value"` can only be a
+        # member. Requiring exactly one match refuses any ambiguous rewrite.
+        for members, name in self.fields:
+            member = f'"{members[-1]}":"{self.certified[name]}"'.encode()
+            if golden.count(member) != 1:
+                return None
+            golden = golden.replace(member, f'"{members[-1]}":"{observed[name]}"'.encode())
+        return golden
 
     def _check_input(self, manifest_path: Path, label: str, recorded: str, path: Path) -> None:
         if _hash(path.read_bytes()) != recorded:
@@ -453,10 +513,8 @@ class _Prover:
         self._record(path, label, old, new)
 
     def _record_identity(self, path: Path, root: str, identity: Identity) -> None:
-        for members, kind in IDENTITY_FIELDS:
-            self._record(
-                path, ".".join((root, *members)), self.certified.value(kind), identity.value(kind)
-            )
+        for members, name in self.fields:
+            self._record(path, ".".join((root, *members)), self.certified[name], identity[name])
 
     def _record(self, path: Path, label: str, old: str, new: str) -> None:
         if old != new:
@@ -486,15 +544,10 @@ def _invoke_cli(package: Path, contract: Path, options: list[str]) -> Result:
     )
 
 
-def _substitute(golden: bytes, certified: Identity, observed: Identity) -> bytes | None:
-    # Canonical JSON escapes quotes inside strings, so `"key":"value"` can only be a
-    # member. Requiring exactly one match refuses any ambiguous rewrite.
-    for members, kind in IDENTITY_FIELDS:
-        member = f'"{members[-1]}":"{certified.value(kind)}"'.encode()
-        if golden.count(member) != 1:
-            return None
-        golden = golden.replace(member, f'"{members[-1]}":"{observed.value(kind)}"'.encode())
-    return golden
+def _parent(document: Any, members: tuple[str, ...]) -> Any:
+    for member in members[:-1]:
+        document = document[member]
+    return document
 
 
 def _differences(golden: Any, observed: Any, path: str) -> list[str]:

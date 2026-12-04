@@ -271,11 +271,11 @@ def test_write_refuses_a_golden_changed_after_the_proof(workspace: Path) -> None
 import sys
 from pathlib import Path
 
-from identity_drift import prove_engine_build_drift
+from identity_drift import prove_identity_drift
 
 root = Path(sys.argv[1])
-proof = prove_engine_build_drift(
-    root / "corpus/json_v1/manifest.json", root / "conformance/v1/cases.json"
+proof = prove_identity_drift(
+    "engine_build", root / "corpus/json_v1/manifest.json", root / "conformance/v1/cases.json"
 )
 assert proof.passed, proof.diagnostics
 golden = root / "corpus/json_v1/fail.json"
