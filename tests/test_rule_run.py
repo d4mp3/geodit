@@ -6,10 +6,10 @@ from dataclasses import replace
 import pytest
 from shapely.geometry import Point
 
-from geolint_core import TechnicalFailure, ValidationContract, load_validation_contract
-from geolint_core._dataset import build_dataset, build_geometry_column, build_layer
-from geolint_core._rule_types._run import _RuleRun
-from geolint_core._validation_contract._plan import _PlannedRule
+from geodit_core import TechnicalFailure, ValidationContract, load_validation_contract
+from geodit_core._dataset import build_dataset, build_geometry_column, build_layer
+from geodit_core._rule_types._run import _RuleRun
+from geodit_core._validation_contract._plan import _PlannedRule
 from support.contracts import contract, rule
 from support.validation import evaluate_contract
 

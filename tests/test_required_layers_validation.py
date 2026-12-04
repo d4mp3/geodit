@@ -5,7 +5,7 @@ from hashlib import sha256
 
 import pytest
 
-from geolint_core import (
+from geodit_core import (
     ContractValidationError,
     LayerTarget,
     ResultSummary,
@@ -14,7 +14,7 @@ from geolint_core import (
     Verdict,
     load_validation_contract,
 )
-from geolint_core._dataset import _Dataset, _LogicalType, build_dataset, build_field, build_layer
+from geodit_core._dataset import _Dataset, _LogicalType, build_dataset, build_field, build_layer
 from support.contracts import contract, rule
 from support.validation import evaluate
 

@@ -17,11 +17,11 @@ import pytest
 import yaml
 from click.testing import CliRunner, Result
 
-from geolint_cli._execution_profile import effective_execution_profile
-from geolint_cli._outcomes import ExitCode
-from geolint_cli.main import click_cli
-from geolint_core import ExecutionProfile, TechnicalFailureCategory
-from geolint_core._rule_types import REGISTRY
+from geodit_cli._execution_profile import effective_execution_profile
+from geodit_cli._outcomes import ExitCode
+from geodit_cli.main import click_cli
+from geodit_core import ExecutionProfile, TechnicalFailureCategory
+from geodit_core._rule_types import REGISTRY
 
 REPOSITORY = Path(__file__).parents[1]
 USER_DOCS = REPOSITORY / "user-docs"
@@ -164,7 +164,7 @@ def test_every_validate_option_documents_itself(option: click.Option) -> None:
 
 def test_cli_reference_is_generated_from_the_click_commands() -> None:
     # The group would render `validate` twice, once for its `v` alias.
-    directive = "::: mkdocs-click\n    :module: geolint_cli.main\n    :command: click_validate\n"
+    directive = "::: mkdocs-click\n    :module: geodit_cli.main\n    :command: click_validate\n"
 
     assert "- mkdocs-click\n" in (REPOSITORY / "mkdocs.yml").read_text()
     assert directive in CLI_REFERENCE.read_text()

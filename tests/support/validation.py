@@ -9,9 +9,9 @@ from tempfile import TemporaryDirectory
 
 from click.testing import CliRunner
 
-from geolint_cli._outcomes import classify_failure, verdict_exit_code
-from geolint_cli.main import click_cli
-from geolint_core import (
+from geodit_cli._outcomes import classify_failure, verdict_exit_code
+from geodit_cli.main import click_cli
+from geodit_core import (
     ContractValidationError,
     ExecutionControl,
     ResourceBudget,
@@ -22,9 +22,9 @@ from geolint_core import (
     serialize_validation_result_json,
     validate_dataset_artifact,
 )
-from geolint_core._dataset import _Dataset
-from geolint_core._metering import _Meter
-from geolint_core._validation import evaluate_dataset
+from geodit_core._dataset import _Dataset
+from geodit_core._metering import _Meter
+from geodit_core._validation import evaluate_dataset
 
 # Generous enough for slow hosts; tests about the deadline pass their own ExecutionControl.
 DEADLINE_SECONDS = 60.0
@@ -102,7 +102,7 @@ def validate_through_core_and_cli(
     except (ContractValidationError, TechnicalFailure) as error:
         failure = error
 
-    with TemporaryDirectory(prefix="geolint-conformance-") as directory:
+    with TemporaryDirectory(prefix="geodit-conformance-") as directory:
         contract_path = Path(directory) / "contract.yml"
         contract_path.write_bytes(contract)
         limits = [

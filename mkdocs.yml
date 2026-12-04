@@ -1,8 +1,8 @@
-site_name: GeoLint
+site_name: GeoDit
 site_description: Validate spatial Datasets against declarative Validation Contracts.
-site_url: https://d4mp3.github.io/geolint/
-repo_url: https://github.com/d4mp3/geolint
-repo_name: d4mp3/geolint
+site_url: https://d4mp3.github.io/geodit/
+repo_url: https://github.com/d4mp3/geodit
+repo_name: d4mp3/geodit
 edit_uri: ""
 
 # Only user-facing pages are published; ADRs, certification and agent docs under

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from geolint_core import FieldTarget, RuleOutcomeStatus, Severity, Verdict
-from geolint_core._dataset import _Dataset, _LogicalType, build_dataset, build_field, build_layer
+from geodit_core import FieldTarget, RuleOutcomeStatus, Severity, Verdict
+from geodit_core._dataset import _Dataset, _LogicalType, build_dataset, build_field, build_layer
 from support.contracts import contract, rule
 from support.validation import evaluate
 

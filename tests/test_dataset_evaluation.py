@@ -12,8 +12,8 @@ import pytest
 from shapely import LineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
 
-from geolint_core import RuleOutcomeStatus, SourceType, TechnicalFailure, Verdict
-from geolint_core._dataset import (
+from geodit_core import RuleOutcomeStatus, SourceType, TechnicalFailure, Verdict
+from geodit_core._dataset import (
     _Dataset,
     _FieldValue,
     _Layer,

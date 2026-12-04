@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Automated driver for the geolint UAT scenarios (deterministic part).
+"""Automated driver for the geodit UAT scenarios (deterministic part).
 
 Usage:
-  run_uat.py PACKAGE_DIR OUTPUT_DIR [--geolint "uv run geolint"] [--repo PATH]
+  run_uat.py PACKAGE_DIR OUTPUT_DIR [--geodit "uv run geodit"] [--repo PATH]
 For each scenario it runs the CLI, compares the exit code and key result fields,
 writes JSON/GPKG to OUTPUT_DIR and prints a Markdown table
 (ready to paste into the results sheet). Driver exit code: 0 when everything matches.
@@ -21,13 +21,13 @@ from pathlib import Path
 ap = argparse.ArgumentParser()
 ap.add_argument("pkg", type=Path)
 ap.add_argument("out", type=Path)
-ap.add_argument("--geolint", default="uv run geolint")
+ap.add_argument("--geodit", default="uv run geodit")
 ap.add_argument("--repo", type=Path, default=Path.cwd())
 args = ap.parse_args()
 D, C, OUT = args.pkg / "data", args.pkg / "contracts", args.out
 OUT.mkdir(parents=True, exist_ok=True)
 GOLD = args.repo / "tests/conformance/v1/expected-json"
-GL = shlex.split(args.geolint)
+GL = shlex.split(args.geodit)
 
 # result: (exit, verdict, [(rule_id, severity, target.kind, details.reason|None)],
 #         not_evaluated[, golden])

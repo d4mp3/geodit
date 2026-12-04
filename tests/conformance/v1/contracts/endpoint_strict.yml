@@ -1,5 +1,5 @@
 schema_version: 1
-contract_id: geolint-phase01-reference
+contract_id: geodit-phase01-reference
 contract_version: 1.0.0
 expected_crs: EPSG:2180
 boundary: {wkt: 'POLYGON ((0 0, 10 0, 10 10, 0 10, 0 6, 2 5, 0 4, 0 0))'}

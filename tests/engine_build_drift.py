@@ -13,8 +13,8 @@ from typing import Any, Literal
 
 from click.testing import CliRunner, Result
 
-from geolint_cli.main import click_cli
-from geolint_core import (
+from geodit_cli.main import click_cli
+from geodit_core import (
     ContractValidationError,
     ExecutionControl,
     ResourceBudget,

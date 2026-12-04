@@ -1,5 +1,5 @@
 [project]
-name = "geolint"
+name = "geodit"
 version = "0.2.0"
 description = "Spatial data validation core engine and CLI tool."
 readme = "README.md"
@@ -28,7 +28,7 @@ docs = [
 ]
 
 [project.scripts]
-geolint = "geolint_cli.main:cli"
+geodit = "geodit_cli.main:cli"
 
 [build-system]
 requires = ["hatchling"]
@@ -36,8 +36,8 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = [
-  "src/geolint_core",
-  "src/geolint_cli",
+  "src/geodit_core",
+  "src/geodit_cli",
 ]
 
 [tool.pytest.ini_options]

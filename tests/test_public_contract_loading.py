@@ -6,7 +6,7 @@ from typing import Any, NoReturn, cast
 
 import pytest
 
-from geolint_core import (
+from geodit_core import (
     ContractValidationError,
     InvalidValidationRequestError,
     TechnicalFailure,

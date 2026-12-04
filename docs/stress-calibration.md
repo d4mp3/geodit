@@ -60,7 +60,7 @@ including failure reports when a worker exits unsuccessfully or baseline
 validation raises an engine error.
 
 `tests/stress_reference.json` records the accepted profile and reference class
-from [issue #17](https://github.com/d4mp3/geolint/issues/17#issuecomment-5804720209):
+from [issue #17](https://github.com/d4mp3/geodit/issues/17#issuecomment-5804720209):
 four logical CPUs, 8 GiB available memory target and local SSD. The original
 prototype actually started with 5.63 GiB available memory. The complete native
 manifest adds GEOS, PROJ and pyproj from the reviewed Linux conformance golden.

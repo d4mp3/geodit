@@ -5,14 +5,14 @@ from collections.abc import Mapping
 import pytest
 from shapely.geometry import LineString, Polygon
 
-from geolint_core import (
+from geodit_core import (
     ContractValidationError,
     FeatureTarget,
     FieldTarget,
     RuleOutcomeStatus,
     load_validation_contract,
 )
-from geolint_core._dataset import (
+from geodit_core._dataset import (
     _Layer,
     _LogicalType,
     build_dataset,

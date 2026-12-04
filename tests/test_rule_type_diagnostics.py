@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from geolint_cli.main import click_cli
-from geolint_core import ContractValidationError, load_validation_contract
+from geodit_cli.main import click_cli
+from geodit_core import ContractValidationError, load_validation_contract
 from support.contracts import contract, rule
 
 _LINES_REQUIRED = rule("lines_required", "required_layers", "{layers: [lines]}")

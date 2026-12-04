@@ -231,7 +231,7 @@ wheels = [
 ]
 
 [[package]]
-name = "geolint"
+name = "geodit"
 version = "0.2.0"
 source = { editable = "." }
 dependencies = [

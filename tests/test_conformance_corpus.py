@@ -19,8 +19,8 @@ from click.testing import CliRunner
 from pyproj import CRS
 from shapely.geometry import LineString, Point
 
-from geolint_cli.main import click_cli
-from geolint_core import (
+from geodit_cli.main import click_cli
+from geodit_core import (
     ContractValidationError,
     DatasetTarget,
     Finding,
@@ -263,7 +263,7 @@ def test_real_cli_publishes_both_artifacts_from_corpus_case(
         (ROOT / case["package"]["path"]).read_bytes(),
         (ROOT / case["contract"]["path"]).read_bytes(),
     )
-    script = Path(executable).parent / ("geolint.exe" if sys.platform == "win32" else "geolint")
+    script = Path(executable).parent / ("geodit.exe" if sys.platform == "win32" else "geodit")
     canonical = serialize_validation_result_json(result)
     for execution in ("first", "repeated"):
         directory = tmp_path / execution

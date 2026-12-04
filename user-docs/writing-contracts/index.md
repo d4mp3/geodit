@@ -52,15 +52,15 @@ recorded in every Validation Result, so give a changed contract a new version.
 
 ### When a contract is rejected
 
-GeoLint checks the whole Validation Contract before it reads any data. Unknown
+GeoDit checks the whole Validation Contract before it reads any data. Unknown
 fields, missing fields, invalid values and unmet [prerequisites](#rules-build-on-each-other)
 are a Contract Validation Failure: no Rule runs, no Verdict is produced, and
-GeoLint exits with `3`.
+GeoDit exits with `3`.
 [`missing-prerequisite.yml`](../examples/missing-prerequisite.yml) declares a
 `crs_matches` Rule without the `crs_present` Rule it depends on:
 
 ```console
-$ geolint validate lines-and-points.gpkg --contract missing-prerequisite.yml
+$ geodit validate lines-and-points.gpkg --contract missing-prerequisite.yml
 Validation Contract is structurally or semantically invalid.
 $ echo $?
 3
@@ -70,7 +70,7 @@ Add `--error-format json` to see every problem with its location in the
 document:
 
 ```console
-$ geolint validate lines-and-points.gpkg --contract missing-prerequisite.yml --error-format json
+$ geodit validate lines-and-points.gpkg --contract missing-prerequisite.yml --error-format json
 {"cli_error_schema_version":2,"exit_code":3,"kind":"contract_validation_failure","code":"contract_validation_failed","message":"Validation Contract is structurally or semantically invalid.","suggested_action":"Correct the Validation Contract.","details":{"schema_version":1,"diagnostics":[{"code":"missing_prerequisite_provider","path":"$.rules[1]","message":"No Rule provides the crs_present prerequisite."}]}}
 ```
 
@@ -84,7 +84,7 @@ field.
 Most Rules can only check data that another Rule has already established. A
 `crs_matches` Rule cannot compare a CRS that may be missing, so it relies on a
 `crs_present` Rule for the same Layer. These prerequisites are part of the
-contract: you declare the Rules that provide them, and GeoLint rejects a
+contract: you declare the Rules that provide them, and GeoDit rejects a
 contract where one is missing.
 
 | A Rule of this type | Requires, for each Layer it reads |
@@ -99,7 +99,7 @@ contract where one is missing.
 
 Each prerequisite in the table must be provided by exactly one Rule, and that
 Rule must be blocking (`error` or `critical`): a Dataset that breaks a prerequisite has
-already failed. The order of Rules in the document does not matter; GeoLint
+already failed. The order of Rules in the document does not matter; GeoDit
 runs each Rule after the ones it depends on.
 
 When a prerequisite fails for a whole Layer, because the Layer or field is
@@ -112,11 +112,11 @@ dependent Rules skip only those features.
 ## Expected CRS
 
 Every Validation Contract declares `expected_crs`, written as `EPSG:` followed
-by the code, such as `EPSG:2180`. GeoLint does not reproject: data in another
+by the code, such as `EPSG:2180`. GeoDit does not reproject: data in another
 CRS does not conform. Two Rule Types check it, one Rule per Layer:
 
 - `crs_present` reports a Layer that has no CRS, for example a Shapefile
-  without a `.prj` file, or a CRS GeoLint cannot use;
+  without a `.prj` file, or a CRS GeoDit cannot use;
 - `crs_matches` reports a Layer whose CRS is not the expected CRS. The Finding
   names the CRS the Layer actually uses.
 
@@ -176,7 +176,7 @@ triangular Boundary:
 it gives a FAIL with one Finding:
 
 ```console
-$ geolint validate lines-and-points.gpkg --contract boundary.yml --json boundary.json
+$ geodit validate lines-and-points.gpkg --contract boundary.yml --json boundary.json
 Validating Dataset Artifact…
 Verdict: FAIL
 Findings: 1 total, 1 blocking, 0 non-blocking (critical 0, error 1, warning 0, info 0)

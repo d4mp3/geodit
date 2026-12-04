@@ -1,17 +1,17 @@
 # CLI reference
 
-GeoLint is one command-line tool, `geolint`, with one command, `validate`. The
+GeoDit is one command-line tool, `geodit`, with one command, `validate`. The
 `validate` section below is generated from the installed command, so it is the
-same text `geolint validate --help` prints.
+same text `geodit validate --help` prints.
 
-`geolint --version` prints the installed version, and `geolint --help` lists
-the commands. `geolint v` is a short alias of `geolint validate` for
+`geodit --version` prints the installed version, and `geodit --help` lists
+the commands. `geodit v` is a short alias of `geodit validate` for
 interactive use; it takes the same arguments and flags.
 
 ::: mkdocs-click
-    :module: geolint_cli.main
+    :module: geodit_cli.main
     :command: click_validate
-    :prog_name: geolint validate
+    :prog_name: geodit validate
     :depth: 1
     :style: plain
 

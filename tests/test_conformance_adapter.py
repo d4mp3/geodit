@@ -7,8 +7,8 @@ from typing import Any
 import pytest
 from click.testing import CliRunner
 
-from geolint_cli.main import click_cli
-from geolint_core import serialize_validation_result_json
+from geodit_cli.main import click_cli
+from geodit_core import serialize_validation_result_json
 from gpkg_inspector import inspect_findings
 from support.validation import validate
 

@@ -4,8 +4,8 @@ from shapely import from_wkt
 from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
 
-from geolint_core import FeatureTarget, LayerTarget, RuleOutcomeStatus, Verdict
-from geolint_core._dataset import (
+from geodit_core import FeatureTarget, LayerTarget, RuleOutcomeStatus, Verdict
+from geodit_core._dataset import (
     _Dataset,
     _LogicalType,
     build_dataset,

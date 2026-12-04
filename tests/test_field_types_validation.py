@@ -4,7 +4,7 @@ from collections.abc import Sequence
 
 import pytest
 
-from geolint_core import (
+from geodit_core import (
     ContractValidationError,
     FieldTarget,
     RuleOutcomeStatus,
@@ -13,7 +13,7 @@ from geolint_core import (
     Verdict,
     load_validation_contract,
 )
-from geolint_core._dataset import (
+from geodit_core._dataset import (
     _Dataset,
     _FieldValue,
     _LogicalType,

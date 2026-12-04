@@ -8,7 +8,7 @@ import pytest
 from shapely.geometry import Point, Polygon
 from shapely.geometry.base import BaseGeometry
 
-from geolint_core import (
+from geodit_core import (
     FeatureTarget,
     RuleOutcomeStatus,
     Severity,
@@ -16,8 +16,8 @@ from geolint_core import (
     ValidationResult,
     Verdict,
 )
-from geolint_core import Point as DiagnosticPoint
-from geolint_core._dataset import (
+from geodit_core import Point as DiagnosticPoint
+from geodit_core._dataset import (
     _Dataset,
     _FieldValue,
     _GeometryColumn,

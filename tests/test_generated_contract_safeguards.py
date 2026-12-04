@@ -4,7 +4,7 @@ from collections.abc import Mapping
 
 import pytest
 
-from geolint_core import ContractValidationError, load_validation_contract
+from geodit_core import ContractValidationError, load_validation_contract
 from support.contracts import contract, rule
 
 _REQUIRED_LINES = rule("required", "required_layers", "{layers: [lines]}")

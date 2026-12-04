@@ -11,7 +11,7 @@ from typing import BinaryIO, cast
 
 import pytest
 
-from geolint_core import (
+from geodit_core import (
     ArtifactGenerationError,
     CommitState,
     PublicationPlan,

@@ -2,18 +2,18 @@
 
 Status: accepted
 
-The [Phase 01 CLI decision](https://github.com/d4mp3/geolint/issues/6) chose
-Typer as the argument parser. [Issue #45](https://github.com/d4mp3/geolint/issues/45)
+The [Phase 01 CLI decision](https://github.com/d4mp3/geodit/issues/6) chose
+Typer as the argument parser. [Issue #45](https://github.com/d4mp3/geodit/issues/45)
 supersedes that parser choice with a directly defined Click group. The supported
-entry point is the `geolint` executable with `validate` and `v`, not the Python
+entry point is the `geodit` executable with `validate` and `v`, not the Python
 identity of a prior Typer object.
 
 The other command, output, and exit decisions in #6 remain in force. This
 migration preserved the validation behavior available at that point. At
 that point, unsupported package content exited 2; exit 4 and
 the remaining output and presentation work belonged to
-[#39](https://github.com/d4mp3/geolint/issues/39) and
-[#40](https://github.com/d4mp3/geolint/issues/40).
+[#39](https://github.com/d4mp3/geodit/issues/39) and
+[#40](https://github.com/d4mp3/geodit/issues/40).
 
 Those tickets are now implemented: an unsupported Dataset Artifact format exits 4, as
 specified in the current README and conformance adapter matrix. This historical

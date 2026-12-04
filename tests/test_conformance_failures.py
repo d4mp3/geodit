@@ -8,8 +8,8 @@ import pyogrio.raw
 import pytest
 from click.testing import CliRunner
 
-from geolint_cli.main import click_cli
-from geolint_core import TechnicalFailure
+from geodit_cli.main import click_cli
+from geodit_core import TechnicalFailure
 from support.validation import validate
 
 ROOT = Path(__file__).parent / "conformance" / "v1"

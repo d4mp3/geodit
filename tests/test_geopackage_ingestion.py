@@ -10,7 +10,7 @@ from pyproj import CRS
 from shapely import from_wkt, to_wkb
 from shapely.geometry import LineString, Point, Polygon
 
-from geolint_core import (
+from geodit_core import (
     FeatureTarget,
     LayerTarget,
     ResourceBudget,
@@ -18,8 +18,8 @@ from geolint_core import (
     TechnicalFailure,
     Verdict,
 )
-from geolint_core._dataset import _CrsStatus, _LogicalType
-from geolint_core._dataset_artifact import read_dataset_artifact
+from geodit_core._dataset import _CrsStatus, _LogicalType
+from geodit_core._dataset_artifact import read_dataset_artifact
 from support.contracts import contract, rule
 from support.dataset_artifacts import Layer, declare_json_column, geopackage
 from support.validation import validate_through_core_and_cli

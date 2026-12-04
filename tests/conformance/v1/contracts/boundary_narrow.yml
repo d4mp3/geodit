@@ -1,5 +1,5 @@
 schema_version: 1
-contract_id: geolint-phase01-reference
+contract_id: geodit-phase01-reference
 contract_version: 1.0.0
 expected_crs: EPSG:2180
 boundary: {bbox: [0, 0, 9, 10]}

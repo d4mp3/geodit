@@ -27,7 +27,7 @@ def build_contracts() -> dict[str, bytes]:
     config: {layers: [absent]}
 """
     missing_column = b"""schema_version: 1
-contract_id: geolint-phase01-reference
+contract_id: geodit-phase01-reference
 contract_version: 1.0.0
 expected_crs: EPSG:2180
 rules:

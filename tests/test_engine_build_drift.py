@@ -25,7 +25,7 @@ def workspace(tmp_path: Path) -> Path:
     shutil.copytree(
         ROOT.parent / "src", tmp_path / "src", ignore=shutil.ignore_patterns("__pycache__")
     )
-    with (tmp_path / "src/geolint_core/__init__.py").open("a", encoding="utf-8") as source:
+    with (tmp_path / "src/geodit_core/__init__.py").open("a", encoding="utf-8") as source:
         source.write("# Build-identity-only probe.\n")
     shutil.copytree(ROOT / "corpus", tmp_path / "corpus")
     shutil.copytree(

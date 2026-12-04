@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-import geolint_core
-from geolint_core import InvalidValidationRequestError, TechnicalFailure
+import geodit_core
+from geodit_core import InvalidValidationRequestError, TechnicalFailure
 
 _CATEGORIES = {
     "dataset_artifact_unreadable": "unreadable_input",
@@ -69,5 +69,5 @@ def test_technical_failure_details_are_immutable() -> None:
 
 
 def test_technical_failure_has_no_separate_diagnostic() -> None:
-    assert not hasattr(geolint_core, "TechnicalFailureDiagnostic")
+    assert not hasattr(geodit_core, "TechnicalFailureDiagnostic")
     assert not hasattr(TechnicalFailure("validation_cancelled"), "diagnostic")

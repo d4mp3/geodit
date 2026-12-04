@@ -1,13 +1,13 @@
-# Contributing to GeoLint
+# Contributing to GeoDit
 
-This guide is for people working on the GeoLint engine (`geolint_core`) and CLI
-(`geolint_cli`). User-facing documentation lives in `user-docs/` and is published
+This guide is for people working on the GeoDit engine (`geodit_core`) and CLI
+(`geodit_cli`). User-facing documentation lives in `user-docs/` and is published
 as the documentation site; see [User documentation](#user-documentation).
 
 ## Architecture overview
 
-* **`geolint_core`**: The validation engine. It contains rules, schemas, geometries, and algorithms. It has no user interface and is meant to be imported programmatically (e.g., inside other systems).
-* **`geolint_cli`**: The CLI wrapper. It uses Click to parse command-line arguments, read file inputs, and output reports and logs.
+* **`geodit_core`**: The validation engine. It contains rules, schemas, geometries, and algorithms. It has no user interface and is meant to be imported programmatically (e.g., inside other systems).
+* **`geodit_cli`**: The CLI wrapper. It uses Click to parse command-line arguments, read file inputs, and output reports and logs.
 
 ## Tech stack
 
@@ -107,20 +107,20 @@ update the user documentation in the same pull request.
 Validate a local GeoPackage or ZIP containing Shapefiles against an explicitly supplied YAML Validation Contract. Use `-` to read the Dataset Artifact from stdin. A completed validation writes canonical JSON to standard output without prose or a trailing newline.
 
 ```bash
-uv run geolint validate <path_to_geopackage> --contract <path_to_yaml>
+uv run geodit validate <path_to_geopackage> --contract <path_to_yaml>
 
 # Short form for interactive use
-uv run geolint v <path_to_geopackage> -c <path_to_yaml>
+uv run geodit v <path_to_geopackage> -c <path_to_yaml>
 
 # Read the Dataset Artifact from stdin
-cat dataset.gpkg | uv run geolint validate - -c contract.yml
+cat dataset.gpkg | uv run geodit validate - -c contract.yml
 
 # Request a GIS-readable Findings artifact, including for a clean PASS
-uv run geolint validate <path_to_geopackage> --contract <path_to_yaml> \
+uv run geodit validate <path_to_geopackage> --contract <path_to_yaml> \
   --findings findings.gpkg
 
 # Publish canonical JSON to a file and the optional Findings GeoPackage
-uv run geolint validate <path_to_geopackage> --contract <path_to_yaml> \
+uv run geodit validate <path_to_geopackage> --contract <path_to_yaml> \
   --json result.json --findings findings.gpkg
 ```
 
@@ -168,7 +168,7 @@ Artifact that cannot be read from its path or stdin is kind
 
 ## Canonical Validation Result JSON
 
-Call `geolint_core.serialize_validation_result_json(result)` after a successful
+Call `geodit_core.serialize_validation_result_json(result)` after a successful
 `validate_dataset_artifact(dataset_artifact_bytes, validation_contract, ...)` call to
 obtain the same UTF-8 bytes written by the CLI.
 The complete `result_schema_version` 2 document uses RFC 8785 number and string
@@ -225,14 +225,14 @@ are unchanged.
 Publish both artifacts from Python in two steps, as the CLI does:
 
 ```python
-plan = geolint_core.plan_publication(
+plan = geodit_core.plan_publication(
     "result.json",  # or a binary stream such as sys.stdout.buffer
     findings_destination="findings.gpkg",  # optional
     replace=False,
     inputs=[contract_path],  # destinations must not alias these
 )
 # ... load the contract, read the Dataset Artifact and validate ...
-commit_state = geolint_core.publish_validation_result(plan, result)
+commit_state = geodit_core.publish_validation_result(plan, result)
 ```
 
 `plan_publication` checks the destinations before any input is read and raises

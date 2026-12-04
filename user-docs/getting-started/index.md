@@ -1,11 +1,11 @@
 # Getting started
 
-This page takes you from installing GeoLint to a first validation of a sample
+This page takes you from installing GeoDit to a first validation of a sample
 Dataset, once with a PASS and once with a FAIL.
 
-## Install GeoLint
+## Install GeoDit
 
-GeoLint is installed as a command-line tool with
+GeoDit is installed as a command-line tool with
 [uv](https://docs.astral.sh/uv/getting-started/installation/). Install uv
 first; it provides Python 3.14 if your machine does not have it, so no other
 Python setup is needed.
@@ -13,20 +13,20 @@ Python setup is needed.
 Install from the Git repository:
 
 ```bash
-uv tool install git+https://github.com/d4mp3/geolint
+uv tool install git+https://github.com/d4mp3/geodit
 ```
 
 If you were given a built wheel instead, install it from the file:
 
 ```bash
-uv tool install ./geolint-0.2.0-py3-none-any.whl
+uv tool install ./geodit-0.2.0-py3-none-any.whl
 ```
 
-Check that the `geolint` command is on your path:
+Check that the `geodit` command is on your path:
 
 ```console
-$ geolint --version
-geolint, version 0.2.0
+$ geodit --version
+geodit, version 0.2.0
 ```
 
 ## Download the sample Dataset
@@ -60,7 +60,7 @@ Validate the GeoPackage against the guided Validation Contract and write the
 canonical JSON Validation Result to `pass.json`:
 
 ```console
-$ geolint validate lines-and-points.gpkg --contract lines-and-points.yml --json pass.json
+$ geodit validate lines-and-points.gpkg --contract lines-and-points.yml --json pass.json
 Validating Dataset Artifact…
 Verdict: PASS
 Findings: 0 total, 0 blocking, 0 non-blocking (critical 0, error 0, warning 0, info 0)
@@ -72,10 +72,10 @@ $ echo $?
 ```
 
 The Dataset conforms to the Validation Contract: every Rule completed and none
-reported a Finding, so the Verdict is PASS and GeoLint exits with `0`.
+reported a Finding, so the Verdict is PASS and GeoDit exits with `0`.
 
 The summary lines go to standard error and appear when it is a terminal. The
-Validation Result itself is the JSON file; without `--json`, GeoLint writes it
+Validation Result itself is the JSON file; without `--json`, GeoDit writes it
 to standard output.
 
 ## Run a validation that fails
@@ -104,7 +104,7 @@ within half a metre of a point instead of one metre.
 Validate the Shapefile ZIP this time, and also ask for a Findings GeoPackage:
 
 ```console
-$ geolint validate lines-and-points.zip --contract lines-and-points-strict.yml --json fail.json --findings fail.gpkg
+$ geodit validate lines-and-points.zip --contract lines-and-points-strict.yml --json fail.json --findings fail.gpkg
 Validating Dataset Artifact…
 Verdict: FAIL
 Findings: 4 total, 4 blocking, 0 non-blocking (critical 0, error 4, warning 0, info 0)
@@ -143,7 +143,7 @@ canonical JSON and every exit code.
 
 A FAIL is a statement about the data: the Validation Run completed, and the Dataset does
 not conform to the Validation Contract. When the Validation Contract cannot be
-loaded, or the Dataset Artifact cannot be read, GeoLint produces no Verdict at
+loaded, or the Dataset Artifact cannot be read, GeoDit produces no Verdict at
 all and exits with a different code.
 
 ## Next steps

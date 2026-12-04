@@ -4,9 +4,9 @@ import ast
 from importlib import import_module
 from pathlib import Path
 
-import geolint_core
+import geodit_core
 
-_PACKAGE = Path(geolint_core.__file__).parent
+_PACKAGE = Path(geodit_core.__file__).parent
 _ROOT = _PACKAGE / "__init__.py"
 
 _PUBLIC_TYPES = {
@@ -48,14 +48,14 @@ _ORCHESTRATION = {
 
 
 def test_the_package_root_re_exports_public_types_and_defines_only_orchestration() -> None:
-    assert set(geolint_core.__all__) == _PUBLIC_TYPES | _ORCHESTRATION | {"__version__"}
+    assert set(geodit_core.__all__) == _PUBLIC_TYPES | _ORCHESTRATION | {"__version__"}
     for name in _PUBLIC_TYPES:
-        public_type = getattr(geolint_core, name)
+        public_type = getattr(geodit_core, name)
         home = public_type.__module__
-        assert home.startswith("geolint_core._"), name
+        assert home.startswith("geodit_core._"), name
         assert getattr(import_module(home), name) is public_type, name
     for name in _ORCHESTRATION:
-        assert getattr(geolint_core, name).__module__ == "geolint_core", name
+        assert getattr(geodit_core, name).__module__ == "geodit_core", name
 
 
 def test_no_internal_module_imports_from_the_package_root() -> None:
@@ -65,7 +65,7 @@ def test_no_internal_module_imports_from_the_package_root() -> None:
         if path != _ROOT
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
         if isinstance(node, ast.Import | ast.ImportFrom)
-        and "geolint_core" in _imported_modules(node, path)
+        and "geodit_core" in _imported_modules(node, path)
     ]
 
     assert offenders == []
@@ -103,7 +103,7 @@ def _imported_modules(node: ast.Import | ast.ImportFrom, path: Path) -> set[str]
         return {alias.name for alias in node.names}
     if node.level == 0:
         return {node.module or ""}
-    package = ("geolint_core", *path.relative_to(_PACKAGE).parent.parts)
+    package = ("geodit_core", *path.relative_to(_PACKAGE).parent.parts)
     base = ".".join(package[: len(package) - node.level + 1])
     return {f"{base}.{node.module}" if node.module else base}
 

@@ -1,0 +1,64 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Annotated
+
+from geodit_core._facts import _FactKind
+from geodit_core._rule_types._rule_type import _FactKinds, _RuleType
+from geodit_core._validation_contract._specification import _LayerRole, _Name, _Rejection
+from geodit_core._validation_result import FeatureTarget, LayerTarget
+
+if TYPE_CHECKING:
+    from geodit_core._rule_types._run import _RuleRun
+
+
+@dataclass(frozen=True)
+class _GeometryNotEmptyConfiguration:
+    layer: Annotated[
+        str,
+        _Name(
+            missing=_Rejection(
+                "missing_required_field", "geometry_not_empty config is missing layer."
+            ),
+            invalid=_Rejection("invalid_layer_name", "Rule layer must be non-empty text."),
+            role=_LayerRole(target=True),
+        ),
+    ]
+
+
+def _evaluate(run: _RuleRun, configuration: _GeometryNotEmptyConfiguration) -> None:
+    layer = configuration.layer
+    dataset_layer = run.layers[layer]
+    geometry_column = dataset_layer.geometry
+    if geometry_column is None:
+        run.emit(
+            LayerTarget(layer),
+            f"Layer '{layer}' has no geometry column.",
+            {"layer": layer, "reason": "missing_geometry_column"},
+        )
+        return
+
+    for feature_index in run.eligible_features(layer):
+        state = geometry_column.states[feature_index]
+        if state.is_null:
+            reason = "null"
+        elif state.is_empty:
+            reason = "empty"
+        else:
+            continue
+        run.emit(
+            FeatureTarget(layer, feature_index),
+            f"Feature {feature_index} in layer '{layer}' has {reason} geometry.",
+            {"layer": layer, "reason": reason},
+        )
+
+
+RULE_TYPE = _RuleType(
+    name="geometry_not_empty",
+    configuration=_GeometryNotEmptyConfiguration,
+    unknown_field=_Rejection(
+        "unknown_field", "geometry_not_empty config contains an unknown field."
+    ),
+    evaluate=_evaluate,
+    fact_kinds=_FactKinds(produces=(_FactKind.GEOMETRY_USABLE,)),
+)

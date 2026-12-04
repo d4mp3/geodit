@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from geolint_core import ExecutionControl, serialize_validation_result_json
+from geodit_core import ExecutionControl, serialize_validation_result_json
 from support.validation import validate
 
 ROOT = Path(__file__).resolve().parent

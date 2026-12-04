@@ -4,14 +4,14 @@ import re
 
 from shapely.geometry import Point
 
-from geolint_core import (
+from geodit_core import (
     LayerTarget,
     RuleOutcomeStatus,
     Severity,
     Verdict,
     serialize_validation_result_json,
 )
-from geolint_core._dataset import (
+from geodit_core._dataset import (
     _CrsStatus,
     _Dataset,
     build_dataset,

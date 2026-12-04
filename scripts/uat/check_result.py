@@ -3,8 +3,8 @@
 
 Usage: check_result.py result.json [findings.gpkg]
 Exit code 0 = all checks passed, 1 = at least one check failed.
-The checks are derived from src/geolint_core/_result_schema.py (document shape) and
-from the invariants in src/geolint_core/_validation_result.py (result consistency).
+The checks are derived from src/geodit_core/_result_schema.py (document shape) and
+from the invariants in src/geodit_core/_validation_result.py (result consistency).
 """
 
 import hashlib

@@ -12,8 +12,8 @@ from click.testing import CliRunner
 from pyproj import CRS
 from shapely.geometry import Point
 
-from geolint_cli.main import click_cli as cli
-from geolint_core import (
+from geodit_cli.main import click_cli as cli
+from geodit_core import (
     ArtifactGenerationError,
     CommitState,
     DatasetTarget,
@@ -25,7 +25,7 @@ from geolint_core import (
     Verdict,
     serialize_validation_result_json,
 )
-from geolint_core import Point as DiagnosticPoint
+from geodit_core import Point as DiagnosticPoint
 from gpkg_inspector import inspect_findings
 from support.artifacts import publish_findings_geopackage
 from support.contracts import contract, rule

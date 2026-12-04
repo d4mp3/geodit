@@ -11,7 +11,7 @@ import pyogrio.raw
 import pytest
 from shapely import STRtree
 
-from geolint_core import (
+from geodit_core import (
     ExecutionControl,
     ResourceBudget,
     TechnicalFailure,
@@ -46,7 +46,7 @@ def _cases() -> list[_Case]:
     return [
         _Case(
             (_CORPUS / "packages" / name).read_bytes(),
-            contract.replace(b"geolint-phase01-reference", f"isolation-{index}".encode()),
+            contract.replace(b"geodit-phase01-reference", f"isolation-{index}".encode()),
             replace(
                 ResourceBudget.phase01_local_v1(),
                 max_spatial_candidate_pairs_per_rule=pairs,

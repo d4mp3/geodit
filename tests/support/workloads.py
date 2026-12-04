@@ -7,7 +7,7 @@ from types import MappingProxyType
 
 from shapely.geometry import LineString
 
-from geolint_core import TechnicalFailure
+from geodit_core import TechnicalFailure
 from support.dataset_artifacts import Layer
 
 type LimitFacts = tuple[str, str, Mapping[str, object]]

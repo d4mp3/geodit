@@ -29,5 +29,5 @@ When an intentional output-affecting change updates the engine build identity,
 review the changed result structure and values against the issue decisions,
 inspect every JSON diff, and explicitly update the certified manifest and
 goldens. Do not use blanket snapshot regeneration as acceptance evidence.
-A `geolint_core` change that keeps behaviour changes only the build identity;
+A `geodit_core` change that keeps behaviour changes only the build identity;
 recertify it with the build-identity-only procedure in that document instead.

@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-import geolint_core
-from geolint_cli.main import click_cli as cli
-from geolint_core import load_validation_contract, validate_dataset_artifact
+import geodit_core
+from geodit_cli.main import click_cli as cli
+from geodit_core import load_validation_contract, validate_dataset_artifact
 from support.contracts import contract, rule
 from support.dataset_artifacts import Layer, geopackage
 from support.validation import validate
@@ -59,8 +59,8 @@ def test_validate_emits_canonical_json_for_pass(tmp_path: Path) -> None:
                 "validation_contract_schema_version": 1,
                 "validation_contract_version": "1.0.0",
             },
-            "engine_name": "geolint_core",
-            "engine_version": geolint_core.__version__,
+            "engine_name": "geodit_core",
+            "engine_version": geodit_core.__version__,
             "engine_build_sha256": provenance.engine_build_sha256,
             "validation_contract_sha256": f"sha256:{sha256(contract_bytes).hexdigest()}",
         },
@@ -153,20 +153,20 @@ def test_validate_parses_and_plans_the_contract_exactly_once(
     contract_path = tmp_path / "contract.yml"
     geopackage(dataset_artifact_path, _layer("lines"))
     contract_path.write_bytes(_contract_bytes())
-    loaded: list[geolint_core.ValidationContract] = []
-    validated: list[geolint_core.ValidationContract] = []
+    loaded: list[geodit_core.ValidationContract] = []
+    validated: list[geodit_core.ValidationContract] = []
 
-    def load(contract_bytes: bytes) -> geolint_core.ValidationContract:
+    def load(contract_bytes: bytes) -> geodit_core.ValidationContract:
         loaded.append(load_validation_contract(contract_bytes))
         return loaded[-1]
 
     def validate_against(
         dataset_artifact_bytes: bytes,
-        validation_contract: geolint_core.ValidationContract,
+        validation_contract: geodit_core.ValidationContract,
         *,
-        resource_budget: geolint_core.ResourceBudget,
-        execution_control: geolint_core.ExecutionControl,
-    ) -> geolint_core.ValidationResult:
+        resource_budget: geodit_core.ResourceBudget,
+        execution_control: geodit_core.ExecutionControl,
+    ) -> geodit_core.ValidationResult:
         validated.append(validation_contract)
         return validate_dataset_artifact(
             dataset_artifact_bytes,
@@ -177,8 +177,8 @@ def test_validate_parses_and_plans_the_contract_exactly_once(
 
     # Validation accepts only a checked contract and never parses or plans, so one public
     # load whose contract reaches validation proves the contract was read exactly once.
-    monkeypatch.setattr(geolint_core, "load_validation_contract", load)
-    monkeypatch.setattr(geolint_core, "validate_dataset_artifact", validate_against)
+    monkeypatch.setattr(geodit_core, "load_validation_contract", load)
+    monkeypatch.setattr(geodit_core, "validate_dataset_artifact", validate_against)
 
     result = CliRunner().invoke(
         cli, ["validate", str(dataset_artifact_path), "-c", str(contract_path)]

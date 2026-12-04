@@ -2,11 +2,11 @@
 
 Status: accepted
 
-This repository contains the validation engine (`geolint_core`) and its CLI,
+This repository contains the validation engine (`geodit_core`) and its CLI,
 which validate any Dataset against a Validation Contract, and nothing built
 around them: no user accounts, storage, review workflows or interface beyond the
-CLI. Products built on GeoLint are independent projects in their own
-repositories that depend on a versioned `geolint_core` or CLI release. Keeping
+CLI. Products built on GeoDit are independent projects in their own
+repositories that depend on a versioned `geodit_core` or CLI release. Keeping
 them out lets the engine release on its own cadence and enforces the rule that
 the core imports no web, queue or database infrastructure.
 

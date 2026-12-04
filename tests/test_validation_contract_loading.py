@@ -4,7 +4,7 @@ from collections.abc import Mapping
 
 import pytest
 
-from geolint_core import ContractValidationError, TechnicalFailure, load_validation_contract
+from geodit_core import ContractValidationError, TechnicalFailure, load_validation_contract
 from support.contracts import contract, rule
 from support.validation import validate
 

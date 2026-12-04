@@ -1,6 +1,6 @@
 # Engineering Standards
 
-These standards apply to the GeoLint CLI and the shared validation core.
+These standards apply to the GeoDit CLI and the shared validation core.
 Product requirements belong in the phase specifications; domain terminology
 belongs in `CONTEXT.md`; architectural decisions belong in `docs/adr/`.
 

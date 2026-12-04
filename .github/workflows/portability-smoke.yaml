@@ -48,7 +48,7 @@ jobs:
           MACHINE: ${{ matrix.machine }}
         run: >-
           uv run --locked python -c
-          "import os, platform, sys, geolint_core, geolint_cli;
+          "import os, platform, sys, geodit_core, geodit_cli;
           assert platform.system() == os.environ['OS_FAMILY'];
           assert platform.machine() == os.environ['MACHINE'];
           assert sys.byteorder == 'little'"

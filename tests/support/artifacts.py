@@ -5,7 +5,7 @@ from __future__ import annotations
 from io import BytesIO
 from pathlib import Path
 
-from geolint_core import ValidationResult, plan_publication, publish_validation_result
+from geodit_core import ValidationResult, plan_publication, publish_validation_result
 
 
 def publish_findings_geopackage(

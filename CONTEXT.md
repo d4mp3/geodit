@@ -1,6 +1,6 @@
-# GeoLint Validation
+# GeoDit Validation
 
-GeoLint determines whether a spatial Dataset, wherever it is stored, conforms to a declarative Validation Contract.
+GeoDit determines whether a spatial Dataset, wherever it is stored, conforms to a declarative Validation Contract.
 
 ## Language
 

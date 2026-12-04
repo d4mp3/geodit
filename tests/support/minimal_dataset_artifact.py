@@ -18,8 +18,8 @@ from numpy.typing import NDArray
 from shapely import to_wkb
 from shapely.geometry.base import BaseGeometry
 
-from geolint_core._dataset import _DatasetArtifactReadingError, _LogicalType
-from geolint_core._dataset_artifact._adapter import (
+from geodit_core._dataset import _DatasetArtifactReadingError, _LogicalType
+from geodit_core._dataset_artifact._adapter import (
     _CrsDeclaration,
     _CrsEvidence,
     _DatasetArtifactAdapter,
@@ -28,11 +28,11 @@ from geolint_core._dataset_artifact._adapter import (
     _RawColumns,
     _RawGeometry,
 )
-from geolint_core._metering import _Meter
-from geolint_core._source_type import SourceType
+from geodit_core._metering import _Meter
+from geodit_core._source_type import SourceType
 from support.dataset_artifacts import FieldValues, Layer
 
-_MAGIC = b"GEOLINT-MINIMAL\n"
+_MAGIC = b"GEODIT-MINIMAL\n"
 _LOGICAL_TYPES = {
     "bool": _LogicalType.BOOLEAN,
     "int64": _LogicalType.INTEGER,
