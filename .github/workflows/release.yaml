@@ -1,0 +1,109 @@
+name: Release
+
+# Publishing a GitHub Release whose tag is `v` plus the package version builds the
+# distributions once, uploads them to TestPyPI, then, after approval of the `pypi`
+# environment, to PyPI, and attaches them to the Release. PyPI trusts this workflow
+# through Trusted Publishing, so no token is stored in the repository.
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+concurrency:
+  group: release
+  # Cancelling a publication midway can leave one index with a version the other lacks.
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: release-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      UV_LOCKED: 'true'
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: '0.11.23'
+          python-version: '3.14.5'
+      - name: Build the sdist and the wheel
+        run: uv build --out-dir dist/
+      # The tag names the release, the version in src/geodit_core/_version.py names
+      # the files: a mismatch would publish a version nobody tagged.
+      - name: Check the tag names the built version
+        run: |
+          test -f "dist/geodit-${TAG#v}.tar.gz" || {
+            echo "::error::Tag $TAG does not match the built version: $(ls dist/)"
+            exit 1
+          }
+      - name: Check the metadata renders on PyPI
+        run: uvx --from 'twine==7.0.0' twine check --strict dist/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  testpypi:
+    name: release-testpypi
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write # Trusted Publishing: TestPyPI trusts this workflow's OIDC token.
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/geodit/
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          # A rerun after a rejected or failed PyPI upload finds this version there.
+          skip-existing: true
+
+  pypi:
+    name: release-pypi
+    needs: testpypi
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write # Trusted Publishing: PyPI trusts this workflow's OIDC token.
+    # Required reviewers on this environment hold the upload until someone approves it.
+    environment:
+      name: pypi
+      url: https://pypi.org/project/geodit/
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  release-assets:
+    name: release-assets
+    needs: pypi
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # Attaching files to the Release.
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - name: Attach the published distributions to the Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY"
