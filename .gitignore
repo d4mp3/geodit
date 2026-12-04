@@ -232,3 +232,7 @@ reports/
 
 # Personal architecture diagrams (draw.io), kept locally
 docs/architecture/
+
+# Personal notes and agent automation, kept locally
+docs/onboarding-research.md
+scripts/ralph.sh
