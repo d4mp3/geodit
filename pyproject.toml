@@ -3,6 +3,8 @@ name = "geodit"
 version = "0.2.0"
 description = "Spatial data validation core engine and CLI tool."
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.14"
 dependencies = [
   "numpy>=2,<3",
