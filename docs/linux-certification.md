@@ -20,8 +20,8 @@ version 2, certified deliberately in
 [#90](https://github.com/d4mp3/geodit/issues/90).
 The supported byte-exact boundary is Linux x86-64, little-endian, CPython
 3.14.5, the exact engine source build, and the locked native stack:
-NumPy 2.5.1, pyogrio 0.13.0 / GDAL 3.12.4, Shapely 2.1.2 / GEOS 3.13.1,
-and pyproj 3.7.2 / PROJ 9.5.1. Python patch version, native versions, engine
+NumPy 2.5.5, pyogrio 0.13.0 / GDAL 3.12.4, Shapely 2.2.0 / GEOS 3.14.1,
+and pyproj 3.8.0 / PROJ 9.8.1. Python patch version, native versions, engine
 version and source-content hash all participate in certification. Runner image
 labels alone are insufficient evidence.
 
