@@ -36,7 +36,9 @@ def workspace(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def _run_checker(workspace: Path, *options: str) -> CompletedProcess[bytes]:
+def _run_checker(
+    workspace: Path, *options: str, pythonpath: tuple[Path, ...] = ()
+) -> CompletedProcess[bytes]:
     return run(
         [
             executable,
@@ -52,7 +54,10 @@ def _run_checker(workspace: Path, *options: str) -> CompletedProcess[bytes]:
         capture_output=True,
         check=False,
         timeout=120,
-        env={**os.environ, "PYTHONPATH": str(workspace / "src")},
+        env={
+            **os.environ,
+            "PYTHONPATH": os.pathsep.join(map(str, (*pythonpath, workspace / "src"))),
+        },
     )
 
 

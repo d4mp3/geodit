@@ -288,8 +288,8 @@ PyPI token.
 
 1. On `main`, `src/geodit_core/_version.py` holds the version to release. The engine
    version is part of every golden Validation Result (`engine.version`), so a version
-   bump changes the goldens and needs the
-   [certification procedure](docs/linux-certification.md) in the same pull request.
+   bump changes the goldens. Recertify them in the same pull request with the
+   [engine-version-only procedure](docs/linux-certification.md#engine-version-only-recertification).
 2. Publish a GitHub Release whose tag is `v` followed by that version, for example
    `gh release create v0.2.0 --generate-notes`. The workflow fails before uploading
    anything if the tag and the built version differ.

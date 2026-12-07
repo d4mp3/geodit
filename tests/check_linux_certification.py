@@ -1,8 +1,9 @@
 """Reject environment drift before accepting reviewed Linux golden evidence.
 
-With --engine-build-drift or --native-stack-drift, instead prove locally that every
-golden differs from current output only in engine build identity or only in native
-stack versions; --write then recertifies only that kind of drift.
+With --engine-build-drift, --engine-version-drift or --native-stack-drift, instead prove
+locally that every golden differs from current output only in engine build identity,
+only in the engine version and its build identity, or only in native stack versions;
+--write then recertifies only that kind of drift.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ CONFORMANCE = ROOT / "conformance" / "v1" / "cases.json"
 # Prose and informational references to the certified identity that no proof covers.
 MANUAL_REVIEW = (
     ROOT.parent / "docs" / "linux-certification.md",
+    ROOT.parent / "user-docs" / "getting-started" / "index.md",
     ROOT.parent / "user-docs" / "understanding-results" / "index.md",
     ROOT / "stress_reference.json",
 )
@@ -47,6 +49,14 @@ def main() -> int:
         help="Prove that goldens differ from current output only in engine build identity.",
     )
     drift.add_argument(
+        "--engine-version-drift",
+        dest="drift",
+        action="store_const",
+        const="engine_version",
+        help="Prove that goldens differ from current output only in the engine version "
+        "and the build identity it changes.",
+    )
+    drift.add_argument(
         "--native-stack-drift",
         dest="drift",
         action="store_const",
@@ -60,7 +70,9 @@ def main() -> int:
     )
     args = parser.parse_args()
     if args.write and args.drift is None:
-        parser.error("--write requires --engine-build-drift or --native-stack-drift")
+        parser.error(
+            "--write requires --engine-build-drift, --engine-version-drift or --native-stack-drift"
+        )
     if args.drift is not None:
         return _recertify(
             args.drift,
@@ -134,7 +146,11 @@ def _recertify(
     from identity_drift import DRIFT_LABELS, prove_identity_drift
 
     label = DRIFT_LABELS[kind]
-    scope = {"engine_build": "build-identity-only", "native_stack": "native-stack-only"}[kind]
+    scope = {
+        "engine_build": "build-identity-only",
+        "engine_version": "engine-version-only",
+        "native_stack": "native-stack-only",
+    }[kind]
     proof = prove_identity_drift(kind, certification, conformance)
     rewritten = proof.write() if write and proof.passed else []
     evidence = {

@@ -1,8 +1,9 @@
 """Prove that every golden differs from current output only in one kind of identity drift.
 
-Engine build drift is a change to `geodit_core` source; native stack drift is a new
-NumPy, pyogrio/GDAL, Shapely/GEOS or pyproj/PROJ version. Each kind may rewrite only
-its own provenance members, so a proof of one rejects the other.
+Engine build drift is a change to `geodit_core` source; engine version drift is a new
+Geodit version, which also changes the source and so the build identity; native stack
+drift is a new NumPy, pyogrio/GDAL, Shapely/GEOS or pyproj/PROJ version. Each kind may
+rewrite only its own provenance members, so a proof of one rejects the others.
 """
 
 from __future__ import annotations
@@ -32,10 +33,11 @@ from gpkg_inspector import inspect_findings
 from support.artifacts import publish_findings_geopackage
 from support.validation import validate
 
-DriftKind = Literal["engine_build", "native_stack"]
+DriftKind = Literal["engine_build", "engine_version", "native_stack"]
 DRIFT_KINDS: tuple[DriftKind, ...] = get_args(DriftKind)
 DRIFT_LABELS: dict[DriftKind, str] = {
     "engine_build": "engine build identity",
+    "engine_version": "engine version",
     "native_stack": "native stack",
 }
 FINGERPRINT = "compatibility_fingerprint"
@@ -43,11 +45,18 @@ NATIVE_STACK = ("numpy", "pyogrio", "gdal", "shapely", "geos", "pyproj", "proj")
 # Every Result Provenance member each kind may rewrite, with the name of the identity
 # value it holds. Rewriting is confined to these members and to the recorded hashes
 # computed from them; the compatibility fingerprint covers the whole manifest.
+ENGINE_BUILD: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("compatibility_manifest", "engine", "build_content_sha256"), "build_content_sha256"),
+    (("engine_build_sha256",), "build_content_sha256"),
+    ((FINGERPRINT,), FINGERPRINT),
+)
 IDENTITY_FIELDS: dict[DriftKind, tuple[tuple[tuple[str, ...], str], ...]] = {
-    "engine_build": (
-        (("compatibility_manifest", "engine", "build_content_sha256"), "build_content_sha256"),
-        (("engine_build_sha256",), "build_content_sha256"),
-        ((FINGERPRINT,), FINGERPRINT),
+    "engine_build": ENGINE_BUILD,
+    # The version lives in `geodit_core/_version.py`, so a new version is also a new build.
+    "engine_version": (
+        (("compatibility_manifest", "engine", "version"), "engine_version"),
+        (("engine_version",), "engine_version"),
+        *ENGINE_BUILD,
     ),
     "native_stack": (
         *((("compatibility_manifest", "native_stack", member), member) for member in NATIVE_STACK),
@@ -151,6 +160,7 @@ class _Prover:
         self.certified = self._identity(
             {
                 "compatibility_manifest": certified_manifest,
+                "engine_version": certified_manifest["engine"]["version"],
                 "engine_build_sha256": certified_manifest["engine"]["build_content_sha256"],
                 FINGERPRINT: self.certification["certified_compatibility_fingerprint"],
             }
