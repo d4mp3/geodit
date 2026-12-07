@@ -4,6 +4,13 @@ This guide is for people working on the Geodit engine (`geodit_core`) and CLI
 (`geodit_cli`). User-facing documentation lives in `user-docs/` and is published
 as the documentation site; see [User documentation](#user-documentation).
 
+## Before your first change
+
+* [`CONTEXT.md`](CONTEXT.md): the domain glossary. Code, tests, issues and documentation use its terms, such as Dataset Artifact, Finding, Verdict and Technical Failure.
+* [`standards.md`](standards.md): the engineering standards that reviews check, including the exit codes and the boundary between the CLI and the core.
+* [`docs/adr/`](docs/adr/): the architecture decisions and why they were made. A change that contradicts one records a new ADR.
+* [`AGENTS.md`](AGENTS.md): the same rules in short form for AI coding agents.
+
 ## Architecture overview
 
 * **`geodit_core`**: The validation engine. It contains rules, schemas, geometries, and algorithms. It has no user interface and is meant to be imported programmatically (e.g., inside other systems).
@@ -12,11 +19,13 @@ as the documentation site; see [User documentation](#user-documentation).
 ## Tech stack
 
 * **Language:** Python 3.14
-* **CLI Framework:** Click 8.4.1
-* **Certified Linux GIS stack:** GDAL/OGR 3.12.4 (`pyogrio` 0.13.0), GEOS 3.14.1 (`Shapely` 2.2.0), PROJ 9.8.1 (`pyproj` 3.8.0). Other environments report their actual stack in Result Provenance.
-* **Package Manager & Build:** `uv` 0.11.23
-* **Linting & Type Checking:** Ruff 0.15.18, Mypy 2.1.0 (Strict mode)
-* **Testing:** Pytest 9.1.1
+* **CLI Framework:** Click
+* **GIS stack:** GDAL/OGR (`pyogrio`), GEOS (`Shapely`), PROJ (`pyproj`). The certified Linux versions are listed in [`docs/linux-certification.md`](docs/linux-certification.md); other environments report their actual stack in Result Provenance.
+* **Package Manager & Build:** `uv`, pinned in the CI workflows
+* **Linting & Type Checking:** Ruff, Mypy (Strict mode)
+* **Testing:** Pytest
+
+Exact versions live in `pyproject.toml` and `uv.lock`.
 
 ## Development setup
 
