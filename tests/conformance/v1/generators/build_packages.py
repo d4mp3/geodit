@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import sqlite3
 from binascii import crc32
+from contextlib import closing
 from io import BytesIO
 from pathlib import Path
 from struct import pack
@@ -67,7 +68,7 @@ def _gpkg(variant: str, directory: Path) -> bytes:
     path = directory / "source.gpkg"
     for layer in ("lines", "points"):
         _write_layer(path, layer, variant, "GPKG")
-    with sqlite3.connect(path) as database:
+    with closing(sqlite3.connect(path)) as database, database:
         database.execute("UPDATE gpkg_contents SET last_change = '2000-01-01T00:00:00.000Z'")
         database.commit()
         database.execute("VACUUM")

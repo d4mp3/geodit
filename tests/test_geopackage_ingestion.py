@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sqlite3
 import struct
+from contextlib import closing
 from pathlib import Path
 
 import numpy as np
@@ -53,7 +54,7 @@ def _geometry_state_geopackage_bytes(path: Path) -> bytes:
     geopackage(path, _POINTS, _LOOKUP, _GEOMETRY_STATES, spatial_index=False)
     measured_point_wkb = to_wkb(from_wkt("POINT M (4 5 6)"), flavor="iso")
     geopackage_header = b"GP\x00\x01" + struct.pack("<i", 2180)
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         connection.execute(
             'UPDATE "Geometry States" SET geom = ? WHERE fid = 5',
             (geopackage_header + measured_point_wkb,),
@@ -239,7 +240,7 @@ def test_ogr_field_types_read_as_logical_types_with_their_canonical_values(
         ),
     )
     declare_json_column(path, "records", "json")
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         connection.execute('ALTER TABLE "records" ADD COLUMN "binary" BLOB')
         connection.execute('UPDATE "records" SET "binary" = ? WHERE fid = 1', (b"\x00\xff",))
 
@@ -364,7 +365,7 @@ def test_public_validation_rejects_an_unreadable_discovered_layer_atomically(
         Layer("Unreadable Later", {"sequence": [1]}, [Point(1, 2)], geometry_type="Point"),
         spatial_index=False,
     )
-    with sqlite3.connect(package_path) as connection:
+    with closing(sqlite3.connect(package_path)) as connection, connection:
         connection.execute(
             'UPDATE "Unreadable Later" SET geom = ? WHERE fid = 1',
             (b"not a GeoPackage geometry",),
@@ -385,7 +386,7 @@ def test_public_validation_rejects_a_conflicting_geometry_srs_id(
 ) -> None:
     package_path = tmp_path / "source.gpkg"
     _geometry_state_geopackage_bytes(package_path)
-    with sqlite3.connect(package_path) as connection:
+    with closing(sqlite3.connect(package_path)) as connection, connection:
         geometry_value = connection.execute(
             'SELECT geom FROM "Geometry States" WHERE fid = 4'
         ).fetchone()[0]
@@ -410,7 +411,7 @@ def test_public_validation_rejects_a_geometry_column_registered_with_a_text_srs_
 ) -> None:
     dataset_artifact_path = tmp_path / "source.gpkg"
     _geometry_state_geopackage_bytes(dataset_artifact_path)
-    with sqlite3.connect(dataset_artifact_path) as connection:
+    with closing(sqlite3.connect(dataset_artifact_path)) as connection, connection:
         connection.execute(
             "UPDATE gpkg_geometry_columns SET srs_id = 'not an srs' "
             "WHERE table_name = 'Geometry States'"
@@ -431,7 +432,7 @@ def test_public_validation_rejects_reserved_geometry_header_flags(
 ) -> None:
     package_path = tmp_path / "source.gpkg"
     _geometry_state_geopackage_bytes(package_path)
-    with sqlite3.connect(package_path) as connection:
+    with closing(sqlite3.connect(package_path)) as connection, connection:
         geometry_value = connection.execute(
             'SELECT geom FROM "Geometry States" WHERE fid = 4'
         ).fetchone()[0]

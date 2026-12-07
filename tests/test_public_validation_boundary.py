@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import MutableMapping
+from contextlib import closing
 from dataclasses import FrozenInstanceError, replace
 from math import copysign
 from pathlib import Path
@@ -355,7 +356,7 @@ def test_plain_sqlite_content_is_not_detected_as_geopackage(
     valid_contract_bytes: bytes,
 ) -> None:
     database_path = tmp_path / "plain.sqlite"
-    with sqlite3.connect(database_path) as connection:
+    with closing(sqlite3.connect(database_path)) as connection, connection:
         connection.execute("CREATE TABLE records (value TEXT)")
     package_bytes = database_path.read_bytes()
 
