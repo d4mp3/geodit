@@ -42,7 +42,7 @@ The diagnostic points to that report and the recertification procedure.
 `--certification` and `--conformance` allow isolated copies for deliberate
 negative probes; CI always uses the committed defaults. The command never
 edits the source certification, input bytes or goldens, except through the
-explicit local build-identity-only recertification below.
+explicit local drift recertification modes below.
 
 The full `pre-commit run --all-files` gate runs Ruff, strict Mypy and the complete
 compact pytest suite, including normative public-core/CLI conformance,
@@ -92,7 +92,9 @@ although no behaviour changed. Use this procedure only for a `geodit_core`
 change that is meant to keep every Verdict, Finding, Rule Outcome, Technical
 Failure and artifact identical, such as a refactor. It never replaces
 deliberate recertification: any intended output, Python or platform change
-follows the procedure above, and a new native stack version follows
+follows the procedure above, a new Geodit version follows
+[engine-version-only recertification](#engine-version-only-recertification),
+and a new native stack version follows
 [native-stack-only recertification](#native-stack-only-recertification).
 
 1. On the certified Linux stack, prove the drift:
@@ -133,6 +135,37 @@ follows the procedure above, and a new native stack version follows
    and new value. Review that only identity fields changed in the golden diff.
    Then run the standard certification command and the commit quality gate.
 
+## Engine-version-only recertification
+
+A release raises the version in `src/geodit_core/_version.py`. That version is
+the certified manifest's `engine.version` and the Result Provenance
+`engine_version`, and because the file belongs to `geodit_core` the edit also
+changes the three engine build identity fields. Strict certification then
+fails, and the build-identity proof rejects the new version. Use this procedure
+in the pull request that raises the version, when it changes nothing else. A
+release that also changes behaviour follows deliberate recertification above.
+
+1. On the certified Linux stack, prove the drift:
+
+   ```sh
+   uv run --locked python tests/check_linux_certification.py --engine-version-drift
+   ```
+
+   The proof is the build-identity proof with two more fields it may rewrite:
+   `engine.version` in the certified manifest and `engine_version` in every
+   Result Provenance. A native stack change still fails it.
+2. Recertify with `--engine-version-drift --write`, under the same guarantees
+   as the build-identity write.
+3. The command lists the files that still name the old version but are not part
+   of the proof, such as the version output in
+   `user-docs/getting-started/index.md` and the example result in
+   `user-docs/understanding-results/index.md`. Update them by hand, together
+   with the tests that assert the version.
+4. Attach `reports/engine-version-drift.json` to the pull request, review that
+   the golden diff changes only the version, build hashes, fingerprints and
+   result hashes, and run the standard certification command and the commit
+   quality gate.
+
 ## Native-stack-only recertification
 
 A new NumPy, pyogrio/GDAL, Shapely/GEOS or pyproj/PROJ version changes the
@@ -156,8 +189,8 @@ changes, follow deliberate recertification above or keep the old version.
    fingerprint, plus the result hashes computed from them. Every golden must
    also still name the certified versions. The engine build identity must not
    change: a `geodit_core` change fails this proof, and a native stack change
-   fails the build-identity proof, so recertify one kind of drift at a time.
-   The two flags cannot be combined.
+   fails the build-identity and engine-version proofs, so recertify one kind of
+   drift at a time. The drift flags cannot be combined.
 2. Recertify with `--native-stack-drift --write`, under the same guarantees as
    the build-identity write.
 3. The command lists the files that still name the old versions or fingerprint
@@ -189,8 +222,13 @@ report the field, and leave every file unchanged, including with `--write`.
 reporting a new version through `sitecustomize`, so every result stays the same
 while the manifest changes. That drift must pass, and `--write` must change only
 native versions, fingerprints and their result hashes. The same semantic drifts
-must fail. Each mode must reject the other kind of drift, and the two modes
+must fail. Each mode must reject the other kind of drift, and the modes
 cannot be combined.
+`tests/test_engine_version_drift.py` runs the engine-version-only mode with a
+new version written to a copy of `src/geodit_core/_version.py`. That drift must
+pass, and `--write` must change only the version, build identity values and
+their result hashes. The same semantic drifts and a native stack drift must
+fail, and the build-identity mode must reject the new version.
 
 ## Verified PR and protection evidence
 
