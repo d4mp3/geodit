@@ -1,8 +1,8 @@
 # Geodit
 
-![Status](https://img.shields.io/badge/Status-Active-green.svg)
-![Python](https://img.shields.io/badge/Python-3.14-blue.svg)
-![Click](https://img.shields.io/badge/Click-8.4.1-lightgrey.svg)
+[![PyPI](https://img.shields.io/pypi/v/geodit.svg)](https://pypi.org/project/geodit/)
+[![Python](https://img.shields.io/pypi/pyversions/geodit.svg)](https://pypi.org/project/geodit/)
+[![License](https://img.shields.io/pypi/l/geodit.svg)](https://github.com/d4mp3/geodit/blob/main/LICENSE)
 
 **Geodit** checks whether a spatial Dataset conforms to a declarative Validation
 Contract. It validates a GeoPackage or a ZIP of Shapefiles against the schema, CRS,
@@ -18,7 +18,7 @@ Geodit as a command-line tool. uv provides Python 3.14 if your machine does not
 have it.
 
 ```bash
-uv tool install git+https://github.com/d4mp3/geodit
+uv tool install geodit
 ```
 
 ## Example
