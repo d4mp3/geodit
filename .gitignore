@@ -230,9 +230,6 @@ reports/
 # understand-anything graph output, generated locally
 .ua/
 
-# Personal architecture diagrams (draw.io), kept locally
-docs/architecture/
-
-# Personal notes and agent automation, kept locally
-docs/onboarding-research.md
-scripts/ralph.sh
+# The maintainer's private notes and agent setup, a separate repository
+.workbench/
+CLAUDE.local.md

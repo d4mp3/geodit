@@ -1,16 +1,12 @@
-## Agent skills
-
-### Issue tracker
-
-Issues and PRDs for this repo live in GitHub Issues; use the `gh` CLI. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Use the default triage labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, and `wontfix`. See `docs/agents/triage-labels.md`.
+## Agent instructions
 
 ### Domain docs
 
-This is a single-context repo: read root `CONTEXT.md` and relevant ADRs under `docs/adr/`. See `docs/agents/domain.md`.
+This is a single-context repo: read root `CONTEXT.md` and relevant ADRs under `docs/adr/`. Use the glossary's terms, and say so when a change contradicts an ADR. Follow the engineering standards in `standards.md`.
+
+### Issue tracker
+
+Issues live in GitHub Issues; use the `gh` CLI.
 
 ### User documentation
 
