@@ -168,7 +168,9 @@ class UsageErrorCommand(click.Command):
         try:
             return super().make_context(info_name, args, parent=parent, **extra)
         except click.UsageError as error:
-            error.exit_code = int(ExitCode.USAGE_ERROR)
+            # Click types exit_code as a class constant but exits with the value read from
+            # the raised instance, so this instance exits with the usage error code.
+            error.exit_code = int(ExitCode.USAGE_ERROR)  # type: ignore[misc]
             raise
 
 
@@ -179,5 +181,7 @@ class UsageErrorGroup(UsageErrorCommand, click.Group):
         try:
             return super().resolve_command(ctx, args)
         except click.UsageError as error:
-            error.exit_code = int(ExitCode.USAGE_ERROR)
+            # Click types exit_code as a class constant but exits with the value read from
+            # the raised instance, so this instance exits with the usage error code.
+            error.exit_code = int(ExitCode.USAGE_ERROR)  # type: ignore[misc]
             raise
