@@ -7,6 +7,7 @@ import click
 
 # Core functions are looked up on the package so tests can substitute the public function.
 import geodit_core
+from geodit_cli import _streams
 from geodit_cli._execution_profile import effective_execution_profile
 from geodit_cli._inputs import capture_contract, capture_dataset_artifact, local_input_files
 from geodit_cli._interrupts import cancellation_on_interrupt
@@ -108,7 +109,7 @@ def click_validate(
     with cancellation_on_interrupt() as cancellation_token, reported_failures(error_format):
         profile = effective_execution_profile(execution_profile, list(limit), max_elapsed_seconds)
         publication = geodit_core.plan_publication(
-            click.get_binary_stream("stdout") if json_path == _STDOUT else json_path,
+            _streams.binary_stdout() if json_path == _STDOUT else json_path,
             findings_destination=findings_path,
             replace=replace,
             inputs=local_input_files(dataset_artifact_path, contract_path, execution_profile),

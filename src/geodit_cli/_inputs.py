@@ -3,10 +3,9 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-import click
-
 # Core functions are looked up on the package so tests can substitute the public function.
 import geodit_core
+from geodit_cli import _streams
 from geodit_core import ResourceBudget, ValidationContract
 
 _STDIN = Path("-")
@@ -49,7 +48,7 @@ def capture_dataset_artifact(path: Path, resource_budget: ResourceBudget) -> byt
     read_limit = min(resource_budget.max_source_bytes + 1, sys.maxsize)
     try:
         if path == _STDIN:
-            captured = click.get_binary_stream("stdin").read(read_limit)
+            captured = _streams.binary_stdin().read(read_limit)
         else:
             with path.open("rb") as stream:
                 captured = stream.read(read_limit)
