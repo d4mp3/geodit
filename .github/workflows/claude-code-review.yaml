@@ -1,14 +1,17 @@
 name: Claude Code Review
+# Runs only when a maintainer adds the `claude-review` label, so opening a pull request
+# never spends tokens. Remove and add the label again to review a later push.
 on:
   pull_request:
-    types: [opened, ready_for_review, reopened]
+    types: [labeled]
 concurrency:
-  group: claude-review-${{ github.event.pull_request.number }}
+  # Another label added mid-review must not cancel it.
+  group: claude-review-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
   cancel-in-progress: true
 permissions: {}
 jobs:
   review:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    if: github.event.label.name == 'claude-review'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
