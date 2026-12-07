@@ -10,16 +10,17 @@ Geodit is installed as a command-line tool with
 first; it provides Python 3.14 if your machine does not have it, so no other
 Python setup is needed.
 
-Install from the Git repository:
+Install it from PyPI:
+
+```bash
+uv tool install geodit
+```
+
+To try the unreleased development version, install it from the Git repository
+instead:
 
 ```bash
 uv tool install git+https://github.com/d4mp3/geodit
-```
-
-If you were given a built wheel instead, install it from the file:
-
-```bash
-uv tool install ./geodit-0.2.0-py3-none-any.whl
 ```
 
 Check that the `geodit` command is on your path:

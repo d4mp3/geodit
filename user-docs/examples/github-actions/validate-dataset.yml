@@ -25,8 +25,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+      # Pin a version, such as geodit==X.Y.Z, so a new release cannot change the Verdict.
       - name: Install Geodit
-        run: uv tool install git+https://github.com/d4mp3/geodit
+        run: uv tool install geodit
       - name: Validate the Dataset
         run: |
           mkdir -p geodit
