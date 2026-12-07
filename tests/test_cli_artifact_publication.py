@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import BinaryIO, Literal, cast
+from typing import BinaryIO, cast
 
-import click
 import pytest
 from click.testing import CliRunner
 
+from geodit_cli import _streams
 from geodit_cli.main import click_cli as cli
 from gpkg_inspector import inspect_findings
 
@@ -211,14 +211,7 @@ def test_broken_json_stdout_pipe_reports_artifact_failure_and_verdict(
         def flush(self) -> None:
             raise BrokenPipeError("closed pipe")
 
-    original_stream = click.get_binary_stream
-
-    def stream(name: Literal["stdin", "stdout", "stderr"]) -> BinaryIO:
-        if name == "stdout":
-            return cast(BinaryIO, BrokenStream())
-        return original_stream(name)
-
-    monkeypatch.setattr(click, "get_binary_stream", stream)
+    monkeypatch.setattr(_streams, "binary_stdout", lambda: cast(BinaryIO, BrokenStream()))
     status, stdout, stderr = _invoke("fail")
 
     assert status == 5

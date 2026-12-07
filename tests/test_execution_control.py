@@ -4,14 +4,14 @@ import json
 import signal
 from itertools import chain, repeat
 from pathlib import Path
-from typing import BinaryIO, Literal, cast
+from typing import BinaryIO, cast
 
-import click
 import pyogrio.raw
 import pytest
 from click.testing import CliRunner
 from shapely.geometry import LineString, Point
 
+from geodit_cli import _streams
 from geodit_cli.main import click_cli as cli
 from geodit_core import (
     ExecutionControl,
@@ -255,12 +255,10 @@ def test_cli_interrupt_after_completion_preserves_json(
     contract_path = tmp_path / "contract.yml"
     geopackage(package_path, _LINES)
     contract_path.write_bytes(valid_contract_bytes)
-    original_get_stream = click.get_binary_stream
+    original_binary_stdout = _streams.binary_stdout
 
-    def get_stream(name: Literal["stdin", "stdout", "stderr"]) -> BinaryIO:
-        stream = original_get_stream(name)
-        if name != "stdout":
-            return stream
+    def binary_stdout() -> BinaryIO:
+        stream = original_binary_stdout()
 
         class _LateInterruptStream:
             def write(self, content: bytes) -> int:
@@ -272,7 +270,7 @@ def test_cli_interrupt_after_completion_preserves_json(
 
         return cast(BinaryIO, _LateInterruptStream())
 
-    monkeypatch.setattr(click, "get_binary_stream", get_stream)
+    monkeypatch.setattr(_streams, "binary_stdout", binary_stdout)
     result = CliRunner().invoke(cli, ["validate", str(package_path), "-c", str(contract_path)])
     assert result.exit_code == 0
     assert b'"verdict":"pass"' in result.stdout_bytes

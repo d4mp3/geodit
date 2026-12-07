@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, assert_never
 
 import click
 
+from geodit_cli import _streams
 from geodit_core import (
     DatasetTarget,
     FeatureTarget,
@@ -102,7 +103,7 @@ def emit_error(error_format: str, diagnostic: Diagnostic) -> None:
 
 
 def show_start(status: str) -> None:
-    if status == "always" or (status == "auto" and click.get_text_stream("stderr").isatty()):
+    if status == "always" or (status == "auto" and _streams.stderr_is_terminal()):
         click.echo("Validating Dataset Artifact…", err=True)
 
 
@@ -121,7 +122,7 @@ def _target(target: FindingTarget) -> str:
 
 
 def show_result(status: str, result: ValidationResult, publication: PublicationPlan) -> None:
-    if status == "never" or (status == "auto" and not click.get_text_stream("stderr").isatty()):
+    if status == "never" or (status == "auto" and not _streams.stderr_is_terminal()):
         return
     summary = result.summary
     provenance = result.provenance
