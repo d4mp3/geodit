@@ -82,6 +82,13 @@ markers = [
   "slow: runs over about a second; skipped by the pre-push hook, run in CI",
   "ci_only: needs the certified Linux stack; skipped by the pre-push hook, run in CI",
 ]
+# A new warning fails the run, so a deprecation is handled when the bump that brings it lands.
+filterwarnings = [
+  "error",
+  # pyogrio 0.13.0 builds a null date with a generic NumPy unit; fixed upstream in
+  # geopandas/pyogrio#728. Drop this once a pyogrio release includes it.
+  "ignore:The 'generic' unit for NumPy timedelta is deprecated:DeprecationWarning:pyogrio",
+]
 
 [tool.ruff]
 line-length = 100

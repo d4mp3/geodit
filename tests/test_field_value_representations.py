@@ -95,7 +95,7 @@ def _assert_only_the_reading_rule_fails(package_bytes: bytes) -> None:
     )
 
 
-@pytest.mark.parametrize("value", [np.float64("nan"), np.datetime64("NaT"), 1])
+@pytest.mark.parametrize("value", [np.float64("nan"), np.datetime64("NaT", "s"), 1])
 def test_a_variable_width_value_that_is_neither_text_nor_bytes_fails_the_read(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
