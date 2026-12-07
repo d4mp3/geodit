@@ -132,12 +132,12 @@ left out:
       },
       "native_stack": {
         "gdal": "3.12.4",
-        "geos": "3.13.1",
-        "numpy": "2.5.1",
-        "proj": "9.5.1",
+        "geos": "3.14.1",
+        "numpy": "2.5.5",
+        "proj": "9.8.1",
         "pyogrio": "0.13.0",
-        "pyproj": "3.7.2",
-        "shapely": "2.1.2"
+        "pyproj": "3.8.0",
+        "shapely": "2.2.0"
       },
       "platform": {"byte_order": "little", "machine": "x86_64", "os_family": "Linux"},
       "python": {"implementation": "CPython", "version": "3.14.5"}

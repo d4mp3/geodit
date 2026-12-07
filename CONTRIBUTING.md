@@ -13,7 +13,7 @@ as the documentation site; see [User documentation](#user-documentation).
 
 * **Language:** Python 3.14
 * **CLI Framework:** Click 8.4.1
-* **Certified Linux GIS stack:** GDAL/OGR 3.12.4 (`pyogrio` 0.13.0), GEOS 3.13.1 (`Shapely` 2.1.2), PROJ 9.5.1 (`pyproj` 3.7.2). Other environments report their actual stack in Result Provenance.
+* **Certified Linux GIS stack:** GDAL/OGR 3.12.4 (`pyogrio` 0.13.0), GEOS 3.14.1 (`Shapely` 2.2.0), PROJ 9.8.1 (`pyproj` 3.8.0). Other environments report their actual stack in Result Provenance.
 * **Package Manager & Build:** `uv` 0.11.23
 * **Linting & Type Checking:** Ruff 0.15.18, Mypy 2.1.0 (Strict mode)
 * **Testing:** Pytest 9.1.1
