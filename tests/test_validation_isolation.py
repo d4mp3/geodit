@@ -46,7 +46,7 @@ def _cases() -> list[_Case]:
     return [
         _Case(
             (_CORPUS / "packages" / name).read_bytes(),
-            contract.replace(b"geodit-phase01-reference", f"isolation-{index}".encode()),
+            contract.replace(b"reper-phase01-reference", f"isolation-{index}".encode()),
             replace(
                 ResourceBudget.phase01_local_v1(),
                 max_spatial_candidate_pairs_per_rule=pairs,
