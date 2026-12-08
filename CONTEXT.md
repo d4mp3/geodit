@@ -1,6 +1,6 @@
-# Geodit Validation
+# Reper Validation
 
-Geodit determines whether a spatial Dataset, wherever it is stored, conforms to a declarative Validation Contract.
+Reper determines whether a spatial Dataset, wherever it is stored, conforms to a declarative Validation Contract.
 
 ## Language
 

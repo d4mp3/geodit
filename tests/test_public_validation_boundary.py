@@ -10,7 +10,7 @@ from typing import cast
 
 import pytest
 
-from geodit_core import (
+from reper_core import (
     ArtifactGenerationError,
     ExecutionControl,
     ExecutionProfile,
@@ -265,7 +265,7 @@ def test_public_values_are_immutable_through_supported_interfaces() -> None:
         validation_contract_version="1.0.0",
         validation_contract_schema_version=1,
         geometry_crs="EPSG:2180",
-        engine_name="geodit_core",
+        engine_name="reper_core",
         engine_version="0.1.0",
         engine_build_sha256="3" * 64,
         compatibility_manifest={"engine": {"version": "0.1.0"}},

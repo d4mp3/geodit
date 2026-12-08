@@ -20,8 +20,8 @@ import pytest
 from numpy.typing import NDArray
 from shapely import LineString, Point, Polygon, to_wkt
 
-from geodit_core import ResourceBudget, TechnicalFailure, Verdict
-from geodit_core._dataset import (
+from reper_core import ResourceBudget, TechnicalFailure, Verdict
+from reper_core._dataset import (
     _Dataset,
     _LogicalType,
     build_dataset,
@@ -29,7 +29,7 @@ from geodit_core._dataset import (
     build_geometry_column,
     build_layer,
 )
-from geodit_core._dataset_artifact import ADAPTERS, read_dataset_artifact
+from reper_core._dataset_artifact import ADAPTERS, read_dataset_artifact
 from support.contracts import contract, rule
 from support.dataset_artifacts import (
     Layer,

@@ -6,15 +6,15 @@ import pytest
 from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
 
-from geodit_core import (
+from reper_core import (
     ContractValidationError,
     FeatureTarget,
     RuleOutcomeStatus,
     Verdict,
     load_validation_contract,
 )
-from geodit_core import Point as DiagnosticPoint
-from geodit_core._dataset import _Dataset, build_dataset, build_geometry_column, build_layer
+from reper_core import Point as DiagnosticPoint
+from reper_core._dataset import _Dataset, build_dataset, build_geometry_column, build_layer
 from support.contracts import contract, rule
 from support.validation import evaluate
 

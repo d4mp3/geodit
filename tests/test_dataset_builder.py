@@ -6,7 +6,7 @@ from uuid import UUID
 import pytest
 from shapely import Point
 
-from geodit_core._dataset import (
+from reper_core._dataset import (
     _CrsStatus,
     _LogicalType,
     build_dataset,

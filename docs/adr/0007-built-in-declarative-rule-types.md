@@ -5,7 +5,7 @@ Status: accepted
 Each Rule Type is one module whose configuration is a declarative field
 specification carrying explicit diagnostic codes and messages. That one
 declaration drives contract parsing and Contract Validation Failure diagnostics,
-`geodit rules list`, and later a schema against which editors and other tools
+`reper rules list`, and later a schema against which editors and other tools
 validate contract files. The set of Rule Types is sealed by the engine build.
 
 Users compose Rules from these Rule Types and configure them. They do not supply

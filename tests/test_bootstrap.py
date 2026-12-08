@@ -3,12 +3,12 @@ from __future__ import annotations
 import pytest
 from click.testing import CliRunner
 
-import geodit_core
-from geodit_cli.main import click_cli as cli
+import reper_core
+from reper_cli.main import click_cli as cli
 
 
 def test_core_package_exposes_version() -> None:
-    assert geodit_core.__version__ == "0.2.0"
+    assert reper_core.__version__ == "0.2.0"
 
 
 def test_cli_help_lists_validate_command_and_short_alias() -> None:

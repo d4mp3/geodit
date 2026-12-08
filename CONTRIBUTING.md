@@ -1,7 +1,7 @@
-# Contributing to Geodit
+# Contributing to Reper
 
-This guide is for people working on the Geodit engine (`geodit_core`) and CLI
-(`geodit_cli`). User-facing documentation lives in `user-docs/` and is published
+This guide is for people working on the Reper engine (`reper_core`) and CLI
+(`reper_cli`). User-facing documentation lives in `user-docs/` and is published
 as the documentation site; see [User documentation](#user-documentation).
 
 ## Before your first change
@@ -13,8 +13,8 @@ as the documentation site; see [User documentation](#user-documentation).
 
 ## Architecture overview
 
-* **`geodit_core`**: The validation engine. It contains rules, schemas, geometries, and algorithms. It has no user interface and is meant to be imported programmatically (e.g., inside other systems).
-* **`geodit_cli`**: The CLI wrapper. It uses Click to parse command-line arguments, read file inputs, and output reports and logs.
+* **`reper_core`**: The validation engine. It contains rules, schemas, geometries, and algorithms. It has no user interface and is meant to be imported programmatically (e.g., inside other systems).
+* **`reper_cli`**: The CLI wrapper. It uses Click to parse command-line arguments, read file inputs, and output reports and logs.
 
 ## Tech stack
 
@@ -116,20 +116,20 @@ update the user documentation in the same pull request.
 Validate a local GeoPackage or ZIP containing Shapefiles against an explicitly supplied YAML Validation Contract. Use `-` to read the Dataset Artifact from stdin. A completed validation writes canonical JSON to standard output without prose or a trailing newline.
 
 ```bash
-uv run geodit validate <path_to_geopackage> --contract <path_to_yaml>
+uv run reper validate <path_to_geopackage> --contract <path_to_yaml>
 
 # Short form for interactive use
-uv run geodit v <path_to_geopackage> -c <path_to_yaml>
+uv run reper v <path_to_geopackage> -c <path_to_yaml>
 
 # Read the Dataset Artifact from stdin
-cat dataset.gpkg | uv run geodit validate - -c contract.yml
+cat dataset.gpkg | uv run reper validate - -c contract.yml
 
 # Request a GIS-readable Findings artifact, including for a clean PASS
-uv run geodit validate <path_to_geopackage> --contract <path_to_yaml> \
+uv run reper validate <path_to_geopackage> --contract <path_to_yaml> \
   --findings findings.gpkg
 
 # Publish canonical JSON to a file and the optional Findings GeoPackage
-uv run geodit validate <path_to_geopackage> --contract <path_to_yaml> \
+uv run reper validate <path_to_geopackage> --contract <path_to_yaml> \
   --json result.json --findings findings.gpkg
 ```
 
@@ -177,7 +177,7 @@ Artifact that cannot be read from its path or stdin is kind
 
 ## Canonical Validation Result JSON
 
-Call `geodit_core.serialize_validation_result_json(result)` after a successful
+Call `reper_core.serialize_validation_result_json(result)` after a successful
 `validate_dataset_artifact(dataset_artifact_bytes, validation_contract, ...)` call to
 obtain the same UTF-8 bytes written by the CLI.
 The complete `result_schema_version` 2 document uses RFC 8785 number and string
@@ -234,14 +234,14 @@ are unchanged.
 Publish both artifacts from Python in two steps, as the CLI does:
 
 ```python
-plan = geodit_core.plan_publication(
+plan = reper_core.plan_publication(
     "result.json",  # or a binary stream such as sys.stdout.buffer
     findings_destination="findings.gpkg",  # optional
     replace=False,
     inputs=[contract_path],  # destinations must not alias these
 )
 # ... load the contract, read the Dataset Artifact and validate ...
-commit_state = geodit_core.publish_validation_result(plan, result)
+commit_state = reper_core.publish_validation_result(plan, result)
 ```
 
 `plan_publication` checks the destinations before any input is read and raises
@@ -282,11 +282,11 @@ for a process must be enforced by its supervisor.
 
 ## Releasing
 
-Releases are published to [PyPI](https://pypi.org/project/geodit/) by
+Releases are published to [PyPI](https://pypi.org/project/reper/) by
 `.github/workflows/release.yaml` through Trusted Publishing; the repository stores no
 PyPI token.
 
-1. On `main`, `src/geodit_core/_version.py` holds the version to release. The engine
+1. On `main`, `src/reper_core/_version.py` holds the version to release. The engine
    version is part of every golden Validation Result (`engine.version`), so a version
    bump changes the goldens. Recertify them in the same pull request with the
    [engine-version-only procedure](docs/linux-certification.md#engine-version-only-recertification).
@@ -294,7 +294,7 @@ PyPI token.
    `gh release create v0.2.0 --generate-notes`. The workflow fails before uploading
    anything if the tag and the built version differ.
 3. The workflow builds the sdist and wheel once and uploads them to TestPyPI. Check
-   the [TestPyPI page](https://test.pypi.org/project/geodit/), then approve the
+   the [TestPyPI page](https://test.pypi.org/project/reper/), then approve the
    waiting `pypi` deployment to upload the same files to PyPI. The files are then
    attached to the Release.
 

@@ -1,13 +1,13 @@
-# Geodit
+# Reper
 
-Geodit checks whether a spatial Dataset conforms to a declarative Validation
-Contract. You describe your data-quality requirements once, in YAML, and Geodit
+Reper checks whether a spatial Dataset conforms to a declarative Validation
+Contract. You describe your data-quality requirements once, in YAML, and Reper
 validates a GeoPackage or a ZIP of Shapefiles against them. A completed run
 returns a Verdict, PASS or FAIL, backed by Findings that point to the Layer,
 field or feature at fault.
 
 ```bash
-geodit validate roads.gpkg --contract contract.yml --findings findings.gpkg
+reper validate roads.gpkg --contract contract.yml --findings findings.gpkg
 ```
 
 The command writes a canonical JSON Validation Result to standard output, exits
@@ -27,7 +27,7 @@ The documentation assumes you know GIS. It does not teach YAML or the terminal.
 
 | If you want to | Read |
 | --- | --- |
-| Install Geodit and run a first validation | [Getting started](getting-started/index.md) |
+| Install Reper and run a first validation | [Getting started](getting-started/index.md) |
 | Encode your data-quality requirements | [Writing contracts](writing-contracts/index.md) |
 | Look up a Rule Type and its parameters | [Rule Types](rule-types/index.md) |
 | Choose inputs, outputs and status modes | [Running validations](running-validations/index.md) |
@@ -35,11 +35,11 @@ The documentation assumes you know GIS. It does not teach YAML or the terminal.
 | Look up a command or flag | [CLI reference](cli-reference/index.md) |
 | Validate large Datasets within resource limits | [Execution limits](execution-limits/index.md) |
 | Learn the vocabulary | [Concepts](concepts/index.md) |
-| Fix an error or use Geodit in CI | [Troubleshooting and CI](troubleshooting/index.md) |
+| Fix an error or use Reper in CI | [Troubleshooting and CI](troubleshooting/index.md) |
 
 ## Versions described
 
-This documentation describes Geodit **0.2.0**: Validation Result schema
+This documentation describes Reper **0.2.0**: Validation Result schema
 version 2, Findings GeoPackage schema version 2 and CLI error schema version 2.
 Validation Contracts are written in Validation Contract schema version 1,
 which is the only version.

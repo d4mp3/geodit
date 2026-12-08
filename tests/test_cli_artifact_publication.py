@@ -7,9 +7,9 @@ from typing import BinaryIO, cast
 import pytest
 from click.testing import CliRunner
 
-from geodit_cli import _streams
-from geodit_cli.main import click_cli as cli
 from gpkg_inspector import inspect_findings
+from reper_cli import _streams
+from reper_cli.main import click_cli as cli
 
 CORPUS = Path(__file__).parent / "corpus" / "json_v1"
 

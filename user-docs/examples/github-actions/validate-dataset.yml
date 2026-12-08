@@ -25,22 +25,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
-      # Pin a version, such as geodit==X.Y.Z, so a new release cannot change the Verdict.
-      - name: Install Geodit
-        run: uv tool install geodit
+      # Pin a version, such as reper==X.Y.Z, so a new release cannot change the Verdict.
+      - name: Install Reper
+        run: uv tool install reper
       - name: Validate the Dataset
         run: |
-          mkdir -p geodit
+          mkdir -p reper
           exit_code=0
-          geodit validate "$DATASET_ARTIFACT" --contract "$VALIDATION_CONTRACT" \
-            --json geodit/result.json --findings geodit/findings.gpkg \
+          reper validate "$DATASET_ARTIFACT" --contract "$VALIDATION_CONTRACT" \
+            --json reper/result.json --findings reper/findings.gpkg \
             --max-elapsed-seconds 900 --status always || exit_code=$?
           case "$exit_code" in
             0) echo "::notice::PASS: the Dataset conforms to the Validation Contract." ;;
-            1) echo "::error::FAIL: the Dataset has blocking Findings. Open findings.gpkg from the geodit-results artifact in QGIS." ;;
+            1) echo "::error::FAIL: the Dataset has blocking Findings. Open findings.gpkg from the reper-results artifact in QGIS." ;;
             3) echo "::error::Contract Validation Failure: fix the Validation Contract." ;;
-            5) echo "::error::Geodit could not publish an output; its message states the Verdict if validation completed." ;;
-            64) echo "::error::Usage error: check the Geodit flags and execution limits." ;;
+            5) echo "::error::Reper could not publish an output; its message states the Verdict if validation completed." ;;
+            64) echo "::error::Usage error: check the Reper flags and execution limits." ;;
             *) echo "::error::Technical Failure (exit code $exit_code): there is no Verdict. Fix the input or raise a limit, then rerun." ;;
           esac
           exit "$exit_code"
@@ -48,6 +48,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: geodit-results
-          path: geodit/
+          name: reper-results
+          path: reper/
           if-no-files-found: ignore

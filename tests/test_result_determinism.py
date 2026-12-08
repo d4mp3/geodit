@@ -13,8 +13,8 @@ import pyproj
 import shapely
 from click.testing import CliRunner
 
-from geodit_cli.main import click_cli as cli
-from geodit_core import (
+from reper_cli.main import click_cli as cli
+from reper_core import (
     ExecutionControl,
     LayerTarget,
     ResourceBudget,
@@ -52,10 +52,10 @@ def test_public_result_has_closed_engine_compatibility_evidence(tmp_path: Path) 
     assert provenance.validation_contract_sha256 == f"sha256:{sha256(contract_bytes).hexdigest()}"
     assert provenance.validation_contract_id == "deterministic-result"
     assert provenance.validation_contract_version == "1.0.0"
-    assert provenance.engine_name == "geodit_core"
+    assert provenance.engine_name == "reper_core"
     expected_manifest = {
         "engine": {
-            "name": "geodit_core",
+            "name": "reper_core",
             "version": provenance.engine_version,
             "build_content_sha256": provenance.engine_build_sha256,
         },

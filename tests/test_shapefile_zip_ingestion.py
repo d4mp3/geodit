@@ -9,10 +9,10 @@ import pytest
 from click.testing import CliRunner
 from shapely.geometry import Point
 
-from geodit_cli.main import click_cli as cli
-from geodit_core import ResourceBudget, TechnicalFailure, Verdict
-from geodit_core._dataset import _CrsStatus
-from geodit_core._dataset_artifact import read_dataset_artifact
+from reper_cli.main import click_cli as cli
+from reper_core import ResourceBudget, TechnicalFailure, Verdict
+from reper_core._dataset import _CrsStatus
+from reper_core._dataset_artifact import read_dataset_artifact
 from support import dataset_artifacts
 from support.dataset_artifacts import Layer, geopackage, zip_archive
 from support.validation import validate_through_core_and_cli

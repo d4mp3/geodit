@@ -11,14 +11,14 @@ import pyogrio.raw
 import pytest
 from shapely import STRtree
 
-from geodit_core import (
+from gpkg_inspector import inspect_findings
+from reper_core import (
     ExecutionControl,
     ResourceBudget,
     TechnicalFailure,
     ValidationResult,
     serialize_validation_result_json,
 )
-from gpkg_inspector import inspect_findings
 from support.artifacts import publish_findings_geopackage
 from support.validation import validate
 
@@ -46,7 +46,7 @@ def _cases() -> list[_Case]:
     return [
         _Case(
             (_CORPUS / "packages" / name).read_bytes(),
-            contract.replace(b"geodit-phase01-reference", f"isolation-{index}".encode()),
+            contract.replace(b"reper-phase01-reference", f"isolation-{index}".encode()),
             replace(
                 ResourceBudget.phase01_local_v1(),
                 max_spatial_candidate_pairs_per_rule=pairs,

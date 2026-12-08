@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-import geodit_core._validation_contract
-from geodit_core import ContractValidationError, load_validation_contract
-from geodit_core._rule_types import REGISTRY
-from geodit_core._validation_contract._schema import CONTRACT_SCHEMA, RULE_SCHEMA
+import reper_core._validation_contract
+from reper_core import ContractValidationError, load_validation_contract
+from reper_core._rule_types import REGISTRY
+from reper_core._validation_contract._schema import CONTRACT_SCHEMA, RULE_SCHEMA
 from support.contracts import contract, rule
 
 
@@ -32,7 +32,7 @@ def test_root_and_rule_header_fields_are_declared_by_the_contract_schema() -> No
 
 
 def test_no_contract_loading_code_names_a_rule_type() -> None:
-    package = Path(geodit_core._validation_contract.__file__).parent
+    package = Path(reper_core._validation_contract.__file__).parent
     named = sorted(
         f"{path.name}: {name}"
         for path in package.rglob("*.py")

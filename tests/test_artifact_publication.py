@@ -11,7 +11,8 @@ from typing import BinaryIO, cast
 
 import pytest
 
-from geodit_core import (
+from gpkg_inspector import inspect_findings
+from reper_core import (
     ArtifactGenerationError,
     CommitState,
     PublicationPlan,
@@ -21,7 +22,6 @@ from geodit_core import (
     publish_validation_result,
     serialize_validation_result_json,
 )
-from gpkg_inspector import inspect_findings
 from support.validation import validate
 
 CORPUS = Path(__file__).parent / "corpus" / "json_v1"

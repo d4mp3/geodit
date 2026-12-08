@@ -6,7 +6,7 @@ from typing import Any, NoReturn, cast
 
 import pytest
 
-from geodit_core import (
+from reper_core import (
     ContractValidationError,
     InvalidValidationRequestError,
     TechnicalFailure,

@@ -16,8 +16,8 @@ normative corpus also pins its fingerprint in `tests/conformance/v1/cases.json`.
 The `v1` in those paths is the corpus version: the goldens hold result schema
 version 2, Findings GeoPackage artifact schema version 2 and CLI error schema
 version 2, certified deliberately in
-[#89](https://github.com/d4mp3/geodit/issues/89) and
-[#90](https://github.com/d4mp3/geodit/issues/90).
+[#89](https://github.com/d4mp3/reper/issues/89) and
+[#90](https://github.com/d4mp3/reper/issues/90).
 The supported byte-exact boundary is Linux x86-64, little-endian, CPython
 3.14.5, the exact engine source build, and the locked native stack:
 NumPy 2.5.5, pyogrio 0.13.0 / GDAL 3.12.4, Shapely 2.2.0 / GEOS 3.14.1,
@@ -84,15 +84,15 @@ manifest or treats a changed fingerprint's semantic success as recertification.
 
 ## Build-identity-only recertification
 
-The engine build content hash covers every file in `geodit_core`, so any edit
+The engine build content hash covers every file in `reper_core`, so any edit
 there, even a comment, changes three engine build identity fields: the
 certified manifest's engine build content hash, the Result Provenance engine
 build hash and the compatibility fingerprint. Strict certification then fails
-although no behaviour changed. Use this procedure only for a `geodit_core`
+although no behaviour changed. Use this procedure only for a `reper_core`
 change that is meant to keep every Verdict, Finding, Rule Outcome, Technical
 Failure and artifact identical, such as a refactor. It never replaces
 deliberate recertification: any intended output, Python or platform change
-follows the procedure above, a new Geodit version follows
+follows the procedure above, a new Reper version follows
 [engine-version-only recertification](#engine-version-only-recertification),
 and a new native stack version follows
 [native-stack-only recertification](#native-stack-only-recertification).
@@ -137,9 +137,9 @@ and a new native stack version follows
 
 ## Engine-version-only recertification
 
-A release raises the version in `src/geodit_core/_version.py`. That version is
+A release raises the version in `src/reper_core/_version.py`. That version is
 the certified manifest's `engine.version` and the Result Provenance
-`engine_version`, and because the file belongs to `geodit_core` the edit also
+`engine_version`, and because the file belongs to `reper_core` the edit also
 changes the three engine build identity fields. Strict certification then
 fails, and the build-identity proof rejects the new version. Use this procedure
 in the pull request that raises the version, when it changes nothing else. A
@@ -188,7 +188,7 @@ changes, follow deliberate recertification above or keep the old version.
    rewrite: the seven `native_stack` versions and the compatibility
    fingerprint, plus the result hashes computed from them. Every golden must
    also still name the certified versions. The engine build identity must not
-   change: a `geodit_core` change fails this proof, and a native stack change
+   change: a `reper_core` change fails this proof, and a native stack change
    fails the build-identity and engine-version proofs, so recertify one kind of
    drift at a time. The drift flags cannot be combined.
 2. Recertify with `--native-stack-drift --write`, under the same guarantees as
@@ -213,7 +213,7 @@ and retained observed evidence, leaving the reviewed source unchanged. A second
 probe runs the real golden tests against a changed certified native manifest:
 semantic mode passes, while required certification fails.
 `tests/test_engine_build_drift.py` runs the build-identity-only mode with a
-comment added to a copy of `geodit_core`. That build-identity drift must pass,
+comment added to a copy of `reper_core`. That build-identity drift must pass,
 and `--write` must change only identity values and their result hashes. Changed
 golden JSON, a changed logical Findings GeoPackage row, a changed certified
 manifest, recorded summary, exit code, error document or input hash must fail,
@@ -225,21 +225,21 @@ native versions, fingerprints and their result hashes. The same semantic drifts
 must fail. Each mode must reject the other kind of drift, and the modes
 cannot be combined.
 `tests/test_engine_version_drift.py` runs the engine-version-only mode with a
-new version written to a copy of `src/geodit_core/_version.py`. That drift must
+new version written to a copy of `src/reper_core/_version.py`. That drift must
 pass, and `--write` must change only the version, build identity values and
 their result hashes. The same semantic drifts and a native stack drift must
 fail, and the build-identity mode must reject the new version.
 
 ## Verified PR and protection evidence
 
-[PR #50](https://github.com/d4mp3/geodit/pull/50) ran candidate
+[PR #50](https://github.com/d4mp3/reper/pull/50) ran candidate
 `87ae8d08daed1906200b3d024bf9afa14c3c0f25` successfully:
 
 | Required check | Execution and inspected artifacts |
 | --- | --- |
-| `linux-certified-quality` | [Run 36779184529](https://github.com/d4mp3/geodit/actions/runs/36779184529): certification and all quality hooks passed; JUnit has 412 tests, zero failures/errors/skips. [Artifact 11126757648](https://github.com/d4mp3/geodit/actions/runs/36779184529/artifacts/11126757648) contains JUnit and observed certification. |
-| `portability-macos-arm64` | [Run 36779184478](https://github.com/d4mp3/geodit/actions/runs/36779184478): 42 tests, zero failures/errors/skips. [Artifact 11126189359](https://github.com/d4mp3/geodit/actions/runs/36779184478/artifacts/11126189359) includes observed Darwin arm64 manifests and repeated artifacts. |
-| `portability-windows-x86_64` | Same [portability run](https://github.com/d4mp3/geodit/actions/runs/36779184478): 42 tests, zero failures/errors/skips. [Artifact 11127322169](https://github.com/d4mp3/geodit/actions/runs/36779184478/artifacts/11127322169) includes observed Windows AMD64 manifests and repeated artifacts. |
+| `linux-certified-quality` | [Run 36779184529](https://github.com/d4mp3/reper/actions/runs/36779184529): certification and all quality hooks passed; JUnit has 412 tests, zero failures/errors/skips. [Artifact 11126757648](https://github.com/d4mp3/reper/actions/runs/36779184529/artifacts/11126757648) contains JUnit and observed certification. |
+| `portability-macos-arm64` | [Run 36779184478](https://github.com/d4mp3/reper/actions/runs/36779184478): 42 tests, zero failures/errors/skips. [Artifact 11126189359](https://github.com/d4mp3/reper/actions/runs/36779184478/artifacts/11126189359) includes observed Darwin arm64 manifests and repeated artifacts. |
+| `portability-windows-x86_64` | Same [portability run](https://github.com/d4mp3/reper/actions/runs/36779184478): 42 tests, zero failures/errors/skips. [Artifact 11127322169](https://github.com/d4mp3/reper/actions/runs/36779184478/artifacts/11127322169) includes observed Windows AMD64 manifests and repeated artifacts. |
 
 The downloaded Linux report's complete observed manifest equals the reviewed
 manifest, and both corpus fingerprints equal

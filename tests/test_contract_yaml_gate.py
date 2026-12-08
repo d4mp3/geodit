@@ -10,9 +10,9 @@ from typing import NamedTuple
 import pytest
 from click.testing import CliRunner
 
-from geodit_cli.main import click_cli
-from geodit_core import ContractValidationError, load_validation_contract
-from geodit_core._untrusted_yaml import DEPTH_LIMIT
+from reper_cli.main import click_cli
+from reper_core import ContractValidationError, load_validation_contract
+from reper_core._untrusted_yaml import DEPTH_LIMIT
 from support.contracts import contract
 
 _DEPTH_MESSAGE = "Validation Contract exceeds the maximum container depth."

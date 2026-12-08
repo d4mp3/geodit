@@ -9,7 +9,7 @@ import pytest
 from test_engine_build_drift import SEMANTIC_DRIFT, _goldens, _report, _run_checker
 
 ROOT = Path(__file__).parent
-VERSION_FILE = "src/geodit_core/_version.py"
+VERSION_FILE = "src/reper_core/_version.py"
 PROBE_VERSION = "99.0.0"
 
 pytestmark = pytest.mark.ci_only

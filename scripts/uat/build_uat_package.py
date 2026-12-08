@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Build the geodit UAT package: datasets (GeoPackage/ZIP) and YAML contracts.
+"""Build the reper UAT package: datasets (GeoPackage/ZIP) and YAML contracts.
 
 Usage: build_uat_package.py TARGET_DIR [--repo REPO_PATH]
 Requires the project environment's interpreter (pyogrio, shapely, numpy).

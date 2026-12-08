@@ -1,6 +1,6 @@
 # `crs_present`
 
-Checks that a Layer has a coordinate reference system Geodit can use. A
+Checks that a Layer has a coordinate reference system Reper can use. A
 Shapefile without a `.prj` file, for example, has none.
 
 ## Parameters
@@ -30,7 +30,7 @@ PASS.
 | Target | Emitted when | `details` |
 | --- | --- | --- |
 | layer: the checked Layer | the Layer has no CRS, or no geometry column to have one | `layer`, `reason`: `missing` |
-| layer: the checked Layer | the Layer declares a CRS that Geodit cannot interpret | `layer`, `reason`: `unusable` |
+| layer: the checked Layer | the Layer declares a CRS that Reper cannot interpret | `layer`, `reason`: `unusable` |
 
 After either Finding, the `crs_matches` Rule for the Layer, and every Rule that
 depends on it, is not evaluated.

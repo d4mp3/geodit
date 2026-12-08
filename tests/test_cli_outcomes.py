@@ -1,4 +1,4 @@
-"""Every outcome of `geodit validate`, driven through the Click command with real inputs."""
+"""Every outcome of `reper validate`, driven through the Click command with real inputs."""
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ from typing import IO, Any
 import pytest
 from click.testing import CliRunner
 
-import geodit_core
-from geodit_cli.main import click_cli
-from geodit_core import TechnicalFailure
+import reper_core
+from reper_cli.main import click_cli
+from reper_core import TechnicalFailure
 from support.interrupts import InterruptingStdin
 
 CORPUS = Path(__file__).parent / "corpus" / "json_v1"
@@ -132,7 +132,7 @@ def test_an_engine_failure_exits_2(monkeypatch: pytest.MonkeyPatch) -> None:
     def fail(*_args: object, **_kwargs: object) -> None:
         raise TechnicalFailure("validation_engine_failed", details={"operation": "planning"})
 
-    monkeypatch.setattr(geodit_core, "validate_dataset_artifact", fail)
+    monkeypatch.setattr(reper_core, "validate_dataset_artifact", fail)
 
     exit_code, stdout, diagnostic = _diagnose("validate", POINT, "-c", PASS_CONTRACT)
 
@@ -328,7 +328,7 @@ def test_an_unexpected_cli_error_exits_2_without_its_text(
     def fail(*_args: object, **_kwargs: object) -> None:
         raise RuntimeError("token=/private/secret")
 
-    monkeypatch.setattr(geodit_core, "validate_dataset_artifact", fail)
+    monkeypatch.setattr(reper_core, "validate_dataset_artifact", fail)
 
     exit_code, stdout, diagnostic = _diagnose("validate", POINT, "-c", PASS_CONTRACT)
 

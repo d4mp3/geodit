@@ -16,11 +16,11 @@ import pytest
 from shapely import STRtree
 from shapely.geometry import LineString, Point
 
-from geodit_core import (
+from gpkg_inspector import inspect_findings
+from reper_core import (
     ResourceBudget,
     serialize_validation_result_json,
 )
-from gpkg_inspector import inspect_findings
 from support.artifacts import publish_findings_geopackage
 from support.dataset_artifacts import Layer, geopackage
 from support.validation import validate
@@ -126,7 +126,7 @@ def test_installed_cli_is_identical_across_hash_seeds_locales_and_filesystem_cre
     contract = (_CORPUS / "contracts" / "reference.yml").read_bytes()
     reference = validate(package, contract, resource_budget=_budget())
     canonical = serialize_validation_result_json(reference)
-    script = Path(sys.executable).parent / "geodit"
+    script = Path(sys.executable).parent / "reper"
     reference_artifact = tmp_path / "reference.gpkg"
     publish_findings_geopackage(reference, reference_artifact)
     logical = inspect_findings(reference_artifact)

@@ -251,7 +251,7 @@ wheels = [
 ]
 
 [[package]]
-name = "geodit"
+name = "reper"
 source = { editable = "." }
 dependencies = [
     { name = "click" },

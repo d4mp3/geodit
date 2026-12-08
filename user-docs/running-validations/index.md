@@ -1,13 +1,13 @@
 # Running validations
 
-Every validation is one `geodit validate` command: a Dataset Artifact, a
+Every validation is one `reper validate` command: a Dataset Artifact, a
 Validation Contract, and the outputs you want. This page covers the inputs
-Geodit accepts, the outputs it publishes and how, what happens when publishing
+Reper accepts, the outputs it publishes and how, what happens when publishing
 fails, and the status output. The [CLI reference](../cli-reference/index.md)
 lists every flag.
 
 ```bash
-geodit validate DATASET_ARTIFACT --contract CONTRACT [--json PATH] [--findings PATH] [--replace]
+reper validate DATASET_ARTIFACT --contract CONTRACT [--json PATH] [--findings PATH] [--replace]
 ```
 
 ## Inputs
@@ -20,18 +20,18 @@ geodit validate DATASET_ARTIFACT --contract CONTRACT [--json PATH] [--findings P
 - a **ZIP archive of Shapefiles**, where each Shapefile is a Layer named after
   its file name without the extension.
 
-Geodit recognises the format from the file's content, not its name, so a
+Reper recognises the format from the file's content, not its name, so a
 GeoPackage called `delivery.zip` is still validated as a GeoPackage. Anything
 else is a Technical Failure with exit code `4`:
 
 ```console
-$ geodit validate notes.txt --contract lines-and-points.yml
+$ reper validate notes.txt --contract lines-and-points.yml
 Dataset Artifact content is not a supported format.
 $ echo $?
 4
 ```
 
-Geodit reads the Dataset Artifact once, into memory, and validates exactly the
+Reper reads the Dataset Artifact once, into memory, and validates exactly the
 bytes it read. Their SHA-256 checksum identifies the Dataset Artifact in the
 [Result Provenance](../understanding-results/index.md#provenance-fields). A
 Dataset Artifact larger than the `max_source_bytes` [execution
@@ -65,17 +65,17 @@ Pass `-` as `DATASET_ARTIFACT` to read the Dataset Artifact from standard input,
 for example when streaming it from object storage without a temporary file:
 
 ```bash
-aws s3 cp s3://deliveries/roads.gpkg - | geodit validate - --contract contract.yml
+aws s3 cp s3://deliveries/roads.gpkg - | reper validate - --contract contract.yml
 ```
 
-Geodit reads standard input to its end before validating, stopping early only
+Reper reads standard input to its end before validating, stopping early only
 when it exceeds the `max_source_bytes` limit, and recognises the format from
 the content as for a file.
 
 ### Validation Contract
 
 `--contract` (or `-c`) is the path to the Validation Contract YAML file. It is
-required, and Geodit never looks for a contract on its own. [Writing
+required, and Reper never looks for a contract on its own. [Writing
 contracts](../writing-contracts/index.md) describes the format. A contract
 that cannot be read or is invalid is a Contract Validation Failure with exit
 code `3`, and no Dataset Artifact is read.
@@ -96,7 +96,7 @@ The canonical JSON is always published. On standard output it is the only
 thing written, without a trailing newline, so you can pipe it to another tool:
 
 ```bash
-geodit validate roads.gpkg --contract contract.yml | jq '.summary'
+reper validate roads.gpkg --contract contract.yml | jq '.summary'
 ```
 
 With `--json PATH`, standard output stays empty. The Findings GeoPackage is
@@ -108,7 +108,7 @@ a Technical Failure, neither output is written.
 
 ### Output destinations
 
-Geodit checks each `--json` and `--findings` path before it reads the
+Reper checks each `--json` and `--findings` path before it reads the
 Validation Contract or the Dataset Artifact, and again just before publishing
 to it. A path is refused when:
 
@@ -122,7 +122,7 @@ A refused path ends the run with exit code `5` before validation starts, so
 there is no Verdict:
 
 ```console
-$ geodit validate lines-and-points.gpkg --contract lines-and-points.yml --json result.json
+$ reper validate lines-and-points.gpkg --contract lines-and-points.yml --json result.json
 An output destination is unsafe or could not be published.
 $ echo $?
 5
@@ -130,23 +130,23 @@ $ echo $?
 
 ## Existing files and `--replace`
 
-Without `--replace`, Geodit never overwrites a file. With it, an existing
+Without `--replace`, Reper never overwrites a file. With it, an existing
 regular file at `--json` or `--findings` is replaced; directories, links and
 other special files are still refused.
 
-Either way, publication is atomic. Geodit writes each output to a temporary
+Either way, publication is atomic. Reper writes each output to a temporary
 file in the destination's directory, flushes it to disk, verifies its content,
 and only then moves it into place in one step. Another process reading the
 destination sees either the previous file or the complete new one, never a
 partly written file, and a failed run leaves no temporary files behind. Without
 `--replace`, a file that another process creates at the destination while
-Geodit validates is not overwritten either: publishing it fails instead.
+Reper validates is not overwritten either: publishing it fails instead.
 
 ## When publishing fails
 
-Geodit publishes the canonical JSON first and the Findings GeoPackage second,
+Reper publishes the canonical JSON first and the Findings GeoPackage second,
 both after validation has completed. A failure while publishing exits with
-code `5`, but cannot change the Verdict: Geodit reports it with the error.
+code `5`, but cannot change the Verdict: Reper reports it with the error.
 
 | What failed | Canonical JSON | Findings GeoPackage |
 | --- | --- | --- |
@@ -156,7 +156,7 @@ code `5`, but cannot change the Verdict: Geodit reports it with the error.
 For example, when the Findings GeoPackage's directory is not writable:
 
 ```console
-$ geodit validate lines-and-points.gpkg --contract lines-and-points-strict.yml --json result.json --findings read-only/findings.gpkg
+$ reper validate lines-and-points.gpkg --contract lines-and-points-strict.yml --json result.json --findings read-only/findings.gpkg
 The Findings GeoPackage could not be created. Completed Verdict: FAIL.
 $ echo $?
 5
@@ -176,7 +176,7 @@ the canonical JSON.
 
 ## Status output
 
-Besides the outputs, Geodit can print a short human-readable report to
+Besides the outputs, Reper can print a short human-readable report to
 standard error. `--status` controls it:
 
 | `--status` | The report is printed |

@@ -18,7 +18,7 @@ Validation Contract. You choose it on the command line:
 
 ## The default Execution Profile
 
-Without flags, Geodit applies its built-in default: a Dataset Artifact of up
+Without flags, Reper applies its built-in default: a Dataset Artifact of up
 to 150 MiB, a million features, ten million coordinates, a hundred thousand
 Findings, and a deadline of ten minutes. This file holds exactly the default
 Execution Profile, so you can copy it as a starting point:
@@ -92,7 +92,7 @@ several limits, naming each limit at most once. `VALUE` is a positive whole
 number written in digits:
 
 ```bash
-geodit validate parcels.gpkg --contract parcels.yml \
+reper validate parcels.gpkg --contract parcels.yml \
   --limit max_features_per_layer=2000000 \
   --limit max_total_features=2000000
 ```
@@ -102,19 +102,19 @@ it, as above. `--max-elapsed-seconds SECONDS` overrides the deadline the same
 way:
 
 ```bash
-geodit validate parcels.gpkg --contract parcels.yml --max-elapsed-seconds 1800
+reper validate parcels.gpkg --contract parcels.yml --max-elapsed-seconds 1800
 ```
 
 `max_elapsed_seconds` is not accepted by `--limit`.
 
 ## When the Execution Profile is invalid
 
-Geodit checks the Execution Profile and every override before it checks the
+Reper checks the Execution Profile and every override before it checks the
 output destinations or reads the Validation Contract or the Dataset Artifact.
 An invalid one ends the run with exit code `64` and nothing else happens:
 
 ```console
-$ geodit validate lines-and-points.gpkg --contract lines-and-points.yml --limit max_findings=0
+$ reper validate lines-and-points.gpkg --contract lines-and-points.yml --limit max_findings=0
 Resource Budget override is invalid.
 $ echo $?
 64
@@ -139,7 +139,7 @@ exit code `2`. It produces no Validation Result and no Verdict, and writes
 neither output. The error names the limit and the value it was set to:
 
 ```console
-$ geodit validate lines-and-points.gpkg --contract lines-and-points.yml --limit max_source_bytes=10
+$ reper validate lines-and-points.gpkg --contract lines-and-points.yml --limit max_source_bytes=10
 Validation exceeds a configured resource limit. [limit=max_source_bytes, configured_value=10]
 $ echo $?
 2
@@ -170,35 +170,35 @@ towards it. A run still validating when the deadline passes ends with code
 
 ## Ctrl+C
 
-Ctrl+C asks Geodit to stop. Geodit notices it at its next check during
+Ctrl+C asks Reper to stop. Reper notices it at its next check during
 validation and ends the run as a Technical Failure with exit code `130`, kind
 `interrupted` and code `validation_cancelled`, writing neither output:
 
 ```console
-$ geodit validate parcels.gpkg --contract parcels.yml
+$ reper validate parcels.gpkg --contract parcels.yml
 ^CValidation was cancelled.
 $ echo $?
 130
 ```
 
-Ctrl+C pressed while Geodit is still reading the Dataset Artifact takes effect
-when validation starts. Neither Ctrl+C nor the deadline can stop Geodit while
+Ctrl+C pressed while Reper is still reading the Dataset Artifact takes effect
+when validation starts. Neither Ctrl+C nor the deadline can stop Reper while
 it waits for standard input that never ends, such as a stalled upload stream;
 only the supervisor that started it can. Once validation has completed, Ctrl+C changes nothing:
-Geodit publishes the outputs and exits with the code of the Verdict. If the
-deadline has also passed when Geodit notices Ctrl+C, it reports the deadline.
+Reper publishes the outputs and exits with the code of the Verdict. If the
+deadline has also passed when Reper notices Ctrl+C, it reports the deadline.
 
 ## Checks between native calls
 
-Geodit checks the limits, the deadline and Ctrl+C between steps of its own
+Reper checks the limits, the deadline and Ctrl+C between steps of its own
 work and after each call into the native GIS libraries, GDAL and GEOS. It
 cannot stop such a call while it runs. One long native call, such as reading a
 very large Layer or an operation on a very complex geometry, can therefore
 overrun the deadline, and Ctrl+C takes effect only when the call returns.
 
-The Execution Profile also bounds the work Geodit does, not the memory or CPU
+The Execution Profile also bounds the work Reper does, not the memory or CPU
 the process uses. When you need hard guarantees, enforce them from outside,
-with the supervisor that starts Geodit: `timeout-minutes` in GitHub Actions,
+with the supervisor that starts Reper: `timeout-minutes` in GitHub Actions,
 the `timeout` command, or the memory limit of a container. Set
 `max_elapsed_seconds` comfortably below the supervisor's time limit, so that a
 slow run normally ends in a reported `validation_deadline_exceeded` rather than

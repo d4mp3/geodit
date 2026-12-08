@@ -12,8 +12,9 @@ from click.testing import CliRunner
 from pyproj import CRS
 from shapely.geometry import Point
 
-from geodit_cli.main import click_cli as cli
-from geodit_core import (
+from gpkg_inspector import inspect_findings
+from reper_cli.main import click_cli as cli
+from reper_core import (
     ArtifactGenerationError,
     CommitState,
     DatasetTarget,
@@ -25,8 +26,7 @@ from geodit_core import (
     Verdict,
     serialize_validation_result_json,
 )
-from geodit_core import Point as DiagnosticPoint
-from gpkg_inspector import inspect_findings
+from reper_core import Point as DiagnosticPoint
 from support.artifacts import publish_findings_geopackage
 from support.contracts import contract, rule
 from support.dataset_artifacts import Layer, geopackage

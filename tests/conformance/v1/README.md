@@ -9,7 +9,7 @@ structured CLI diagnostic. `adapter_matrix.json` covers transport, command
 alias, output destinations, status, and the eight exit codes without repeating
 every Rule case across every CLI option.
 
-The accepted `geodit-phase01-reference` Validation Contract uses generic
+The accepted `reper-phase01-reference` Validation Contract uses generic
 `lines` and `points` layers and a non-rectangular EPSG:2180 WKT Boundary. It
 declares all eleven built-in Rules. The two
 baseline Dataset Artifacts contain semantically equivalent features in GeoPackage and

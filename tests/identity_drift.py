@@ -1,7 +1,7 @@
 """Prove that every golden differs from current output only in one kind of identity drift.
 
-Engine build drift is a change to `geodit_core` source; engine version drift is a new
-Geodit version, which also changes the source and so the build identity; native stack
+Engine build drift is a change to `reper_core` source; engine version drift is a new
+Reper version, which also changes the source and so the build identity; native stack
 drift is a new NumPy, pyogrio/GDAL, Shapely/GEOS or pyproj/PROJ version. Each kind may
 rewrite only its own provenance members, so a proof of one rejects the others.
 """
@@ -19,8 +19,9 @@ from typing import Any, Literal, get_args
 
 from click.testing import CliRunner, Result
 
-from geodit_cli.main import click_cli
-from geodit_core import (
+from gpkg_inspector import inspect_findings
+from reper_cli.main import click_cli
+from reper_core import (
     ContractValidationError,
     ExecutionControl,
     ResourceBudget,
@@ -29,7 +30,6 @@ from geodit_core import (
     ValidationResult,
     serialize_validation_result_json,
 )
-from gpkg_inspector import inspect_findings
 from support.artifacts import publish_findings_geopackage
 from support.validation import validate
 
@@ -52,7 +52,7 @@ ENGINE_BUILD: tuple[tuple[tuple[str, ...], str], ...] = (
 )
 IDENTITY_FIELDS: dict[DriftKind, tuple[tuple[tuple[str, ...], str], ...]] = {
     "engine_build": ENGINE_BUILD,
-    # The version lives in `geodit_core/_version.py`, so a new version is also a new build.
+    # The version lives in `reper_core/_version.py`, so a new version is also a new build.
     "engine_version": (
         (("compatibility_manifest", "engine", "version"), "engine_version"),
         (("engine_version",), "engine_version"),

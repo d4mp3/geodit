@@ -9,9 +9,9 @@ import pytest
 from click.testing import CliRunner
 from shapely.geometry import LineString, Point
 
-import geodit_core
-from geodit_cli.main import click_cli
-from geodit_core import (
+import reper_core
+from reper_cli.main import click_cli
+from reper_core import (
     ArtifactGenerationError,
     CommitState,
     PublicationPlan,
@@ -270,13 +270,13 @@ def test_status_preview_renders_a_dataset_target_as_the_result_document_names_it
     # real result at the public core function.
     baseline = validate((CORPUS / "point.gpkg").read_bytes(), (CORPUS / "pass.yml").read_bytes())
     rule_id = baseline.rule_outcomes[0].rule_id
-    finding = geodit_core.Finding(
+    finding = reper_core.Finding(
         finding_id="F000001",
         rule_id=rule_id,
-        severity=geodit_core.Severity.WARNING,
+        severity=reper_core.Severity.WARNING,
         message="Dataset-level observation.",
         suggested_action="Review the Dataset.",
-        target=geodit_core.DatasetTarget(),
+        target=reper_core.DatasetTarget(),
         details={},
     )
     result_with_dataset_finding = replace(
@@ -289,7 +289,7 @@ def test_status_preview_renders_a_dataset_target_as_the_result_document_names_it
         ),
     )
     monkeypatch.setattr(
-        geodit_core,
+        reper_core,
         "validate_dataset_artifact",
         lambda *_args, **_kwargs: result_with_dataset_finding,
     )
@@ -405,7 +405,7 @@ def test_core_technical_failure_facts_are_only_bounded(
             details={"operation": operation, "nested": {"a": {"b": {"c": {"d": 1}}}}},
         )
 
-    monkeypatch.setattr(geodit_core, "validate_dataset_artifact", fail)
+    monkeypatch.setattr(reper_core, "validate_dataset_artifact", fail)
     result = CliRunner().invoke(click_cli, [*_args(), "--error-format", "json"])
     diagnostic = json.loads(result.stderr_bytes)
 
@@ -430,7 +430,7 @@ def test_a_publication_failure_is_rendered_with_the_commit_state_the_core_report
             ),
         )
 
-    monkeypatch.setattr(geodit_core, "publish_validation_result", fail_publication)
+    monkeypatch.setattr(reper_core, "publish_validation_result", fail_publication)
     result = CliRunner().invoke(click_cli, [*_args("fail"), "--error-format", "json"])
     diagnostic = json.loads(result.stderr_bytes)
 

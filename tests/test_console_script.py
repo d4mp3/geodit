@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 def test_installed_console_script_exposes_click_validation() -> None:
-    script = Path(sys.executable).parent / ("geodit.exe" if sys.platform == "win32" else "geodit")
+    script = Path(sys.executable).parent / ("reper.exe" if sys.platform == "win32" else "reper")
     corpus = Path(__file__).parent / "corpus" / "json_v1"
     package = corpus / "point.gpkg"
     contract = corpus / "pass.yml"

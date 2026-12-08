@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from geodit_core import ExecutionControl, serialize_validation_result_json
+from reper_core import ExecutionControl, serialize_validation_result_json
 from support.validation import validate
 
 if TYPE_CHECKING:
