@@ -47,10 +47,10 @@ docs = [
 reper = "reper_cli.main:cli"
 
 [project.urls]
-Homepage = "https://d4mp3.github.io/geodit/"
-Documentation = "https://d4mp3.github.io/geodit/"
-Repository = "https://github.com/d4mp3/geodit"
-Issues = "https://github.com/d4mp3/geodit/issues"
+Homepage = "https://d4mp3.github.io/reper/"
+Documentation = "https://d4mp3.github.io/reper/"
+Repository = "https://github.com/d4mp3/reper"
+Issues = "https://github.com/d4mp3/reper/issues"
 
 [build-system]
 requires = ["hatchling"]

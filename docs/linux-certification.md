@@ -16,8 +16,8 @@ normative corpus also pins its fingerprint in `tests/conformance/v1/cases.json`.
 The `v1` in those paths is the corpus version: the goldens hold result schema
 version 2, Findings GeoPackage artifact schema version 2 and CLI error schema
 version 2, certified deliberately in
-[#89](https://github.com/d4mp3/geodit/issues/89) and
-[#90](https://github.com/d4mp3/geodit/issues/90).
+[#89](https://github.com/d4mp3/reper/issues/89) and
+[#90](https://github.com/d4mp3/reper/issues/90).
 The supported byte-exact boundary is Linux x86-64, little-endian, CPython
 3.14.5, the exact engine source build, and the locked native stack:
 NumPy 2.5.5, pyogrio 0.13.0 / GDAL 3.12.4, Shapely 2.2.0 / GEOS 3.14.1,
@@ -232,14 +232,14 @@ fail, and the build-identity mode must reject the new version.
 
 ## Verified PR and protection evidence
 
-[PR #50](https://github.com/d4mp3/geodit/pull/50) ran candidate
+[PR #50](https://github.com/d4mp3/reper/pull/50) ran candidate
 `87ae8d08daed1906200b3d024bf9afa14c3c0f25` successfully:
 
 | Required check | Execution and inspected artifacts |
 | --- | --- |
-| `linux-certified-quality` | [Run 36779184529](https://github.com/d4mp3/geodit/actions/runs/36779184529): certification and all quality hooks passed; JUnit has 412 tests, zero failures/errors/skips. [Artifact 11126757648](https://github.com/d4mp3/geodit/actions/runs/36779184529/artifacts/11126757648) contains JUnit and observed certification. |
-| `portability-macos-arm64` | [Run 36779184478](https://github.com/d4mp3/geodit/actions/runs/36779184478): 42 tests, zero failures/errors/skips. [Artifact 11126189359](https://github.com/d4mp3/geodit/actions/runs/36779184478/artifacts/11126189359) includes observed Darwin arm64 manifests and repeated artifacts. |
-| `portability-windows-x86_64` | Same [portability run](https://github.com/d4mp3/geodit/actions/runs/36779184478): 42 tests, zero failures/errors/skips. [Artifact 11127322169](https://github.com/d4mp3/geodit/actions/runs/36779184478/artifacts/11127322169) includes observed Windows AMD64 manifests and repeated artifacts. |
+| `linux-certified-quality` | [Run 36779184529](https://github.com/d4mp3/reper/actions/runs/36779184529): certification and all quality hooks passed; JUnit has 412 tests, zero failures/errors/skips. [Artifact 11126757648](https://github.com/d4mp3/reper/actions/runs/36779184529/artifacts/11126757648) contains JUnit and observed certification. |
+| `portability-macos-arm64` | [Run 36779184478](https://github.com/d4mp3/reper/actions/runs/36779184478): 42 tests, zero failures/errors/skips. [Artifact 11126189359](https://github.com/d4mp3/reper/actions/runs/36779184478/artifacts/11126189359) includes observed Darwin arm64 manifests and repeated artifacts. |
+| `portability-windows-x86_64` | Same [portability run](https://github.com/d4mp3/reper/actions/runs/36779184478): 42 tests, zero failures/errors/skips. [Artifact 11127322169](https://github.com/d4mp3/reper/actions/runs/36779184478/artifacts/11127322169) includes observed Windows AMD64 manifests and repeated artifacts. |
 
 The downloaded Linux report's complete observed manifest equals the reviewed
 manifest, and both corpus fingerprints equal

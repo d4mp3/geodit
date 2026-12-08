@@ -282,7 +282,7 @@ for a process must be enforced by its supervisor.
 
 ## Releasing
 
-Releases are published to [PyPI](https://pypi.org/project/geodit/) by
+Releases are published to [PyPI](https://pypi.org/project/reper/) by
 `.github/workflows/release.yaml` through Trusted Publishing; the repository stores no
 PyPI token.
 
@@ -294,7 +294,7 @@ PyPI token.
    `gh release create v0.2.0 --generate-notes`. The workflow fails before uploading
    anything if the tag and the built version differ.
 3. The workflow builds the sdist and wheel once and uploads them to TestPyPI. Check
-   the [TestPyPI page](https://test.pypi.org/project/geodit/), then approve the
+   the [TestPyPI page](https://test.pypi.org/project/reper/), then approve the
    waiting `pypi` deployment to upload the same files to PyPI. The files are then
    attached to the Release.
 

@@ -1,6 +1,6 @@
 # Bounded isolation and determinism evidence
 
-[Issue #49](https://github.com/d4mp3/geodit/issues/49) supplies supplemental
+[Issue #49](https://github.com/d4mp3/reper/issues/49) supplies supplemental
 public-seam evidence for Phase 01 audit discrepancy D4. These probes run in
 the normal compact pytest gate. They do not change the engine build, immutable
 corpus inputs, certified manifest or reviewed goldens.

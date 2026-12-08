@@ -20,7 +20,7 @@ To try the unreleased development version, install it from the Git repository
 instead:
 
 ```bash
-uv tool install git+https://github.com/d4mp3/geodit
+uv tool install git+https://github.com/d4mp3/reper
 ```
 
 Check that the `reper` command is on your path:

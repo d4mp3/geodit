@@ -60,7 +60,7 @@ jobs:
       id-token: write # Trusted Publishing: TestPyPI trusts this workflow's OIDC token.
     environment:
       name: testpypi
-      url: https://test.pypi.org/project/geodit/
+      url: https://test.pypi.org/project/reper/
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -82,7 +82,7 @@ jobs:
     # Required reviewers on this environment hold the upload until someone approves it.
     environment:
       name: pypi
-      url: https://pypi.org/project/geodit/
+      url: https://pypi.org/project/reper/
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
