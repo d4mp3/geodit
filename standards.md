@@ -1,6 +1,6 @@
 # Engineering Standards
 
-These standards apply to the Geodit CLI and the shared validation core.
+These standards apply to the Reper CLI and the shared validation core.
 Product requirements belong in the phase specifications; domain terminology
 belongs in `CONTEXT.md`; architectural decisions belong in `docs/adr/`.
 

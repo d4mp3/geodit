@@ -1,6 +1,6 @@
-# Contributing to Geodit
+# Contributing to Reper
 
-This guide is for people working on the Geodit engine (`reper_core`) and CLI
+This guide is for people working on the Reper engine (`reper_core`) and CLI
 (`reper_cli`). User-facing documentation lives in `user-docs/` and is published
 as the documentation site; see [User documentation](#user-documentation).
 

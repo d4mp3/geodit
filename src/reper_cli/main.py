@@ -27,7 +27,7 @@ _STDOUT = Path("-")
 @click.group(name="reper", cls=UsageErrorGroup)
 @click.version_option(version=__version__)
 def click_cli() -> None:
-    """Geodit spatial data validation tools."""
+    """Reper spatial data validation tools."""
 
 
 @click.command(name="validate", cls=UsageErrorCommand)

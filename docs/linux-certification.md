@@ -92,7 +92,7 @@ although no behaviour changed. Use this procedure only for a `reper_core`
 change that is meant to keep every Verdict, Finding, Rule Outcome, Technical
 Failure and artifact identical, such as a refactor. It never replaces
 deliberate recertification: any intended output, Python or platform change
-follows the procedure above, a new Geodit version follows
+follows the procedure above, a new Reper version follows
 [engine-version-only recertification](#engine-version-only-recertification),
 and a new native stack version follows
 [native-stack-only recertification](#native-stack-only-recertification).

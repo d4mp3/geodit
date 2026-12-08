@@ -1,6 +1,6 @@
 # Concepts
 
-Geodit determines whether a spatial Dataset conforms to a declarative
+Reper determines whether a spatial Dataset conforms to a declarative
 Validation Contract. This page defines the terms the documentation, the
 messages and the outputs use. Each term means exactly one thing, so a FAIL, a
 Finding and a Technical Failure are never interchangeable.
@@ -10,7 +10,7 @@ Finding and a Technical Failure are never interchangeable.
 ### Dataset
 
 The logical collection of Layers validated as a whole against one Validation
-Contract. Geodit reads a Dataset from a Dataset Artifact.
+Contract. Reper reads a Dataset from a Dataset Artifact.
 
 ### Layer
 
@@ -22,7 +22,7 @@ file name without the extension.
 
 A Dataset read as one immutable sequence of bytes: a GeoPackage file, or a ZIP
 archive containing Shapefiles. Its identity is the SHA-256 checksum of those
-bytes, and Geodit validates exactly the bytes it hashed. Geodit recognises
+bytes, and Reper validates exactly the bytes it hashed. Reper recognises
 the format from the content, not the file name. See [Running
 validations](../running-validations/index.md#inputs).
 
@@ -44,7 +44,7 @@ used to validate a Dataset: a YAML document with a `contract_id`, a
 
 ### Contract Validation Failure
 
-Geodit could not load the Validation Contract because the document is
+Reper could not load the Validation Contract because the document is
 structurally or semantically invalid. Validation does not start, and there is
 no Validation Result or Verdict. Exit code `3`. See [When a contract is
 rejected](../writing-contracts/index.md#when-a-contract-is-rejected).
@@ -59,7 +59,7 @@ different configurations, for example one `required_columns` Rule per Layer.
 
 A built-in kind of Rule, such as `crs_matches` or `geometry_valid`. It defines
 the configuration a Rule may declare, the data it requires and the Findings it
-can emit. The Geodit version fixes the set of Rule Types; a Validation
+can emit. The Reper version fixes the set of Rule Types; a Validation
 Contract can only use these. See [Rule Types](../rule-types/index.md).
 
 ## Running a validation
@@ -79,7 +79,7 @@ Validation Contract. See [Execution limits](../execution-limits/index.md).
 
 ### Technical Failure
 
-Geodit could not complete validation: the Dataset Artifact cannot be read or
+Reper could not complete validation: the Dataset Artifact cannot be read or
 is not a supported format, a limit or the deadline was exceeded, the engine
 failed, or the run was interrupted. There is no Validation Result and no
 Verdict. A Technical Failure does not mean the Dataset failed its Validation
@@ -92,7 +92,7 @@ Contract. Exit code `2`, `4` or `130`. See
 
 The immutable outcome of a completed validation of one Dataset against one
 Validation Contract. It holds the Verdict, one Rule Outcome for every declared
-Rule, the Findings, and the Result Provenance. Geodit writes it as [canonical
+Rule, the Findings, and the Result Provenance. Reper writes it as [canonical
 JSON](../understanding-results/index.md#canonical-json) and, on request, as a
 [Findings GeoPackage](../understanding-results/index.md#findings-geopackage).
 
@@ -123,8 +123,8 @@ supplied. It does not certify the data beyond the Rules that contract declares.
 
 The evidence in a Validation Result of exactly what produced it: the checksums
 of the Dataset Artifact and Validation Contract bytes, the contract's identity,
-and the Geodit build. It contains no time, host, user, paths or resource
+and the Reper build. It contains no time, host, user, paths or resource
 limits, so the same Dataset Artifact and Validation Contract validated by the
-same Geodit build always give the same result, byte for byte. It identifies
+same Reper build always give the same result, byte for byte. It identifies
 the inputs; it does not attest that they are authentic. See [Provenance
 fields](../understanding-results/index.md#provenance-fields).

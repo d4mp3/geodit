@@ -5,7 +5,7 @@ Status: accepted
 This repository contains the validation engine (`reper_core`) and its CLI,
 which validate any Dataset against a Validation Contract, and nothing built
 around them: no user accounts, storage, review workflows or interface beyond the
-CLI. Products built on Geodit are independent projects in their own
+CLI. Products built on Reper are independent projects in their own
 repositories that depend on a versioned `reper_core` or CLI release. Keeping
 them out lets the engine release on its own cadence and enforces the rule that
 the core imports no web, queue or database infrastructure.

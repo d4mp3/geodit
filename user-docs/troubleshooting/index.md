@@ -1,6 +1,6 @@
 # Troubleshooting and CI
 
-This page lists the errors Geodit reports and how to fix them, then shows how
+This page lists the errors Reper reports and how to fix them, then shows how
 to gate incoming Datasets in a CI pipeline using exit codes.
 
 ## First, who is at fault
@@ -17,7 +17,7 @@ The exit code tells you where to look before you read any message:
 | `64` | the command line | See [Usage errors](#usage-errors). |
 | `130` | nobody | The run was interrupted. Rerun it. |
 
-A FAIL is not an error: Geodit did its job. Everything else on this page ends
+A FAIL is not an error: Reper did its job. Everything else on this page ends
 without a Verdict, unless an output failed after validation had completed.
 
 ## Find your error
@@ -32,10 +32,10 @@ look up the diagnostic's `kind`:
 | `contract_access_failure` | `3` | `Validation Contract could not be read.`, `Validation Contract is empty.` | [Contract errors](#contract-errors) |
 | `contract_validation_failure` | `3` | `Validation Contract is structurally or semantically invalid.` | [Contract errors](#contract-errors) |
 | `dataset_artifact_access_failure` | `2` | `Dataset Artifact could not be read.`, `Dataset Artifact is empty.` | [Dataset Artifact errors](#dataset-artifact-errors) |
-| `technical_failure` | `2`, `4` | `Dataset Artifact content is not a supported format.`, `Dataset Artifact could not be read completely.`, a limit or deadline, or the engine | [Dataset Artifact errors](#dataset-artifact-errors), [Limit errors](#limit-errors), [When Geodit itself fails](#when-geodit-itself-fails) |
+| `technical_failure` | `2`, `4` | `Dataset Artifact content is not a supported format.`, `Dataset Artifact could not be read completely.`, a limit or deadline, or the engine | [Dataset Artifact errors](#dataset-artifact-errors), [Limit errors](#limit-errors), [When Reper itself fails](#when-reper-itself-fails) |
 | `interrupted` | `130` | `Validation was cancelled.` | [Interruptions](#interruptions) |
 | `artifact_generation_failure` | `5` | `An output destination is unsafe or could not be published.`, `The canonical JSON could not be published.`, `The Findings GeoPackage could not be created.` | [Output errors](#output-errors) |
-| `cli_internal_error` | `2` | `The CLI could not complete validation.` | [When Geodit itself fails](#when-geodit-itself-fails) |
+| `cli_internal_error` | `2` | `The CLI could not complete validation.` | [When Reper itself fails](#when-reper-itself-fails) |
 
 ## Usage errors
 
@@ -70,7 +70,7 @@ These are checked first, so nothing else has been read or written.
 `Validation Contract could not be read.` or `Validation Contract is empty.`
 means the `--contract` path is wrong, unreadable or names an empty file.
 
-`Validation Contract is structurally or semantically invalid.` means Geodit
+`Validation Contract is structurally or semantically invalid.` means Reper
 read the contract and rejected it. Rerun with `--error-format json`:
 `details.diagnostics` lists every problem with a `code`, a `path` into the
 document such as `$.rules[1].config` and a `message`, as shown in [When a
@@ -100,7 +100,7 @@ The most common codes:
 | --- | --- | --- |
 | `Dataset Artifact could not be read.` | `2` | Check the `DATASET_ARTIFACT` path, or that standard input is connected when you pass `-`. |
 | `Dataset Artifact is empty.` | `2` | The file or standard input has no bytes. Check the download or the upstream command. |
-| `Dataset Artifact content is not a supported format.` | `4` | Provide a GeoPackage or a ZIP of Shapefiles. Geodit looks at the content, so renaming a file does not help. An HTML error page saved under a `.gpkg` name ends here too. |
+| `Dataset Artifact content is not a supported format.` | `4` | Provide a GeoPackage or a ZIP of Shapefiles. Reper looks at the content, so renaming a file does not help. An HTML error page saved under a `.gpkg` name ends here too. |
 | `Dataset Artifact could not be read completely.` | `2` | The format was recognised but the content is damaged or breaks a rule. `details.format` and `details.reason` say which; see below. |
 
 For a ZIP of Shapefiles, `details.reason` names the [archive
@@ -126,11 +126,11 @@ When the limit is `max_findings`, the Dataset produced more Findings than
 allowed. That usually means the data is badly broken, or a Rule checks the
 wrong Layer or field, so look at the Validation Contract before raising it.
 
-## When Geodit itself fails
+## When Reper itself fails
 
 `Validation engine could not complete.`, `Validation engine resources were
 exhausted.`, `Validation engine could not complete an operation.` and `The CLI
-could not complete validation.` mean Geodit itself could not finish. They say
+could not complete validation.` mean Reper itself could not finish. They say
 nothing about the data. Rerun once; resources exhausted usually means the
 machine ran out of memory, so lower the limits or give the run more memory. If
 the failure persists with the same Dataset Artifact and Validation Contract,
@@ -146,7 +146,7 @@ before validation completed. Nothing was written. Rerun it; see
 
 `An output destination is unsafe or could not be published.` means a `--json`
 or `--findings` path is refused: its directory does not exist, the file already
-exists, or it names an input. Geodit usually reports it before validation
+exists, or it names an input. Reper usually reports it before validation
 starts. When the path changes during validation, for example because another
 process creates the file, it is reported after validation, and the message
 ends with the completed Verdict. Fix the path, or add [`--replace`](../running-validations/index.md#existing-files-and-replace)
@@ -160,7 +160,7 @@ directory that is not writable. The message ends with the completed Verdict,
 and [When publishing fails](../running-validations/index.md#when-publishing-fails)
 says which output was published.
 
-## Using Geodit in CI
+## Using Reper in CI
 
 A CI job gates a Dataset on the exit code: `0` lets it through, anything else
 stops it. Branch on the code when you want to tell a FAIL, which the data
@@ -180,16 +180,16 @@ To adapt it:
 
 - Set `DATASET_ARTIFACT` and `VALIDATION_CONTRACT` to your files, and the
   `paths` filters to where they live.
-- The install step installs Geodit from the latest commit of its repository.
+- The install step installs Reper from the latest commit of its repository.
   To keep results comparable between runs, pin a version by appending `@` and
   a commit or tag to the URL.
-- `--max-elapsed-seconds 900` keeps Geodit's own [deadline](../execution-limits/index.md#the-deadline)
+- `--max-elapsed-seconds 900` keeps Reper's own [deadline](../execution-limits/index.md#the-deadline)
   inside the job's `timeout-minutes`, so a slow run ends in a reported
   Technical Failure instead of being killed.
 - `--status always` keeps the [status report](../running-validations/index.md#status-output)
   in the job log, because standard error is not a terminal in CI.
 - The `case` turns each exit code into an annotation on the run. The step
-  exits with Geodit's own code, so the job fails on anything but `0`.
+  exits with Reper's own code, so the job fails on anything but `0`.
 
 For an orchestrator that classifies failures itself, add `--error-format json`
 and parse the `kind`, `category` and `code` of the [error

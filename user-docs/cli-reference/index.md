@@ -1,6 +1,6 @@
 # CLI reference
 
-Geodit is one command-line tool, `reper`, with one command, `validate`. The
+Reper is one command-line tool, `reper`, with one command, `validate`. The
 `validate` section below is generated from the installed command, so it is the
 same text `reper validate --help` prints.
 

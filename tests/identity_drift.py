@@ -1,7 +1,7 @@
 """Prove that every golden differs from current output only in one kind of identity drift.
 
 Engine build drift is a change to `reper_core` source; engine version drift is a new
-Geodit version, which also changes the source and so the build identity; native stack
+Reper version, which also changes the source and so the build identity; native stack
 drift is a new NumPy, pyogrio/GDAL, Shapely/GEOS or pyproj/PROJ version. Each kind may
 rewrite only its own provenance members, so a proof of one rejects the others.
 """
