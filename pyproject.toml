@@ -1,5 +1,5 @@
 [project]
-name = "geodit"
+name = "reper"
 dynamic = ["version"]
 description = "Spatial data validation core engine and CLI tool."
 readme = "README.md"
@@ -44,7 +44,7 @@ docs = [
 ]
 
 [project.scripts]
-geodit = "reper_cli.main:cli"
+reper = "reper_cli.main:cli"
 
 [project.urls]
 Homepage = "https://d4mp3.github.io/geodit/"

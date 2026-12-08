@@ -41,7 +41,7 @@ def temporary_directory(reading_errors: tuple[type[Exception], ...]) -> Iterator
     """A directory for the files OGR opens; failing to create or remove it is unreadable."""
 
     with reading_errors_translated(reading_errors):
-        directory = TemporaryDirectory(prefix="geodit-")
+        directory = TemporaryDirectory(prefix="reper-")
     try:
         yield Path(directory.name)
     finally:

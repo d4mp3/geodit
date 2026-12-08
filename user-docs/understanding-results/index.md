@@ -336,7 +336,7 @@ Every failure prints one message to standard error. By default the message is
 text:
 
 ```console
-$ geodit validate lines-and-points.gpkg --contract lines-and-points-strict.yml --limit max_findings=1
+$ reper validate lines-and-points.gpkg --contract lines-and-points-strict.yml --limit max_findings=1
 Validation exceeds a configured resource limit. [limit=max_findings, configured_value=1]
 $ echo $?
 2
@@ -346,7 +346,7 @@ With `--error-format json`, it is one line of JSON, the error diagnostic,
 terminated by a newline:
 
 ```console
-$ geodit validate not-a-dataset.gpkg --contract lines-and-points.yml --error-format json
+$ reper validate not-a-dataset.gpkg --contract lines-and-points.yml --error-format json
 {"cli_error_schema_version":2,"exit_code":4,"kind":"technical_failure","category":"unsupported_format","code":"unsupported_dataset_artifact_format","message":"Dataset Artifact content is not a supported format.","suggested_action":"Provide one GeoPackage or a ZIP archive containing Shapefiles.","details":{}}
 ```
 

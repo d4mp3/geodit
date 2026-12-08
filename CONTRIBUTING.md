@@ -116,20 +116,20 @@ update the user documentation in the same pull request.
 Validate a local GeoPackage or ZIP containing Shapefiles against an explicitly supplied YAML Validation Contract. Use `-` to read the Dataset Artifact from stdin. A completed validation writes canonical JSON to standard output without prose or a trailing newline.
 
 ```bash
-uv run geodit validate <path_to_geopackage> --contract <path_to_yaml>
+uv run reper validate <path_to_geopackage> --contract <path_to_yaml>
 
 # Short form for interactive use
-uv run geodit v <path_to_geopackage> -c <path_to_yaml>
+uv run reper v <path_to_geopackage> -c <path_to_yaml>
 
 # Read the Dataset Artifact from stdin
-cat dataset.gpkg | uv run geodit validate - -c contract.yml
+cat dataset.gpkg | uv run reper validate - -c contract.yml
 
 # Request a GIS-readable Findings artifact, including for a clean PASS
-uv run geodit validate <path_to_geopackage> --contract <path_to_yaml> \
+uv run reper validate <path_to_geopackage> --contract <path_to_yaml> \
   --findings findings.gpkg
 
 # Publish canonical JSON to a file and the optional Findings GeoPackage
-uv run geodit validate <path_to_geopackage> --contract <path_to_yaml> \
+uv run reper validate <path_to_geopackage> --contract <path_to_yaml> \
   --json result.json --findings findings.gpkg
 ```
 

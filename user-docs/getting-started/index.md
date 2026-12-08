@@ -13,7 +13,7 @@ Python setup is needed.
 Install it from PyPI:
 
 ```bash
-uv tool install geodit
+uv tool install reper
 ```
 
 To try the unreleased development version, install it from the Git repository
@@ -23,11 +23,11 @@ instead:
 uv tool install git+https://github.com/d4mp3/geodit
 ```
 
-Check that the `geodit` command is on your path:
+Check that the `reper` command is on your path:
 
 ```console
-$ geodit --version
-geodit, version 0.2.0
+$ reper --version
+reper, version 0.2.0
 ```
 
 ## Download the sample Dataset
@@ -61,7 +61,7 @@ Validate the GeoPackage against the guided Validation Contract and write the
 canonical JSON Validation Result to `pass.json`:
 
 ```console
-$ geodit validate lines-and-points.gpkg --contract lines-and-points.yml --json pass.json
+$ reper validate lines-and-points.gpkg --contract lines-and-points.yml --json pass.json
 Validating Dataset Artifact…
 Verdict: PASS
 Findings: 0 total, 0 blocking, 0 non-blocking (critical 0, error 0, warning 0, info 0)
@@ -105,7 +105,7 @@ within half a metre of a point instead of one metre.
 Validate the Shapefile ZIP this time, and also ask for a Findings GeoPackage:
 
 ```console
-$ geodit validate lines-and-points.zip --contract lines-and-points-strict.yml --json fail.json --findings fail.gpkg
+$ reper validate lines-and-points.zip --contract lines-and-points-strict.yml --json fail.json --findings fail.gpkg
 Validating Dataset Artifact…
 Verdict: FAIL
 Findings: 4 total, 4 blocking, 0 non-blocking (critical 0, error 4, warning 0, info 0)

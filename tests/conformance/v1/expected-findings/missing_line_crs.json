@@ -472,13 +472,13 @@
       2,
       2,
       "fail",
-      "sha256:025d1d889bb0268d3449f147a2c79ed004ebbd9fd656a9ebaa3265f5960dab0b",
+      "sha256:390bf2061a9d0f329f6c28960c00042e16af32670e2ea425a953e039cf5b0dee",
       "sha256:0b1bd606470e74549c98b5ac8e43b6b0b2bf909702c46f9e6c3964e3ae927f32",
       "sha256:f328eb4becaed8348c3e10ddff168ec4129cbd43b205bfac7ad6af1faaf81e45",
       "geodit-phase01-reference",
       "1.0.0",
-      "9660d31b665bed8e91680bdc36514a47e8920c248d042260a1f24a0455961786",
-      "{\"compatibility_fingerprint\":\"9660d31b665bed8e91680bdc36514a47e8920c248d042260a1f24a0455961786\",\"compatibility_manifest\":{\"engine\":{\"build_content_sha256\":\"sha256:feb5b8858d77d5ce5e22442d2e2132775771f607a90e32d9cc9414134535d1f7\",\"name\":\"reper_core\",\"version\":\"0.2.0\"},\"native_stack\":{\"gdal\":\"3.12.4\",\"geos\":\"3.14.1\",\"numpy\":\"2.5.5\",\"proj\":\"9.8.1\",\"pyogrio\":\"0.13.0\",\"pyproj\":\"3.8.0\",\"shapely\":\"2.2.0\"},\"platform\":{\"byte_order\":\"little\",\"machine\":\"x86_64\",\"os_family\":\"Linux\"},\"python\":{\"implementation\":\"CPython\",\"version\":\"3.14.5\"}},\"dataset_artifact_sha256\":\"sha256:0b1bd606470e74549c98b5ac8e43b6b0b2bf909702c46f9e6c3964e3ae927f32\",\"details\":{\"dataset_artifact_format\":\"shapefile_zip\",\"geometry_crs\":\"EPSG:2180\",\"validation_contract_id\":\"geodit-phase01-reference\",\"validation_contract_schema_version\":1,\"validation_contract_version\":\"1.0.0\"},\"engine_build_sha256\":\"sha256:feb5b8858d77d5ce5e22442d2e2132775771f607a90e32d9cc9414134535d1f7\",\"engine_name\":\"reper_core\",\"engine_version\":\"0.2.0\",\"validation_contract_sha256\":\"sha256:f328eb4becaed8348c3e10ddff168ec4129cbd43b205bfac7ad6af1faaf81e45\"}"
+      "8d9b4ba4a15294060abe6d7424cb8e3d4be7556e677d9d9e8c8fdc10e1d7d03b",
+      "{\"compatibility_fingerprint\":\"8d9b4ba4a15294060abe6d7424cb8e3d4be7556e677d9d9e8c8fdc10e1d7d03b\",\"compatibility_manifest\":{\"engine\":{\"build_content_sha256\":\"sha256:40437ab8af7b82a1d8dbf5ee5b9f7fe086688142e9ab2fe5027f5940d9b4431b\",\"name\":\"reper_core\",\"version\":\"0.2.0\"},\"native_stack\":{\"gdal\":\"3.12.4\",\"geos\":\"3.14.1\",\"numpy\":\"2.5.5\",\"proj\":\"9.8.1\",\"pyogrio\":\"0.13.0\",\"pyproj\":\"3.8.0\",\"shapely\":\"2.2.0\"},\"platform\":{\"byte_order\":\"little\",\"machine\":\"x86_64\",\"os_family\":\"Linux\"},\"python\":{\"implementation\":\"CPython\",\"version\":\"3.14.5\"}},\"dataset_artifact_sha256\":\"sha256:0b1bd606470e74549c98b5ac8e43b6b0b2bf909702c46f9e6c3964e3ae927f32\",\"details\":{\"dataset_artifact_format\":\"shapefile_zip\",\"geometry_crs\":\"EPSG:2180\",\"validation_contract_id\":\"geodit-phase01-reference\",\"validation_contract_schema_version\":1,\"validation_contract_version\":\"1.0.0\"},\"engine_build_sha256\":\"sha256:40437ab8af7b82a1d8dbf5ee5b9f7fe086688142e9ab2fe5027f5940d9b4431b\",\"engine_name\":\"reper_core\",\"engine_version\":\"0.2.0\",\"validation_contract_sha256\":\"sha256:f328eb4becaed8348c3e10ddff168ec4129cbd43b205bfac7ad6af1faaf81e45\"}"
     ]
   ],
   "rows": [

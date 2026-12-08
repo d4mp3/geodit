@@ -67,7 +67,7 @@ Contract can only use these. See [Rule Types](../rule-types/index.md).
 ### Validation Run
 
 One attempt to validate a Dataset against a Validation Contract: one
-`geodit validate` command. It ends in either a Validation Result or a
+`reper validate` command. It ends in either a Validation Result or a
 Technical Failure.
 
 ### Execution Profile

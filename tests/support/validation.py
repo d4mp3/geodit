@@ -102,7 +102,7 @@ def validate_through_core_and_cli(
     except (ContractValidationError, TechnicalFailure) as error:
         failure = error
 
-    with TemporaryDirectory(prefix="geodit-conformance-") as directory:
+    with TemporaryDirectory(prefix="reper-conformance-") as directory:
         contract_path = Path(directory) / "contract.yml"
         contract_path.write_bytes(contract)
         limits = [

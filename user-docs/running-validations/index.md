@@ -1,13 +1,13 @@
 # Running validations
 
-Every validation is one `geodit validate` command: a Dataset Artifact, a
+Every validation is one `reper validate` command: a Dataset Artifact, a
 Validation Contract, and the outputs you want. This page covers the inputs
 Geodit accepts, the outputs it publishes and how, what happens when publishing
 fails, and the status output. The [CLI reference](../cli-reference/index.md)
 lists every flag.
 
 ```bash
-geodit validate DATASET_ARTIFACT --contract CONTRACT [--json PATH] [--findings PATH] [--replace]
+reper validate DATASET_ARTIFACT --contract CONTRACT [--json PATH] [--findings PATH] [--replace]
 ```
 
 ## Inputs
@@ -25,7 +25,7 @@ GeoPackage called `delivery.zip` is still validated as a GeoPackage. Anything
 else is a Technical Failure with exit code `4`:
 
 ```console
-$ geodit validate notes.txt --contract lines-and-points.yml
+$ reper validate notes.txt --contract lines-and-points.yml
 Dataset Artifact content is not a supported format.
 $ echo $?
 4
@@ -65,7 +65,7 @@ Pass `-` as `DATASET_ARTIFACT` to read the Dataset Artifact from standard input,
 for example when streaming it from object storage without a temporary file:
 
 ```bash
-aws s3 cp s3://deliveries/roads.gpkg - | geodit validate - --contract contract.yml
+aws s3 cp s3://deliveries/roads.gpkg - | reper validate - --contract contract.yml
 ```
 
 Geodit reads standard input to its end before validating, stopping early only
@@ -96,7 +96,7 @@ The canonical JSON is always published. On standard output it is the only
 thing written, without a trailing newline, so you can pipe it to another tool:
 
 ```bash
-geodit validate roads.gpkg --contract contract.yml | jq '.summary'
+reper validate roads.gpkg --contract contract.yml | jq '.summary'
 ```
 
 With `--json PATH`, standard output stays empty. The Findings GeoPackage is
@@ -122,7 +122,7 @@ A refused path ends the run with exit code `5` before validation starts, so
 there is no Verdict:
 
 ```console
-$ geodit validate lines-and-points.gpkg --contract lines-and-points.yml --json result.json
+$ reper validate lines-and-points.gpkg --contract lines-and-points.yml --json result.json
 An output destination is unsafe or could not be published.
 $ echo $?
 5
@@ -156,7 +156,7 @@ code `5`, but cannot change the Verdict: Geodit reports it with the error.
 For example, when the Findings GeoPackage's directory is not writable:
 
 ```console
-$ geodit validate lines-and-points.gpkg --contract lines-and-points-strict.yml --json result.json --findings read-only/findings.gpkg
+$ reper validate lines-and-points.gpkg --contract lines-and-points-strict.yml --json result.json --findings read-only/findings.gpkg
 The Findings GeoPackage could not be created. Completed Verdict: FAIL.
 $ echo $?
 5

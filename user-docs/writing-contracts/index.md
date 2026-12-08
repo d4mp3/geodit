@@ -60,7 +60,7 @@ Geodit exits with `3`.
 `crs_matches` Rule without the `crs_present` Rule it depends on:
 
 ```console
-$ geodit validate lines-and-points.gpkg --contract missing-prerequisite.yml
+$ reper validate lines-and-points.gpkg --contract missing-prerequisite.yml
 Validation Contract is structurally or semantically invalid.
 $ echo $?
 3
@@ -70,7 +70,7 @@ Add `--error-format json` to see every problem with its location in the
 document:
 
 ```console
-$ geodit validate lines-and-points.gpkg --contract missing-prerequisite.yml --error-format json
+$ reper validate lines-and-points.gpkg --contract missing-prerequisite.yml --error-format json
 {"cli_error_schema_version":2,"exit_code":3,"kind":"contract_validation_failure","code":"contract_validation_failed","message":"Validation Contract is structurally or semantically invalid.","suggested_action":"Correct the Validation Contract.","details":{"schema_version":1,"diagnostics":[{"code":"missing_prerequisite_provider","path":"$.rules[1]","message":"No Rule provides the crs_present prerequisite."}]}}
 ```
 
@@ -176,7 +176,7 @@ triangular Boundary:
 it gives a FAIL with one Finding:
 
 ```console
-$ geodit validate lines-and-points.gpkg --contract boundary.yml --json boundary.json
+$ reper validate lines-and-points.gpkg --contract boundary.yml --json boundary.json
 Validating Dataset Artifact…
 Verdict: FAIL
 Findings: 1 total, 1 blocking, 0 non-blocking (critical 0, error 1, warning 0, info 0)

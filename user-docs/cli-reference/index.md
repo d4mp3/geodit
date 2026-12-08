@@ -1,17 +1,17 @@
 # CLI reference
 
-Geodit is one command-line tool, `geodit`, with one command, `validate`. The
+Geodit is one command-line tool, `reper`, with one command, `validate`. The
 `validate` section below is generated from the installed command, so it is the
-same text `geodit validate --help` prints.
+same text `reper validate --help` prints.
 
-`geodit --version` prints the installed version, and `geodit --help` lists
-the commands. `geodit v` is a short alias of `geodit validate` for
+`reper --version` prints the installed version, and `reper --help` lists
+the commands. `reper v` is a short alias of `reper validate` for
 interactive use; it takes the same arguments and flags.
 
 ::: mkdocs-click
     :module: reper_cli.main
     :command: click_validate
-    :prog_name: geodit validate
+    :prog_name: reper validate
     :depth: 1
     :style: plain
 

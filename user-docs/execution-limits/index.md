@@ -92,7 +92,7 @@ several limits, naming each limit at most once. `VALUE` is a positive whole
 number written in digits:
 
 ```bash
-geodit validate parcels.gpkg --contract parcels.yml \
+reper validate parcels.gpkg --contract parcels.yml \
   --limit max_features_per_layer=2000000 \
   --limit max_total_features=2000000
 ```
@@ -102,7 +102,7 @@ it, as above. `--max-elapsed-seconds SECONDS` overrides the deadline the same
 way:
 
 ```bash
-geodit validate parcels.gpkg --contract parcels.yml --max-elapsed-seconds 1800
+reper validate parcels.gpkg --contract parcels.yml --max-elapsed-seconds 1800
 ```
 
 `max_elapsed_seconds` is not accepted by `--limit`.
@@ -114,7 +114,7 @@ output destinations or reads the Validation Contract or the Dataset Artifact.
 An invalid one ends the run with exit code `64` and nothing else happens:
 
 ```console
-$ geodit validate lines-and-points.gpkg --contract lines-and-points.yml --limit max_findings=0
+$ reper validate lines-and-points.gpkg --contract lines-and-points.yml --limit max_findings=0
 Resource Budget override is invalid.
 $ echo $?
 64
@@ -139,7 +139,7 @@ exit code `2`. It produces no Validation Result and no Verdict, and writes
 neither output. The error names the limit and the value it was set to:
 
 ```console
-$ geodit validate lines-and-points.gpkg --contract lines-and-points.yml --limit max_source_bytes=10
+$ reper validate lines-and-points.gpkg --contract lines-and-points.yml --limit max_source_bytes=10
 Validation exceeds a configured resource limit. [limit=max_source_bytes, configured_value=10]
 $ echo $?
 2
@@ -175,7 +175,7 @@ validation and ends the run as a Technical Failure with exit code `130`, kind
 `interrupted` and code `validation_cancelled`, writing neither output:
 
 ```console
-$ geodit validate parcels.gpkg --contract parcels.yml
+$ reper validate parcels.gpkg --contract parcels.yml
 ^CValidation was cancelled.
 $ echo $?
 130

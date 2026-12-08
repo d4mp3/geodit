@@ -126,7 +126,7 @@ def test_installed_cli_is_identical_across_hash_seeds_locales_and_filesystem_cre
     contract = (_CORPUS / "contracts" / "reference.yml").read_bytes()
     reference = validate(package, contract, resource_budget=_budget())
     canonical = serialize_validation_result_json(reference)
-    script = Path(sys.executable).parent / "geodit"
+    script = Path(sys.executable).parent / "reper"
     reference_artifact = tmp_path / "reference.gpkg"
     publish_findings_geopackage(reference, reference_artifact)
     logical = inspect_findings(reference_artifact)

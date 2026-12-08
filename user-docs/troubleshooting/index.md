@@ -40,9 +40,9 @@ look up the diagnostic's `kind`:
 ## Usage errors
 
 ```console
-$ geodit validate lines-and-points.gpkg
-Usage: geodit validate [OPTIONS] DATASET_ARTIFACT
-Try 'geodit validate --help' for help.
+$ reper validate lines-and-points.gpkg
+Usage: reper validate [OPTIONS] DATASET_ARTIFACT
+Try 'reper validate --help' for help.
 
 Error: Missing option '--contract' / '-c'.
 ```
@@ -112,7 +112,7 @@ it in QGIS or with `ogrinfo` to confirm, and ask for a new copy.
 ## Limit errors
 
 ```console
-$ geodit validate lines-and-points.gpkg --contract lines-and-points.yml --limit max_source_bytes=10
+$ reper validate lines-and-points.gpkg --contract lines-and-points.yml --limit max_source_bytes=10
 Validation exceeds a configured resource limit. [limit=max_source_bytes, configured_value=10]
 ```
 

@@ -32,7 +32,7 @@ from reper_core._metering import _Meter
 from reper_core._source_type import SourceType
 from support.dataset_artifacts import FieldValues, Layer
 
-_MAGIC = b"GEODIT-MINIMAL\n"
+_MAGIC = b"REPER-MINIMAL\n"
 _LOGICAL_TYPES = {
     "bool": _LogicalType.BOOLEAN,
     "int64": _LogicalType.INTEGER,

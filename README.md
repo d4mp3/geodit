@@ -18,13 +18,13 @@ Geodit as a command-line tool. uv provides Python 3.14 if your machine does not
 have it.
 
 ```bash
-uv tool install geodit
+uv tool install reper
 ```
 
 ## Example
 
 ```bash
-geodit validate roads.gpkg --contract contract.yml --findings findings.gpkg
+reper validate roads.gpkg --contract contract.yml --findings findings.gpkg
 ```
 
 Geodit writes the canonical JSON Validation Result to standard output and the

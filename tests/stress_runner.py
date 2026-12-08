@@ -45,7 +45,7 @@ def check_ceiling(name: str, tier: str) -> dict[str, object]:
     profile = ExecutionProfile.default()
     baseline = profile.resource_budget
     limit = getattr(baseline, name) if tier == "full" else COMPACT_LIMITS[name]
-    with TemporaryDirectory(prefix="geodit-stress-") as directory:
+    with TemporaryDirectory(prefix="reper-stress-") as directory:
         workload = generate_workload(Path(directory), name, limit)
         # Isolate this ceiling: some generated GPKGs necessarily exceed the source cap.
         budget = replace(
@@ -170,7 +170,7 @@ def main() -> int:
         args.output.write_text(json.dumps(report, indent=2) + "\n")
         return 1
     cases = []
-    with TemporaryDirectory(prefix="geodit-stress-reports-") as directory:
+    with TemporaryDirectory(prefix="reper-stress-reports-") as directory:
         for name in [args.case] if args.case else COMPACT_LIMITS:
             output = Path(directory) / f"{name}.json"
             try:

@@ -263,7 +263,7 @@ def test_real_cli_publishes_both_artifacts_from_corpus_case(
         (ROOT / case["package"]["path"]).read_bytes(),
         (ROOT / case["contract"]["path"]).read_bytes(),
     )
-    script = Path(executable).parent / ("geodit.exe" if sys.platform == "win32" else "geodit")
+    script = Path(executable).parent / ("reper.exe" if sys.platform == "win32" else "reper")
     canonical = serialize_validation_result_json(result)
     for execution in ("first", "repeated"):
         directory = tmp_path / execution

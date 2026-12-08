@@ -1,4 +1,4 @@
-"""Every outcome of `geodit validate`, driven through the Click command with real inputs."""
+"""Every outcome of `reper validate`, driven through the Click command with real inputs."""
 
 from __future__ import annotations
 

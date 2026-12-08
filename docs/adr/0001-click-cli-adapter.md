@@ -5,7 +5,7 @@ Status: accepted
 The [Phase 01 CLI decision](https://github.com/d4mp3/geodit/issues/6) chose
 Typer as the argument parser. [Issue #45](https://github.com/d4mp3/geodit/issues/45)
 supersedes that parser choice with a directly defined Click group. The supported
-entry point is the `geodit` executable with `validate` and `v`, not the Python
+entry point is the `reper` executable with `validate` and `v`, not the Python
 identity of a prior Typer object.
 
 The other command, output, and exit decisions in #6 remain in force. This

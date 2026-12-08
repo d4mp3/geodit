@@ -39,7 +39,7 @@ jobs:
       # the files: a mismatch would publish a version nobody tagged.
       - name: Check the tag names the built version
         run: |
-          test -f "dist/geodit-${TAG#v}.tar.gz" || {
+          test -f "dist/reper-${TAG#v}.tar.gz" || {
             echo "::error::Tag $TAG does not match the built version: $(ls dist/)"
             exit 1
           }

@@ -7,7 +7,7 @@ returns a Verdict, PASS or FAIL, backed by Findings that point to the Layer,
 field or feature at fault.
 
 ```bash
-geodit validate roads.gpkg --contract contract.yml --findings findings.gpkg
+reper validate roads.gpkg --contract contract.yml --findings findings.gpkg
 ```
 
 The command writes a canonical JSON Validation Result to standard output, exits
