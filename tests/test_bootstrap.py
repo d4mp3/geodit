@@ -8,7 +8,7 @@ from reper_cli.main import click_cli as cli
 
 
 def test_core_package_exposes_version() -> None:
-    assert reper_core.__version__ == "0.2.0"
+    assert reper_core.__version__ == "0.3.0"
 
 
 def test_cli_help_lists_validate_command_and_short_alias() -> None:

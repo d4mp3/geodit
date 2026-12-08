@@ -39,7 +39,7 @@ The documentation assumes you know GIS. It does not teach YAML or the terminal.
 
 ## Versions described
 
-This documentation describes Reper **0.2.0**: Validation Result schema
+This documentation describes Reper **0.3.0**: Validation Result schema
 version 2, Findings GeoPackage schema version 2 and CLI error schema version 2.
 Validation Contracts are written in Validation Contract schema version 1,
 which is the only version.

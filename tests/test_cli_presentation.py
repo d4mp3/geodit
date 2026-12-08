@@ -156,7 +156,7 @@ def test_version_exits_successfully() -> None:
     result = CliRunner().invoke(click_cli, ["--version"])
 
     assert result.exit_code == 0
-    assert b"0.2.0" in result.stdout_bytes
+    assert b"0.3.0" in result.stdout_bytes
 
 
 @pytest.mark.parametrize(

@@ -4,7 +4,7 @@ This page explains what a Validation Run produces: the Verdict and its
 Findings, the canonical JSON Validation Result, the Findings GeoPackage, the
 exit code, and the error diagnostic Reper prints when a run produces no
 Verdict. It describes [the schema versions](#schema-versions) shipped with
-Reper 0.2.0.
+Reper 0.3.0.
 
 ## How a run ends
 
@@ -128,7 +128,7 @@ left out:
       "engine": {
         "build_content_sha256": "sha256:68cd0abc7b83b73bb02aed2d6ccd5acf3d2a4cc1bb88fb8b71f776a5f31f174f",
         "name": "reper_core",
-        "version": "0.2.0"
+        "version": "0.3.0"
       },
       "native_stack": {
         "gdal": "3.12.4",
@@ -152,7 +152,7 @@ left out:
     },
     "engine_build_sha256": "sha256:68cd0abc7b83b73bb02aed2d6ccd5acf3d2a4cc1bb88fb8b71f776a5f31f174f",
     "engine_name": "reper_core",
-    "engine_version": "0.2.0",
+    "engine_version": "0.3.0",
     "validation_contract_sha256": "sha256:bcc658ceb64863c697088e000cd3f6c98971dda2892089975f15998559f27913"
   },
   "result_schema_version": 2,
@@ -237,7 +237,7 @@ between runs.
 | `dataset_artifact_sha256` | The checksum of the Dataset Artifact bytes, as `sha256:<hex>`. |
 | `validation_contract_sha256` | The checksum of the Validation Contract bytes. |
 | `engine_name` | `reper_core`. |
-| `engine_version` | The Reper version, such as `0.2.0`. |
+| `engine_version` | The Reper version, such as `0.3.0`. |
 | `engine_build_sha256` | The checksum of the engine build. |
 | `compatibility_manifest` | The engine, native GIS libraries, Python and platform that ran the validation. |
 | `compatibility_fingerprint` | The checksum of the compatibility manifest. Results compare byte for byte only between runs with the same fingerprint. |
@@ -403,12 +403,12 @@ a structure that could break a parser comes with a new version.
 | Findings GeoPackage | `artifact_schema_version` | `2` |
 | Error diagnostic | `cli_error_schema_version` | `2` |
 
-Reper 0.2.0 writes only these versions; version 1 of each is no longer
+Reper 0.3.0 writes only these versions; version 1 of each is no longer
 produced. Validation Contracts use their own `schema_version`, which is `1`,
 and the exit codes are unchanged.
 
-Version 2 of all three outputs shipped together with Reper 0.2.0. If you
-parsed version 1, these names changed:
+Version 2 of all three outputs shipped together in version 0.2.0, published as
+Geodit. If you parsed version 1, these names changed:
 
 - Result Provenance identifies the input as `dataset_artifact_sha256` and names
   its format in `details.dataset_artifact_format`, in both the canonical JSON
