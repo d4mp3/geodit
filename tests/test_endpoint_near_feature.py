@@ -9,14 +9,14 @@ import pytest
 from shapely.geometry import LineString, MultiLineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
 
-from geodit_core import (
+from reper_core import (
     ContractValidationError,
     ResourceBudget,
     TechnicalFailure,
     serialize_validation_result_json,
 )
-from geodit_core import Point as DiagnosticPoint
-from geodit_core._dataset import _Dataset, build_dataset, build_geometry_column, build_layer
+from reper_core import Point as DiagnosticPoint
+from reper_core._dataset import _Dataset, build_dataset, build_geometry_column, build_layer
 from support.contracts import contract, rule
 from support.validation import evaluate, validate
 from support.workloads import limit_facts, over_limit

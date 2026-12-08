@@ -8,10 +8,10 @@ from typing import Annotated, Any, get_type_hints
 
 import pytest
 
-from geodit_core._facts import _Fact, _FactKind
-from geodit_core._rule_types import REGISTRY
-from geodit_core._rule_types._rule_type import _FactKinds, _RuleType
-from geodit_core._validation_contract._specification import (
+from reper_core._facts import _Fact, _FactKind
+from reper_core._rule_types import REGISTRY
+from reper_core._rule_types._rule_type import _FactKinds, _RuleType
+from reper_core._validation_contract._specification import (
     _FieldRole,
     _LayerRole,
     _Name,
@@ -312,9 +312,9 @@ def test_package_import_and_contract_loading_import_no_native_library(
         "import sys\n"
         "libraries = ('numpy', 'pyogrio', 'pyproj', 'shapely')\n"
         "def native(): return [name for name in libraries if name in sys.modules]\n"
-        "import geodit_core\n"
+        "import reper_core\n"
         "print('package', native())\n"
-        f"geodit_core.load_validation_contract({contract_bytes!r})\n"
+        f"reper_core.load_validation_contract({contract_bytes!r})\n"
         "print('contract', native())\n"
     )
 

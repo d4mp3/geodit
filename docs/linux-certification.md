@@ -84,11 +84,11 @@ manifest or treats a changed fingerprint's semantic success as recertification.
 
 ## Build-identity-only recertification
 
-The engine build content hash covers every file in `geodit_core`, so any edit
+The engine build content hash covers every file in `reper_core`, so any edit
 there, even a comment, changes three engine build identity fields: the
 certified manifest's engine build content hash, the Result Provenance engine
 build hash and the compatibility fingerprint. Strict certification then fails
-although no behaviour changed. Use this procedure only for a `geodit_core`
+although no behaviour changed. Use this procedure only for a `reper_core`
 change that is meant to keep every Verdict, Finding, Rule Outcome, Technical
 Failure and artifact identical, such as a refactor. It never replaces
 deliberate recertification: any intended output, Python or platform change
@@ -137,9 +137,9 @@ and a new native stack version follows
 
 ## Engine-version-only recertification
 
-A release raises the version in `src/geodit_core/_version.py`. That version is
+A release raises the version in `src/reper_core/_version.py`. That version is
 the certified manifest's `engine.version` and the Result Provenance
-`engine_version`, and because the file belongs to `geodit_core` the edit also
+`engine_version`, and because the file belongs to `reper_core` the edit also
 changes the three engine build identity fields. Strict certification then
 fails, and the build-identity proof rejects the new version. Use this procedure
 in the pull request that raises the version, when it changes nothing else. A
@@ -188,7 +188,7 @@ changes, follow deliberate recertification above or keep the old version.
    rewrite: the seven `native_stack` versions and the compatibility
    fingerprint, plus the result hashes computed from them. Every golden must
    also still name the certified versions. The engine build identity must not
-   change: a `geodit_core` change fails this proof, and a native stack change
+   change: a `reper_core` change fails this proof, and a native stack change
    fails the build-identity and engine-version proofs, so recertify one kind of
    drift at a time. The drift flags cannot be combined.
 2. Recertify with `--native-stack-drift --write`, under the same guarantees as
@@ -213,7 +213,7 @@ and retained observed evidence, leaving the reviewed source unchanged. A second
 probe runs the real golden tests against a changed certified native manifest:
 semantic mode passes, while required certification fails.
 `tests/test_engine_build_drift.py` runs the build-identity-only mode with a
-comment added to a copy of `geodit_core`. That build-identity drift must pass,
+comment added to a copy of `reper_core`. That build-identity drift must pass,
 and `--write` must change only identity values and their result hashes. Changed
 golden JSON, a changed logical Findings GeoPackage row, a changed certified
 manifest, recorded summary, exit code, error document or input hash must fail,
@@ -225,7 +225,7 @@ native versions, fingerprints and their result hashes. The same semantic drifts
 must fail. Each mode must reject the other kind of drift, and the modes
 cannot be combined.
 `tests/test_engine_version_drift.py` runs the engine-version-only mode with a
-new version written to a copy of `src/geodit_core/_version.py`. That drift must
+new version written to a copy of `src/reper_core/_version.py`. That drift must
 pass, and `--write` must change only the version, build identity values and
 their result hashes. The same semantic drifts and a native stack drift must
 fail, and the build-identity mode must reject the new version.

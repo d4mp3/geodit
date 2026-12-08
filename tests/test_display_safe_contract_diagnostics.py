@@ -12,8 +12,8 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from geodit_cli.main import click_cli
-from geodit_core import ContractValidationError, load_validation_contract
+from reper_cli.main import click_cli
+from reper_core import ContractValidationError, load_validation_contract
 from support.contracts import contract, rule
 
 _FORBIDDEN_TAG = "!!binary bGVha2Vk"

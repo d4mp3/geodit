@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from geodit_core import ResourceBudget, TechnicalFailure, Verdict
+from reper_core import ResourceBudget, TechnicalFailure, Verdict
 from support.contracts import contract, rule
 from support.dataset_artifacts import Layer, geopackage, misread_field
 from support.validation import validate, validate_through_core_and_cli

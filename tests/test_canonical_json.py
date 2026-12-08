@@ -5,7 +5,7 @@ from typing import cast
 
 import pytest
 
-from geodit_core import (
+from reper_core import (
     ArtifactGenerationError,
     DatasetTarget,
     FeatureTarget,
@@ -35,7 +35,7 @@ def test_public_serializer_emits_complete_canonical_result_bytes() -> None:
             validation_contract_version="1.0.0",
             validation_contract_schema_version=1,
             geometry_crs="EPSG:2180",
-            engine_name="geodit_core",
+            engine_name="reper_core",
             engine_version="0.1.0",
             engine_build_sha256="sha256:build",
             compatibility_manifest={"z": 1, "a": "é"},
@@ -93,7 +93,7 @@ def test_public_serializer_emits_complete_canonical_result_bytes() -> None:
         '"details":{"dataset_artifact_format":"geopackage","geometry_crs":"EPSG:2180",'
         '"validation_contract_id":"é","validation_contract_schema_version":1,'
         '"validation_contract_version":"1.0.0"},"engine_build_sha256":'
-        '"sha256:build","engine_name":"geodit_core","engine_version":"0.1.0",'
+        '"sha256:build","engine_name":"reper_core","engine_version":"0.1.0",'
         '"validation_contract_sha256":"sha256:contract"},"result_schema_version":2,'
         '"rule_outcomes":[{"finding_count":1,"root_blocking_finding_ids":[],'
         '"rule_id":"one","status":"completed"}],"summary":{"findings_blocking":0,'
@@ -114,7 +114,7 @@ def test_findings_target_the_dataset_and_name_source_types_in_the_artifact_forma
         validation_contract_version="1.0.0",
         validation_contract_schema_version=1,
         geometry_crs="EPSG:2180",
-        engine_name="geodit_core",
+        engine_name="reper_core",
         engine_version="0.2.0",
         engine_build_sha256="sha256:build",
         compatibility_manifest={},

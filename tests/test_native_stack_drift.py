@@ -133,7 +133,7 @@ def test_native_stack_drift_is_proven_and_recertified_exactly(workspace: Path) -
 def test_each_mode_rejects_the_other_kind_of_drift(
     mode: str, foreign_member: bytes, workspace: Path
 ) -> None:
-    with (workspace / "src/geodit_core/__init__.py").open("a", encoding="utf-8") as source:
+    with (workspace / "src/reper_core/__init__.py").open("a", encoding="utf-8") as source:
         source.write("# Build-identity-only probe.\n")
     original = _goldens(workspace)
 

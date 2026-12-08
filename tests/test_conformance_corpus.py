@@ -19,8 +19,9 @@ from click.testing import CliRunner
 from pyproj import CRS
 from shapely.geometry import LineString, Point
 
-from geodit_cli.main import click_cli
-from geodit_core import (
+from gpkg_inspector import inspect_findings
+from reper_cli.main import click_cli
+from reper_core import (
     ContractValidationError,
     DatasetTarget,
     Finding,
@@ -32,7 +33,6 @@ from geodit_core import (
     load_validation_contract,
     serialize_validation_result_json,
 )
-from gpkg_inspector import inspect_findings
 from support.artifacts import publish_findings_geopackage
 from support.dataset_artifacts import Layer, geopackage
 from support.validation import validate, validate_through_core_and_cli

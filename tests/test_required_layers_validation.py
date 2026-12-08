@@ -5,7 +5,7 @@ from hashlib import sha256
 
 import pytest
 
-from geodit_core import (
+from reper_core import (
     ContractValidationError,
     LayerTarget,
     ResultSummary,
@@ -14,7 +14,7 @@ from geodit_core import (
     Verdict,
     load_validation_contract,
 )
-from geodit_core._dataset import _Dataset, _LogicalType, build_dataset, build_field, build_layer
+from reper_core._dataset import _Dataset, _LogicalType, build_dataset, build_field, build_layer
 from support.contracts import contract, rule
 from support.validation import evaluate
 

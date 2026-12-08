@@ -15,7 +15,7 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 from typing import Any
 
-from geodit_core import (
+from reper_core import (
     ExecutionProfile,
     TechnicalFailure,
     serialize_validation_result_json,

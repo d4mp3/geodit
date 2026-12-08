@@ -7,9 +7,9 @@ from typing import Any
 import pytest
 from click.testing import CliRunner
 
-from geodit_cli.main import click_cli
-from geodit_core import serialize_validation_result_json
 from gpkg_inspector import inspect_findings
+from reper_cli.main import click_cli
+from reper_core import serialize_validation_result_json
 from support.validation import validate
 
 ROOT = Path(__file__).parent / "conformance" / "v1"

@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from geodit_cli.main import click_cli as cli
-from geodit_core import ResourceBudget, TechnicalFailure, Verdict
+from reper_cli.main import click_cli as cli
+from reper_core import ResourceBudget, TechnicalFailure, Verdict
 from support.contracts import contract, rule
 from support.dataset_artifacts import geopackage, shapefile_zip, zip_archive
 from support.validation import validate_through_core_and_cli

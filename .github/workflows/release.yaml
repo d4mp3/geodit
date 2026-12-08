@@ -35,7 +35,7 @@ jobs:
           python-version: '3.14.5'
       - name: Build the sdist and the wheel
         run: uv build --out-dir dist/
-      # The tag names the release, the version in src/geodit_core/_version.py names
+      # The tag names the release, the version in src/reper_core/_version.py names
       # the files: a mismatch would publish a version nobody tagged.
       - name: Check the tag names the built version
         run: |

@@ -9,7 +9,7 @@ the commands. `geodit v` is a short alias of `geodit validate` for
 interactive use; it takes the same arguments and flags.
 
 ::: mkdocs-click
-    :module: geodit_cli.main
+    :module: reper_cli.main
     :command: click_validate
     :prog_name: geodit validate
     :depth: 1

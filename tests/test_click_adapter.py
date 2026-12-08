@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from geodit_cli.main import click_cli
+from reper_cli.main import click_cli
 
 _CORPUS = Path(__file__).parent / "corpus" / "json_v1"
 

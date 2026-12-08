@@ -6,8 +6,8 @@ from pathlib import Path
 
 from click.testing import CliRunner
 
-from geodit_cli.main import click_cli as cli
-from geodit_core import ResourceBudget
+from reper_cli.main import click_cli as cli
+from reper_core import ResourceBudget
 from support.contracts import contract, rule
 from support.dataset_artifacts import Layer, geopackage
 

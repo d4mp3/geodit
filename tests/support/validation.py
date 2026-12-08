@@ -9,9 +9,9 @@ from tempfile import TemporaryDirectory
 
 from click.testing import CliRunner
 
-from geodit_cli._outcomes import classify_failure, verdict_exit_code
-from geodit_cli.main import click_cli
-from geodit_core import (
+from reper_cli._outcomes import classify_failure, verdict_exit_code
+from reper_cli.main import click_cli
+from reper_core import (
     ContractValidationError,
     ExecutionControl,
     ResourceBudget,
@@ -22,9 +22,9 @@ from geodit_core import (
     serialize_validation_result_json,
     validate_dataset_artifact,
 )
-from geodit_core._dataset import _Dataset
-from geodit_core._metering import _Meter
-from geodit_core._validation import evaluate_dataset
+from reper_core._dataset import _Dataset
+from reper_core._metering import _Meter
+from reper_core._validation import evaluate_dataset
 
 # Generous enough for slow hosts; tests about the deadline pass their own ExecutionControl.
 DEADLINE_SECONDS = 60.0

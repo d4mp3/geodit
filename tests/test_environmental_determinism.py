@@ -16,11 +16,11 @@ import pytest
 from shapely import STRtree
 from shapely.geometry import LineString, Point
 
-from geodit_core import (
+from gpkg_inspector import inspect_findings
+from reper_core import (
     ResourceBudget,
     serialize_validation_result_json,
 )
-from gpkg_inspector import inspect_findings
 from support.artifacts import publish_findings_geopackage
 from support.dataset_artifacts import Layer, geopackage
 from support.validation import validate

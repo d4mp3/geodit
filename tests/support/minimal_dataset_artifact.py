@@ -18,8 +18,8 @@ from numpy.typing import NDArray
 from shapely import to_wkb
 from shapely.geometry.base import BaseGeometry
 
-from geodit_core._dataset import _DatasetArtifactReadingError, _LogicalType
-from geodit_core._dataset_artifact._adapter import (
+from reper_core._dataset import _DatasetArtifactReadingError, _LogicalType
+from reper_core._dataset_artifact._adapter import (
     _CrsDeclaration,
     _CrsEvidence,
     _DatasetArtifactAdapter,
@@ -28,8 +28,8 @@ from geodit_core._dataset_artifact._adapter import (
     _RawColumns,
     _RawGeometry,
 )
-from geodit_core._metering import _Meter
-from geodit_core._source_type import SourceType
+from reper_core._metering import _Meter
+from reper_core._source_type import SourceType
 from support.dataset_artifacts import FieldValues, Layer
 
 _MAGIC = b"GEODIT-MINIMAL\n"

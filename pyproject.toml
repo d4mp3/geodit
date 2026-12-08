@@ -44,7 +44,7 @@ docs = [
 ]
 
 [project.scripts]
-geodit = "geodit_cli.main:cli"
+geodit = "reper_cli.main:cli"
 
 [project.urls]
 Homepage = "https://d4mp3.github.io/geodit/"
@@ -57,7 +57,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.version]
-path = "src/geodit_core/_version.py"
+path = "src/reper_core/_version.py"
 
 # The sdist carries what the tests read, so they run from it outside the repository.
 [tool.hatch.build.targets.sdist]
@@ -71,8 +71,8 @@ include = [
 
 [tool.hatch.build.targets.wheel]
 packages = [
-  "src/geodit_core",
-  "src/geodit_cli",
+  "src/reper_core",
+  "src/reper_cli",
 ]
 
 [tool.pytest.ini_options]

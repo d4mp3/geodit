@@ -127,7 +127,7 @@ left out:
     "compatibility_manifest": {
       "engine": {
         "build_content_sha256": "sha256:68cd0abc7b83b73bb02aed2d6ccd5acf3d2a4cc1bb88fb8b71f776a5f31f174f",
-        "name": "geodit_core",
+        "name": "reper_core",
         "version": "0.2.0"
       },
       "native_stack": {
@@ -151,7 +151,7 @@ left out:
       "validation_contract_version": "1.0.0"
     },
     "engine_build_sha256": "sha256:68cd0abc7b83b73bb02aed2d6ccd5acf3d2a4cc1bb88fb8b71f776a5f31f174f",
-    "engine_name": "geodit_core",
+    "engine_name": "reper_core",
     "engine_version": "0.2.0",
     "validation_contract_sha256": "sha256:bcc658ceb64863c697088e000cd3f6c98971dda2892089975f15998559f27913"
   },
@@ -236,7 +236,7 @@ between runs.
 | --- | --- |
 | `dataset_artifact_sha256` | The checksum of the Dataset Artifact bytes, as `sha256:<hex>`. |
 | `validation_contract_sha256` | The checksum of the Validation Contract bytes. |
-| `engine_name` | `geodit_core`. |
+| `engine_name` | `reper_core`. |
 | `engine_version` | The Geodit version, such as `0.2.0`. |
 | `engine_build_sha256` | The checksum of the engine build. |
 | `compatibility_manifest` | The engine, native GIS libraries, Python and platform that ran the validation. |

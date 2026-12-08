@@ -14,8 +14,8 @@ import pyogrio
 import pytest
 from shapely.geometry import LineString
 
-from geodit_core import ResourceBudget, TechnicalFailure, Verdict
-from geodit_core._dataset import build_dataset, build_geometry_column, build_layer
+from reper_core import ResourceBudget, TechnicalFailure, Verdict
+from reper_core._dataset import build_dataset, build_geometry_column, build_layer
 from support.contracts import contract, rule
 from support.dataset_artifacts import geopackage, shapefile_members, zip_archive
 from support.validation import evaluate, validate

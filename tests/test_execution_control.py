@@ -11,15 +11,15 @@ import pytest
 from click.testing import CliRunner
 from shapely.geometry import LineString, Point
 
-from geodit_cli import _streams
-from geodit_cli.main import click_cli as cli
-from geodit_core import (
+from reper_cli import _streams
+from reper_cli.main import click_cli as cli
+from reper_core import (
     ExecutionControl,
     InvalidValidationRequestError,
     TechnicalFailure,
     Verdict,
 )
-from geodit_core._dataset import build_dataset, build_geometry_column, build_layer
+from reper_core._dataset import build_dataset, build_geometry_column, build_layer
 from support.contracts import contract, rule
 from support.dataset_artifacts import Layer, geopackage
 from support.interrupts import InterruptingStdin
@@ -77,7 +77,7 @@ def test_deadline_precedes_simultaneous_cancellation(
     tmp_path: Path, valid_contract_bytes: bytes, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     times = iter((0.0, 1.0))
-    monkeypatch.setattr("geodit_core._metering._clock", lambda: next(times))
+    monkeypatch.setattr("reper_core._metering._clock", lambda: next(times))
     with pytest.raises(TechnicalFailure) as error:
         validate(
             geopackage(tmp_path / "dataset.gpkg", _LINES),
@@ -89,7 +89,7 @@ def test_deadline_precedes_simultaneous_cancellation(
 
 def _every_check_after_start_reads(elapsed: float, monkeypatch: pytest.MonkeyPatch) -> None:
     times = chain([0.0], repeat(elapsed))
-    monkeypatch.setattr("geodit_core._metering._clock", lambda: next(times))
+    monkeypatch.setattr("reper_core._metering._clock", lambda: next(times))
 
 
 def test_a_run_just_before_its_deadline_completes(
@@ -157,7 +157,7 @@ def test_deadline_expiring_during_native_read_exposes_no_result(
 ) -> None:
     package = geopackage(tmp_path / "dataset.gpkg", _LINES)
     elapsed = 0.0
-    monkeypatch.setattr("geodit_core._metering._clock", lambda: elapsed)
+    monkeypatch.setattr("reper_core._metering._clock", lambda: elapsed)
     original_read = pyogrio.raw.read
 
     def read_after_deadline(*args: object, **kwargs: object) -> object:
