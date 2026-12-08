@@ -291,7 +291,7 @@ PyPI token.
    bump changes the goldens. Recertify them in the same pull request with the
    [engine-version-only procedure](docs/linux-certification.md#engine-version-only-recertification).
 2. Publish a GitHub Release whose tag is `v` followed by that version, for example
-   `gh release create v0.2.0 --generate-notes`. The workflow fails before uploading
+   `gh release create v0.3.0 --generate-notes`. The workflow fails before uploading
    anything if the tag and the built version differ.
 3. The workflow builds the sdist and wheel once and uploads them to TestPyPI. Check
    the [TestPyPI page](https://test.pypi.org/project/reper/), then approve the

@@ -27,7 +27,7 @@ Check that the `reper` command is on your path:
 
 ```console
 $ reper --version
-reper, version 0.2.0
+reper, version 0.3.0
 ```
 
 ## Download the sample Dataset
